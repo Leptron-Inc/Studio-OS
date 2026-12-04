@@ -1,0 +1,34 @@
+import { Suspense, type ReactNode } from "react";
+import { PageHeader } from "@/components/app/PageHeader";
+import { Skeleton } from "@/components/ui/skeleton";
+import { requireRole } from "@/features/studio/queries";
+import { SettingsTabs } from "@/features/settings/components/SettingsTabs";
+
+/** Owner/manager only. Crew are sent back to the dashboard. */
+async function Guard({ children }: { children: ReactNode }) {
+  await requireRole(["owner", "manager"]);
+  return children;
+}
+
+export default function SettingsLayout({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <PageHeader title="Settings" description="Your studio, prices and defaults for quotes." />
+      <SettingsTabs />
+      <Suspense fallback={<SettingsSkeleton />}>
+        <Guard>{children}</Guard>
+      </Suspense>
+    </>
+  );
+}
+
+function SettingsSkeleton() {
+  return (
+    <div className="space-y-4">
+      <Skeleton className="h-6 w-48" />
+      <Skeleton className="h-12 w-full" />
+      <Skeleton className="h-12 w-full" />
+      <Skeleton className="h-12 w-2/3" />
+    </div>
+  );
+}

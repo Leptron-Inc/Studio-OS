@@ -1,4 +1,4 @@
-﻿export type Json =
+export type Json =
   | string
   | number
   | boolean
@@ -1336,6 +1336,7 @@ export type Database = {
           city: string | null
           created_at: string
           created_by: string | null
+          default_terms: string | null
           email: string | null
           gstin: string | null
           id: string
@@ -1355,6 +1356,7 @@ export type Database = {
           city?: string | null
           created_at?: string
           created_by?: string | null
+          default_terms?: string | null
           email?: string | null
           gstin?: string | null
           id?: string
@@ -1373,6 +1375,7 @@ export type Database = {
           city?: string | null
           created_at?: string
           created_by?: string | null
+          default_terms?: string | null
           email?: string | null
           gstin?: string | null
           id?: string
@@ -1534,11 +1537,16 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_slug_available: { Args: { p_slug: string }; Returns: boolean }
       is_studio_member: { Args: { p_studio_id: string }; Returns: boolean }
       new_token: { Args: Record<PropertyKey, never>; Returns: string }
       request_quote_changes: {
         Args: { p_message: string; p_token: string }
         Returns: boolean
+      }
+      save_payment_split: {
+        Args: { p_items: Json; p_studio_id: string }
+        Returns: undefined
       }
       submit_enquiry: {
         Args: {
