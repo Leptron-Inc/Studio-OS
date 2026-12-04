@@ -74,6 +74,7 @@ docs/PRD.md  docs/SESSIONS.md
 - **Never use the service-role key in code that runs in the browser.** The service-role key is only for webhooks and background jobs, never for normal studio actions.
 - **Public pages (`/e`, `/q`, `/p`) talk to the database only through the security-definer RPCs** in the migration (`submit_enquiry`, `get_public_quote`, `accept_quote`, `request_quote_changes`, `get_portal`, `submit_portal_request`). Never give the `anon` role direct table access.
 - **Schema changes only as SQL migrations** in `supabase/migrations/`. Never click-edit the schema in the dashboard. Regenerate types after each migration.
+- **Every new table migration must include enable row level security, its policies, and explicit grants.** This project grants nothing by default: give `authenticated` only the privileges the app uses (column-level UPDATE where some columns must stay read-only), give `service_role` full access, and give `anon` nothing. Never add default privileges for `anon`/`authenticated`. After a schema change, run `npx supabase db query --remote --yes -f supabase/tests/rpc_test.sql` (rollback-only; checks RLS on every table, grants, and crew can't see money).
 - Roles: `owner`, `manager`, `crew`. Crew must never see money (leads, quotes, payments, expenses, payouts). RLS already enforces this; hide those nav items for crew too.
 
 ### Money, dates, India
