@@ -412,6 +412,36 @@ export type Database = {
           },
         ]
       }
+      enquiry_rate_limits: {
+        Row: {
+          created_at: string
+          id: string
+          key_hash: string | null
+          studio_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          key_hash?: string | null
+          studio_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          key_hash?: string | null
+          studio_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "enquiry_rate_limits_studio_id_fkey"
+            columns: ["studio_id"]
+            isOneToOne: false
+            referencedRelation: "studios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       event_crew: {
         Row: {
           call_time: string | null
@@ -693,6 +723,58 @@ export type Database = {
           },
           {
             foreignKeyName: "footage_logs_studio_id_fkey"
+            columns: ["studio_id"]
+            isOneToOne: false
+            referencedRelation: "studios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lead_events: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          from_status: Database["public"]["Enums"]["lead_status"] | null
+          id: string
+          kind: string
+          lead_id: string
+          note: string | null
+          studio_id: string
+          to_status: Database["public"]["Enums"]["lead_status"] | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          from_status?: Database["public"]["Enums"]["lead_status"] | null
+          id?: string
+          kind: string
+          lead_id: string
+          note?: string | null
+          studio_id: string
+          to_status?: Database["public"]["Enums"]["lead_status"] | null
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          from_status?: Database["public"]["Enums"]["lead_status"] | null
+          id?: string
+          kind?: string
+          lead_id?: string
+          note?: string | null
+          studio_id?: string
+          to_status?: Database["public"]["Enums"]["lead_status"] | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lead_events_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lead_events_studio_id_fkey"
             columns: ["studio_id"]
             isOneToOne: false
             referencedRelation: "studios"
@@ -1530,6 +1612,7 @@ export type Database = {
       }
       get_portal: { Args: { p_token: string }; Returns: Json }
       get_public_quote: { Args: { p_token: string }; Returns: Json }
+      get_public_studio: { Args: { p_slug: string }; Returns: Json }
       has_studio_role: {
         Args: {
           p_roles: Database["public"]["Enums"]["member_role"][]
@@ -1540,6 +1623,7 @@ export type Database = {
       is_slug_available: { Args: { p_slug: string }; Returns: boolean }
       is_studio_member: { Args: { p_studio_id: string }; Returns: boolean }
       new_token: { Args: Record<PropertyKey, never>; Returns: string }
+      normalize_phone: { Args: { p_phone: string }; Returns: string }
       request_quote_changes: {
         Args: { p_message: string; p_token: string }
         Returns: boolean
@@ -1548,9 +1632,20 @@ export type Database = {
         Args: { p_items: Json; p_studio_id: string }
         Returns: undefined
       }
+      set_lead_status: {
+        Args: {
+          p_lead_id: string
+          p_lost_reason?: string
+          p_note?: string
+          p_only_from?: Database["public"]["Enums"]["lead_status"]
+          p_status: Database["public"]["Enums"]["lead_status"]
+        }
+        Returns: boolean
+      }
       submit_enquiry: {
         Args: {
           p_city?: string
+          p_client_key?: string
           p_email?: string
           p_message?: string
           p_name: string
@@ -1558,7 +1653,7 @@ export type Database = {
           p_slug: string
           p_wedding_date?: string
         }
-        Returns: boolean
+        Returns: string
       }
       submit_portal_request: {
         Args: { p_category: string; p_description: string; p_token: string }
