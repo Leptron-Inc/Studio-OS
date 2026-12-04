@@ -26,3 +26,18 @@ export function formatDate(value: string | Date | null | undefined): string {
 export function todayIST(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: STUDIO_TZ }).format(new Date());
 }
+
+/** "4 Dec 2026, 6:30 pm" in Asia/Kolkata, for activity logs. */
+export function formatDateTime(value: string | Date | null | undefined): string {
+  if (!value) return "—";
+  const d = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(d.getTime())) return "—";
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: STUDIO_TZ,
+  }).format(d);
+}

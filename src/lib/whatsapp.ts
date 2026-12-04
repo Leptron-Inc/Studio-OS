@@ -1,0 +1,137 @@
+/**
+ * WhatsApp message templates (PRD §13). Each returns a wa.me URL with the
+ * message prefilled, or null when the person has no usable phone number.
+ * Short, friendly, Hinglish-friendly; editable in Settings later.
+ */
+import { formatDate } from "./dates";
+import { formatMoney } from "./money";
+import { waDigits } from "./phone";
+
+type Phone = string | null | undefined;
+
+/** wa.me link. phone must be E.164 (+919820012345); text is optional. */
+export function waLink(phone: Phone, text?: string): string | null {
+  const digits = waDigits(phone);
+  if (!digits) return null;
+  return text ? `https://wa.me/${digits}?text=${encodeURIComponent(text)}` : `https://wa.me/${digits}`;
+}
+
+const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
+const lines = (...parts: (string | null | false | undefined)[]) => parts.filter(Boolean).join("\n");
+
+type StudioRef = { name: string };
+type Person = { name: string; phone: Phone };
+
+/** Studio → couple, right after an enquiry. */
+export function leadIntro(lead: Person & { wedding_date?: string | null }, studio: StudioRef) {
+  return waLink(
+    lead.phone,
+    lines(
+      `Hi ${firstName(lead.name)}, namaste! 🙏`,
+      `Thank you for your enquiry with ${studio.name}${
+        lead.wedding_date ? ` for your wedding on ${formatDate(lead.wedding_date)}` : ""
+      }.`,
+      "Could you share your event dates, venues and city? We'll send you a quote shortly.",
+    ),
+  );
+}
+
+/** Studio → couple: the quote link. */
+export function sendQuote(client: Person, studio: StudioRef, quoteUrl: string) {
+  return waLink(
+    client.phone,
+    lines(
+      `Hi ${firstName(client.name)}, here is your quote from ${studio.name}:`,
+      quoteUrl,
+      "You can accept it and pay the advance right from this link. Any changes? Just reply here.",
+    ),
+  );
+}
+
+/** Studio → couple: an instalment is due. */
+export function paymentReminder(
+  client: Person,
+  payment: { name: string; amount: number; due_date: string | null },
+  upiUrl: string | null,
+  portalUrl: string,
+) {
+  return waLink(
+    client.phone,
+    lines(
+      `Hi ${firstName(client.name)}, a gentle reminder 🙏`,
+      `${payment.name}: ${formatMoney(payment.amount)}${
+        payment.due_date ? `, due on ${formatDate(payment.due_date)}` : ""
+      }.`,
+      upiUrl && `Pay by UPI: ${upiUrl}`,
+      `All payments and details: ${portalUrl}`,
+      "Please share the screenshot here once paid. Thank you!",
+    ),
+  );
+}
+
+/** Studio → crew member: where and when. */
+export function callSheet(
+  member: Person,
+  event: {
+    name: string;
+    date: string | null;
+    call_time?: string | null;
+    venue?: string | null;
+    city?: string | null;
+  },
+  project: { name: string; contact?: string | null },
+  studio: StudioRef,
+) {
+  const place = [event.venue, event.city].filter(Boolean).join(", ");
+  return waLink(
+    member.phone,
+    lines(
+      `Hi ${firstName(member.name)}, call sheet from ${studio.name}:`,
+      `📸 ${project.name} · ${event.name}`,
+      `📅 ${formatDate(event.date)}${event.call_time ? `, call time ${event.call_time.slice(0, 5)}` : ""}`,
+      place && `📍 ${place}`,
+      place && `Map: https://maps.google.com/?q=${encodeURIComponent(place)}`,
+      project.contact && `Contact: ${project.contact}`,
+      "Please reply 👍 to confirm.",
+    ),
+  );
+}
+
+/** Studio → couple: something is ready to view. */
+export function deliverableReady(client: Person, deliverable: { name: string }, portalUrl: string) {
+  return waLink(
+    client.phone,
+    lines(
+      `Hi ${firstName(client.name)}! Your ${deliverable.name} is ready 🎉`,
+      `View it here: ${portalUrl}`,
+    ),
+  );
+}
+
+/** Studio → couple: their client portal. */
+export function portalLink(client: Person, portalUrl: string) {
+  return waLink(
+    client.phone,
+    lines(
+      `Hi ${firstName(client.name)}, here is your wedding page:`,
+      portalUrl,
+      "Your schedule, payments and photos/films will all be here.",
+    ),
+  );
+}
+
+/** Couple → studio, from the public enquiry form's success screen. */
+export function enquiryToStudio(
+  studio: StudioRef & { whatsapp: Phone },
+  enquiry: { name: string; wedding_date?: string | null },
+) {
+  return waLink(
+    studio.whatsapp,
+    lines(
+      `Hi ${studio.name}, I'm ${enquiry.name.trim()}.`,
+      `I just sent an enquiry${
+        enquiry.wedding_date ? ` for my wedding on ${formatDate(enquiry.wedding_date)}` : ""
+      }. Looking forward to hearing from you!`,
+    ),
+  );
+}

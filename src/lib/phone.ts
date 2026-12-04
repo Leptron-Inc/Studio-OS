@@ -24,3 +24,26 @@ export function formatPhoneForInput(e164: string | null | undefined): string {
   const m = /^\+91(\d{5})(\d{5})$/.exec(e164);
   return m ? `${m[1]} ${m[2]}` : e164;
 }
+
+/** "+919820012345" → "919820012345" (the form wa.me expects). Null if not E.164. */
+export function waDigits(e164: string | null | undefined): string | null {
+  return e164 && /^\+[1-9]\d{7,14}$/.test(e164) ? e164.slice(1) : null;
+}
+
+/** Display: "+91 98200 12345"; other countries stay as stored. */
+export function formatPhone(e164: string | null | undefined): string {
+  if (!e164) return "—";
+  const m = /^\+91(\d{5})(\d{5})$/.exec(e164);
+  return m ? `+91 ${m[1]} ${m[2]}` : e164;
+}
+
+/**
+ * Search text → the digits to match against stored numbers.
+ * "098200 12345" and "+91 98200 12345" both become "9820012345".
+ */
+export function phoneSearchDigits(input: string): string {
+  let d = input.replace(/\D/g, "");
+  if (d.length === 11 && d.startsWith("0")) d = d.slice(1);
+  if (d.length === 12 && d.startsWith("91")) d = d.slice(2);
+  return d;
+}
