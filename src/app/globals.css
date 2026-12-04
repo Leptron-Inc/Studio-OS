@@ -8,8 +8,20 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-sans);
+  --font-serif: var(--font-fraunces);
+  --color-brand-accent: var(--brand-accent);
+  --color-brand-accent-foreground: var(--brand-accent-foreground);
+  --color-status-grey: var(--status-grey);
+  --color-status-grey-fg: var(--status-grey-fg);
+  --color-status-amber: var(--status-amber);
+  --color-status-amber-fg: var(--status-amber-fg);
+  --color-status-blue: var(--status-blue);
+  --color-status-blue-fg: var(--status-blue-fg);
+  --color-status-green: var(--status-green);
+  --color-status-green-fg: var(--status-green-fg);
+  --color-status-red: var(--status-red);
+  --color-status-red-fg: var(--status-red-fg);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -55,8 +67,8 @@
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
+  --primary: #0F5D4A;
+  --primary-foreground: #ffffff;
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
@@ -66,7 +78,7 @@
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --ring: #0F5D4A;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -75,12 +87,22 @@
   --radius: 0.625rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary: #0F5D4A;
   --sidebar-primary-foreground: oklch(0.985 0 0);
   --sidebar-accent: oklch(0.97 0 0);
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar-ring: #0F5D4A;
+
+  /* Brand accent (marigold). shadcn --accent stays a neutral hover tint. */
+  --brand-accent: #E8A33D;
+  --brand-accent-foreground: #3b2a07;
+  /* Status colours: grey / amber / blue / green / red (CLAUDE.md) */
+  --status-grey: #f1f1ef;   --status-grey-fg: #55554f;
+  --status-amber: #fdf1d9;  --status-amber-fg: #8a5a07;
+  --status-blue: #e3effc;   --status-blue-fg: #1d4f91;
+  --status-green: #dff3e8;  --status-green-fg: #0b5a36;
+  --status-red: #fde4e1;    --status-red-fg: #a3261b;
 }
 
 .dark {
