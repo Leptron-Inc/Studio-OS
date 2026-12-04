@@ -1,0 +1,1727 @@
+﻿export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "17.1"
+  }
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+  public: {
+    Tables: {
+      client_requests: {
+        Row: {
+          assigned_to: string | null
+          category: string
+          completed_at: string | null
+          created_at: string
+          description: string
+          id: string
+          project_id: string
+          source: string
+          status: Database["public"]["Enums"]["request_status"]
+          studio_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          assigned_to?: string | null
+          category?: string
+          completed_at?: string | null
+          created_at?: string
+          description: string
+          id?: string
+          project_id: string
+          source?: string
+          status?: Database["public"]["Enums"]["request_status"]
+          studio_id: string
+        }
+        Update: {
+          assigned_to?: string | null
+          category?: string
+          completed_at?: string | null
+          created_at?: string
+          description?: string
+          id?: string
+          project_id?: string
+          source?: string
+          status?: Database["public"]["Enums"]["request_status"]
+          studio_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_requests_assigned_to_fkey"
+            columns: ["assigned_to"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_requests_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_requests_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "v_project_finance"
+            referencedColumns: ["project_id"]
+          },
+          {
+            foreignKeyName: "client_requests_studio_id_fkey"
+            columns: ["studio_id"]
+            isOneToOne: false
+            referencedRelation: "studios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      clients: {
+        Row: {
+          city: string | null
+          created_at: string
+          email: string | null
+          id: string
+          name: string
+          notes: string | null
+          partner_name: string | null
+          phone: string | null
+          studio_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          city?: string | null
+          created_at?: string
+          email?: string | null
+          id?: string
+          name: string
+          notes?: string | null
+          partner_name?: string | null
+          phone?: string | null
+          studio_id: string
+        }
+        Update: {
+          city?: string | null
+          created_at?: string
+          email?: string | null
+          id?: string
+          name?: string
+          notes?: string | null
+          partner_name?: string | null
+          phone?: string | null
+          studio_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clients_studio_id_fkey"
+            columns: ["studio_id"]
+            isOneToOne: false
+            referencedRelation: "studios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      crew_payouts: {
+        Row: {
+          amount: number
+          created_at: string
+          event_crew_id: string | null
+          id: string
+          notes: string | null
+          paid_at: string | null
+          project_id: string | null
+          status: Database["public"]["Enums"]["payout_status"]
+          studio_id: string
+          team_member_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          event_crew_id?: string | null
+          id?: string
+          notes?: string | null
+          paid_at?: string | null
+          project_id?: string | null
+          status?: Database["public"]["Enums"]["payout_status"]
+          studio_id: string
+          team_member_id?: string | null
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          event_crew_id?: string | null
+          id?: string
+          notes?: string | null
+          paid_at?: string | null
+          project_id?: string | null
+          status?: Database["public"]["Enums"]["payout_status"]
+          studio_id?: string
+          team_member_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crew_payouts_event_crew_id_fkey"
+            columns: ["event_crew_id"]
+            isOneToOne: false
+            referencedRelation: "event_crew"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "crew_payouts_event_crew_id_fkey"
+            columns: ["event_crew_id"]
+            isOneToOne: false
+            referencedRelation: "v_crew_clashes"
+            referencedColumns: ["clashing_event_crew_id"]
+          },
+          {
+            foreignKeyName: "crew_payouts_event_crew_id_fkey"
+            columns: ["event_crew_id"]
+            isOneToOne: false
+            referencedRelation: "v_crew_clashes"
+            referencedColumns: ["event_crew_id"]
+          },
+          {
+            foreignKeyName: "crew_payouts_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "crew_payouts_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "v_project_finance"
+            referencedColumns: ["project_id"]
+          },
+          {
+            foreignKeyName: "crew_payouts_studio_id_fkey"
+            columns: ["studio_id"]
+            isOneToOne: false
+            referencedRelation: "studios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "crew_payouts_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      crew_roles: {
+        Row: {
+          created_at: string
+          full_day_rate: number
+          half_day_rate: number
+          id: string
+          name: string
+          sort_order: number
+          studio_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          full_day_rate?: number
+          half_day_rate?: number
+          id?: string
+          name: string
+          sort_order?: number
+          studio_id: string
+        }
+        Update: {
+          created_at?: string
+          full_day_rate?: number
+          half_day_rate?: number
+          id?: string
+          name?: string
+          sort_order?: number
+          studio_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crew_roles_studio_id_fkey"
+            columns: ["studio_id"]
+            isOneToOne: false
+            referencedRelation: "studios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      deliverable_types: {
+        Row: {
+          created_at: string
+          default_spec: string | null
+          id: string
+          name: string
+          price: number
+          sort_order: number
+          studio_id: string
+          turnaround_days: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          default_spec?: string | null
+          id?: string
+          name: string
+          price?: number
+          sort_order?: number
+          studio_id: string
+          turnaround_days?: number | null
+        }
+        Update: {
+          created_at?: string
+          default_spec?: string | null
+          id?: string
+          name?: string
+          price?: number
+          sort_order?: number
+          studio_id?: string
+          turnaround_days?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deliverable_types_studio_id_fkey"
+            columns: ["studio_id"]
+            isOneToOne: false
+            referencedRelation: "studios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      deliverables: {
+        Row: {
+          assigned_to: string | null
+          completed_at: string | null
+          created_at: string
+          deliverable_type_id: string | null
+          due_date: string | null
+          gallery_url: string | null
+          id: string
+          name: string
+          project_id: string
+          sort_order: number
+          spec: string | null
+          status: Database["public"]["Enums"]["deliverable_status"]
+          studio_id: string
+          visible_to_client: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          assigned_to?: string | null
+          completed_at?: string | null
+          created_at?: string
+          deliverable_type_id?: string | null
+          due_date?: string | null
+          gallery_url?: string | null
+          id?: string
+          name: string
+          project_id: string
+          sort_order?: number
+          spec?: string | null
+          status?: Database["public"]["Enums"]["deliverable_status"]
+          studio_id: string
+          visible_to_client?: boolean
+        }
+        Update: {
+          assigned_to?: string | null
+          completed_at?: string | null
+          created_at?: string
+          deliverable_type_id?: string | null
+          due_date?: string | null
+          gallery_url?: string | null
+          id?: string
+          name?: string
+          project_id?: string
+          sort_order?: number
+          spec?: string | null
+          status?: Database["public"]["Enums"]["deliverable_status"]
+          studio_id?: string
+          visible_to_client?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deliverables_assigned_to_fkey"
+            columns: ["assigned_to"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deliverables_deliverable_type_id_fkey"
+            columns: ["deliverable_type_id"]
+            isOneToOne: false
+            referencedRelation: "deliverable_types"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deliverables_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deliverables_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "v_project_finance"
+            referencedColumns: ["project_id"]
+          },
+          {
+            foreignKeyName: "deliverables_studio_id_fkey"
+            columns: ["studio_id"]
+            isOneToOne: false
+            referencedRelation: "studios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_crew: {
+        Row: {
+          call_time: string | null
+          confirmed: boolean
+          created_at: string
+          crew_role_id: string | null
+          event_id: string
+          id: string
+          slot_label: string
+          studio_id: string
+          team_member_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          call_time?: string | null
+          confirmed?: boolean
+          created_at?: string
+          crew_role_id?: string | null
+          event_id: string
+          id?: string
+          slot_label: string
+          studio_id: string
+          team_member_id?: string | null
+        }
+        Update: {
+          call_time?: string | null
+          confirmed?: boolean
+          created_at?: string
+          crew_role_id?: string | null
+          event_id?: string
+          id?: string
+          slot_label?: string
+          studio_id?: string
+          team_member_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_crew_crew_role_id_fkey"
+            columns: ["crew_role_id"]
+            isOneToOne: false
+            referencedRelation: "crew_roles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_crew_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_crew_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "v_crew_clashes"
+            referencedColumns: ["clashing_event_id"]
+          },
+          {
+            foreignKeyName: "event_crew_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "v_crew_clashes"
+            referencedColumns: ["event_id"]
+          },
+          {
+            foreignKeyName: "event_crew_studio_id_fkey"
+            columns: ["studio_id"]
+            isOneToOne: false
+            referencedRelation: "studios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_crew_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      events: {
+        Row: {
+          city: string | null
+          date: string | null
+          end_time: string | null
+          id: string
+          name: string
+          notes: string | null
+          project_id: string
+          sort_order: number
+          start_time: string | null
+          studio_id: string
+          venue: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          city?: string | null
+          date?: string | null
+          end_time?: string | null
+          id?: string
+          name: string
+          notes?: string | null
+          project_id: string
+          sort_order?: number
+          start_time?: string | null
+          studio_id: string
+          venue?: string | null
+        }
+        Update: {
+          city?: string | null
+          date?: string | null
+          end_time?: string | null
+          id?: string
+          name?: string
+          notes?: string | null
+          project_id?: string
+          sort_order?: number
+          start_time?: string | null
+          studio_id?: string
+          venue?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "events_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "events_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "v_project_finance"
+            referencedColumns: ["project_id"]
+          },
+          {
+            foreignKeyName: "events_studio_id_fkey"
+            columns: ["studio_id"]
+            isOneToOne: false
+            referencedRelation: "studios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      expenses: {
+        Row: {
+          amount: number
+          category: string
+          created_at: string
+          description: string | null
+          id: string
+          project_id: string | null
+          spent_on: string
+          studio_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          category?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          project_id?: string | null
+          spent_on?: string
+          studio_id: string
+        }
+        Update: {
+          amount?: number
+          category?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          project_id?: string | null
+          spent_on?: string
+          studio_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expenses_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expenses_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "v_project_finance"
+            referencedColumns: ["project_id"]
+          },
+          {
+            foreignKeyName: "expenses_studio_id_fkey"
+            columns: ["studio_id"]
+            isOneToOne: false
+            referencedRelation: "studios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      footage_logs: {
+        Row: {
+          event_crew_id: string | null
+          event_id: string
+          id: string
+          label: string
+          recorded: boolean
+          remark: string | null
+          storage_location: string | null
+          studio_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          event_crew_id?: string | null
+          event_id: string
+          id?: string
+          label: string
+          recorded?: boolean
+          remark?: string | null
+          storage_location?: string | null
+          studio_id: string
+          updated_at?: string
+        }
+        Update: {
+          event_crew_id?: string | null
+          event_id?: string
+          id?: string
+          label?: string
+          recorded?: boolean
+          remark?: string | null
+          storage_location?: string | null
+          studio_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "footage_logs_event_crew_id_fkey"
+            columns: ["event_crew_id"]
+            isOneToOne: false
+            referencedRelation: "event_crew"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "footage_logs_event_crew_id_fkey"
+            columns: ["event_crew_id"]
+            isOneToOne: false
+            referencedRelation: "v_crew_clashes"
+            referencedColumns: ["clashing_event_crew_id"]
+          },
+          {
+            foreignKeyName: "footage_logs_event_crew_id_fkey"
+            columns: ["event_crew_id"]
+            isOneToOne: false
+            referencedRelation: "v_crew_clashes"
+            referencedColumns: ["event_crew_id"]
+          },
+          {
+            foreignKeyName: "footage_logs_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "footage_logs_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "v_crew_clashes"
+            referencedColumns: ["clashing_event_id"]
+          },
+          {
+            foreignKeyName: "footage_logs_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "v_crew_clashes"
+            referencedColumns: ["event_id"]
+          },
+          {
+            foreignKeyName: "footage_logs_studio_id_fkey"
+            columns: ["studio_id"]
+            isOneToOne: false
+            referencedRelation: "studios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      leads: {
+        Row: {
+          budget: number | null
+          city: string | null
+          client_id: string | null
+          created_at: string
+          email: string | null
+          events_note: string | null
+          follow_up_on: string | null
+          id: string
+          lost_reason: string | null
+          name: string
+          notes: string | null
+          partner_name: string | null
+          phone: string | null
+          raw_message: string | null
+          source: string
+          status: Database["public"]["Enums"]["lead_status"]
+          studio_id: string
+          wedding_date: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          budget?: number | null
+          city?: string | null
+          client_id?: string | null
+          created_at?: string
+          email?: string | null
+          events_note?: string | null
+          follow_up_on?: string | null
+          id?: string
+          lost_reason?: string | null
+          name: string
+          notes?: string | null
+          partner_name?: string | null
+          phone?: string | null
+          raw_message?: string | null
+          source?: string
+          status?: Database["public"]["Enums"]["lead_status"]
+          studio_id: string
+          wedding_date?: string | null
+        }
+        Update: {
+          budget?: number | null
+          city?: string | null
+          client_id?: string | null
+          created_at?: string
+          email?: string | null
+          events_note?: string | null
+          follow_up_on?: string | null
+          id?: string
+          lost_reason?: string | null
+          name?: string
+          notes?: string | null
+          partner_name?: string | null
+          phone?: string | null
+          raw_message?: string | null
+          source?: string
+          status?: Database["public"]["Enums"]["lead_status"]
+          studio_id?: string
+          wedding_date?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "leads_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leads_studio_id_fkey"
+            columns: ["studio_id"]
+            isOneToOne: false
+            referencedRelation: "studios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      packages: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          items: NonNullable<Json>
+          name: string
+          price: number | null
+          sort_order: number
+          studio_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          items?: NonNullable<Json>
+          name: string
+          price?: number | null
+          sort_order?: number
+          studio_id: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          items?: NonNullable<Json>
+          name?: string
+          price?: number | null
+          sort_order?: number
+          studio_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "packages_studio_id_fkey"
+            columns: ["studio_id"]
+            isOneToOne: false
+            referencedRelation: "studios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_split_items: {
+        Row: {
+          anchor: Database["public"]["Enums"]["due_anchor"]
+          id: string
+          name: string
+          offset_days: number
+          percent: number
+          sort_order: number
+          studio_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          anchor: Database["public"]["Enums"]["due_anchor"]
+          id?: string
+          name: string
+          offset_days?: number
+          percent: number
+          sort_order?: number
+          studio_id: string
+        }
+        Update: {
+          anchor?: Database["public"]["Enums"]["due_anchor"]
+          id?: string
+          name?: string
+          offset_days?: number
+          percent?: number
+          sort_order?: number
+          studio_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_split_items_studio_id_fkey"
+            columns: ["studio_id"]
+            isOneToOne: false
+            referencedRelation: "studios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payments: {
+        Row: {
+          amount: number
+          created_at: string
+          due_date: string | null
+          id: string
+          method: string | null
+          name: string
+          notes: string | null
+          paid_amount: number
+          paid_at: string | null
+          percent: number | null
+          project_id: string
+          reference: string | null
+          sort_order: number
+          status: Database["public"]["Enums"]["payment_status"]
+          studio_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          due_date?: string | null
+          id?: string
+          method?: string | null
+          name: string
+          notes?: string | null
+          paid_amount?: number
+          paid_at?: string | null
+          percent?: number | null
+          project_id: string
+          reference?: string | null
+          sort_order?: number
+          status?: Database["public"]["Enums"]["payment_status"]
+          studio_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          due_date?: string | null
+          id?: string
+          method?: string | null
+          name?: string
+          notes?: string | null
+          paid_amount?: number
+          paid_at?: string | null
+          percent?: number | null
+          project_id?: string
+          reference?: string | null
+          sort_order?: number
+          status?: Database["public"]["Enums"]["payment_status"]
+          studio_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payments_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payments_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "v_project_finance"
+            referencedColumns: ["project_id"]
+          },
+          {
+            foreignKeyName: "payments_studio_id_fkey"
+            columns: ["studio_id"]
+            isOneToOne: false
+            referencedRelation: "studios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          email: string | null
+          full_name: string | null
+          id: string
+          phone: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          email?: string | null
+          full_name?: string | null
+          id: string
+          phone?: string | null
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          email?: string | null
+          full_name?: string | null
+          id?: string
+          phone?: string | null
+        }
+        Relationships: []
+      }
+      projects: {
+        Row: {
+          client_id: string | null
+          created_at: string
+          id: string
+          lead_id: string | null
+          name: string
+          notes: string | null
+          portal_token: string
+          quote_id: string | null
+          status: Database["public"]["Enums"]["project_status"]
+          studio_id: string
+          total_amount: number
+          type: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id?: string | null
+          created_at?: string
+          id?: string
+          lead_id?: string | null
+          name: string
+          notes?: string | null
+          portal_token?: string
+          quote_id?: string | null
+          status?: Database["public"]["Enums"]["project_status"]
+          studio_id: string
+          total_amount?: number
+          type?: string
+        }
+        Update: {
+          client_id?: string | null
+          created_at?: string
+          id?: string
+          lead_id?: string | null
+          name?: string
+          notes?: string | null
+          portal_token?: string
+          quote_id?: string | null
+          status?: Database["public"]["Enums"]["project_status"]
+          studio_id?: string
+          total_amount?: number
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "projects_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "projects_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "projects_quote_id_fkey"
+            columns: ["quote_id"]
+            isOneToOne: true
+            referencedRelation: "quotes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "projects_studio_id_fkey"
+            columns: ["studio_id"]
+            isOneToOne: false
+            referencedRelation: "studios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quote_events: {
+        Row: {
+          city: string | null
+          date: string | null
+          end_time: string | null
+          id: string
+          name: string
+          quote_id: string
+          sort_order: number
+          start_time: string | null
+          studio_id: string
+          venue: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          city?: string | null
+          date?: string | null
+          end_time?: string | null
+          id?: string
+          name: string
+          quote_id: string
+          sort_order?: number
+          start_time?: string | null
+          studio_id: string
+          venue?: string | null
+        }
+        Update: {
+          city?: string | null
+          date?: string | null
+          end_time?: string | null
+          id?: string
+          name?: string
+          quote_id?: string
+          sort_order?: number
+          start_time?: string | null
+          studio_id?: string
+          venue?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quote_events_quote_id_fkey"
+            columns: ["quote_id"]
+            isOneToOne: false
+            referencedRelation: "quotes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quote_events_studio_id_fkey"
+            columns: ["studio_id"]
+            isOneToOne: false
+            referencedRelation: "studios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quote_lines: {
+        Row: {
+          amount: number
+          description: string
+          id: string
+          kind: Database["public"]["Enums"]["line_kind"]
+          qty: number
+          quote_event_id: string | null
+          quote_id: string
+          ref_id: string | null
+          sort_order: number
+          spec: string | null
+          studio_id: string
+          unit_price: number
+        }
+        ComputedFields: never
+        Insert: {
+          amount?: number
+          description: string
+          id?: string
+          kind: Database["public"]["Enums"]["line_kind"]
+          qty?: number
+          quote_event_id?: string | null
+          quote_id: string
+          ref_id?: string | null
+          sort_order?: number
+          spec?: string | null
+          studio_id: string
+          unit_price?: number
+        }
+        Update: {
+          amount?: number
+          description?: string
+          id?: string
+          kind?: Database["public"]["Enums"]["line_kind"]
+          qty?: number
+          quote_event_id?: string | null
+          quote_id?: string
+          ref_id?: string | null
+          sort_order?: number
+          spec?: string | null
+          studio_id?: string
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quote_lines_quote_event_id_fkey"
+            columns: ["quote_event_id"]
+            isOneToOne: false
+            referencedRelation: "quote_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quote_lines_quote_id_fkey"
+            columns: ["quote_id"]
+            isOneToOne: false
+            referencedRelation: "quotes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quote_lines_studio_id_fkey"
+            columns: ["studio_id"]
+            isOneToOne: false
+            referencedRelation: "studios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quotes: {
+        Row: {
+          accepted_at: string | null
+          accepted_name: string | null
+          change_request: string | null
+          change_requested_at: string | null
+          client_id: string | null
+          created_at: string
+          discount: number
+          id: string
+          lead_id: string | null
+          notes: string | null
+          public_token: string
+          sent_at: string | null
+          status: Database["public"]["Enums"]["quote_status"]
+          studio_id: string
+          subtotal: number
+          tax_percent: number
+          terms: string | null
+          title: string
+          total: number
+          valid_until: string | null
+          viewed_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_at?: string | null
+          accepted_name?: string | null
+          change_request?: string | null
+          change_requested_at?: string | null
+          client_id?: string | null
+          created_at?: string
+          discount?: number
+          id?: string
+          lead_id?: string | null
+          notes?: string | null
+          public_token?: string
+          sent_at?: string | null
+          status?: Database["public"]["Enums"]["quote_status"]
+          studio_id: string
+          subtotal?: number
+          tax_percent?: number
+          terms?: string | null
+          title: string
+          total?: number
+          valid_until?: string | null
+          viewed_at?: string | null
+        }
+        Update: {
+          accepted_at?: string | null
+          accepted_name?: string | null
+          change_request?: string | null
+          change_requested_at?: string | null
+          client_id?: string | null
+          created_at?: string
+          discount?: number
+          id?: string
+          lead_id?: string | null
+          notes?: string | null
+          public_token?: string
+          sent_at?: string | null
+          status?: Database["public"]["Enums"]["quote_status"]
+          studio_id?: string
+          subtotal?: number
+          tax_percent?: number
+          terms?: string | null
+          title?: string
+          total?: number
+          valid_until?: string | null
+          viewed_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quotes_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotes_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotes_studio_id_fkey"
+            columns: ["studio_id"]
+            isOneToOne: false
+            referencedRelation: "studios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      services: {
+        Row: {
+          created_at: string
+          id: string
+          input_type: string
+          name: string
+          price: number
+          sort_order: number
+          studio_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          input_type?: string
+          name: string
+          price?: number
+          sort_order?: number
+          studio_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          input_type?: string
+          name?: string
+          price?: number
+          sort_order?: number
+          studio_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "services_studio_id_fkey"
+            columns: ["studio_id"]
+            isOneToOne: false
+            referencedRelation: "studios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      studio_members: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["member_role"]
+          studio_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["member_role"]
+          studio_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["member_role"]
+          studio_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "studio_members_studio_id_fkey"
+            columns: ["studio_id"]
+            isOneToOne: false
+            referencedRelation: "studios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      studios: {
+        Row: {
+          address: string | null
+          city: string | null
+          created_at: string
+          created_by: string | null
+          email: string | null
+          gstin: string | null
+          id: string
+          logo_url: string | null
+          name: string
+          onboarding_completed: boolean
+          plan: string
+          slug: string
+          survey: NonNullable<Json>
+          upi_id: string | null
+          upi_payee_name: string | null
+          whatsapp: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          city?: string | null
+          created_at?: string
+          created_by?: string | null
+          email?: string | null
+          gstin?: string | null
+          id?: string
+          logo_url?: string | null
+          name: string
+          onboarding_completed?: boolean
+          plan?: string
+          slug: string
+          survey?: NonNullable<Json>
+          upi_id?: string | null
+          upi_payee_name?: string | null
+          whatsapp?: string | null
+        }
+        Update: {
+          address?: string | null
+          city?: string | null
+          created_at?: string
+          created_by?: string | null
+          email?: string | null
+          gstin?: string | null
+          id?: string
+          logo_url?: string | null
+          name?: string
+          onboarding_completed?: boolean
+          plan?: string
+          slug?: string
+          survey?: NonNullable<Json>
+          upi_id?: string | null
+          upi_payee_name?: string | null
+          whatsapp?: string | null
+        }
+        Relationships: []
+      }
+      team_members: {
+        Row: {
+          active: boolean
+          created_at: string
+          day_rate: number | null
+          default_crew_role_id: string | null
+          id: string
+          member_type: Database["public"]["Enums"]["member_type"]
+          name: string
+          phone: string | null
+          priority: number
+          role_title: string | null
+          show_phone_to_client: boolean
+          studio_id: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          day_rate?: number | null
+          default_crew_role_id?: string | null
+          id?: string
+          member_type?: Database["public"]["Enums"]["member_type"]
+          name: string
+          phone?: string | null
+          priority?: number
+          role_title?: string | null
+          show_phone_to_client?: boolean
+          studio_id: string
+          user_id?: string | null
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          day_rate?: number | null
+          default_crew_role_id?: string | null
+          id?: string
+          member_type?: Database["public"]["Enums"]["member_type"]
+          name?: string
+          phone?: string | null
+          priority?: number
+          role_title?: string | null
+          show_phone_to_client?: boolean
+          studio_id?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_members_default_crew_role_id_fkey"
+            columns: ["default_crew_role_id"]
+            isOneToOne: false
+            referencedRelation: "crew_roles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_members_studio_id_fkey"
+            columns: ["studio_id"]
+            isOneToOne: false
+            referencedRelation: "studios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      v_crew_clashes: {
+        Row: {
+          clashing_event_crew_id: string | null
+          clashing_event_id: string | null
+          date: string | null
+          event_crew_id: string | null
+          event_id: string | null
+          studio_id: string | null
+          team_member_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "event_crew_studio_id_fkey"
+            columns: ["studio_id"]
+            isOneToOne: false
+            referencedRelation: "studios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_crew_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      v_project_finance: {
+        Row: {
+          balance_due: number | null
+          crew_payouts: number | null
+          expenses: number | null
+          name: string | null
+          next_due_date: string | null
+          overdue: number | null
+          profit: number | null
+          project_id: string | null
+          received: number | null
+          status: Database["public"]["Enums"]["project_status"] | null
+          studio_id: string | null
+          total_amount: number | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "projects_studio_id_fkey"
+            columns: ["studio_id"]
+            isOneToOne: false
+            referencedRelation: "studios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Functions: {
+      _convert_quote: { Args: { p_quote_id: string }; Returns: string }
+      accept_quote: { Args: { p_name: string; p_token: string }; Returns: Json }
+      convert_quote_to_project: {
+        Args: { p_quote_id: string }
+        Returns: string
+      }
+      create_studio: {
+        Args: {
+          p_city?: string
+          p_name: string
+          p_slug: string
+          p_whatsapp?: string
+        }
+        Returns: string
+      }
+      get_portal: { Args: { p_token: string }; Returns: Json }
+      get_public_quote: { Args: { p_token: string }; Returns: Json }
+      has_studio_role: {
+        Args: {
+          p_roles: Database["public"]["Enums"]["member_role"][]
+          p_studio_id: string
+        }
+        Returns: boolean
+      }
+      is_studio_member: { Args: { p_studio_id: string }; Returns: boolean }
+      new_token: { Args: Record<PropertyKey, never>; Returns: string }
+      request_quote_changes: {
+        Args: { p_message: string; p_token: string }
+        Returns: boolean
+      }
+      submit_enquiry: {
+        Args: {
+          p_city?: string
+          p_email?: string
+          p_message?: string
+          p_name: string
+          p_phone: string
+          p_slug: string
+          p_wedding_date?: string
+        }
+        Returns: boolean
+      }
+      submit_portal_request: {
+        Args: { p_category: string; p_description: string; p_token: string }
+        Returns: boolean
+      }
+      today_ist: { Args: Record<PropertyKey, never>; Returns: string }
+    }
+    Enums: {
+      deliverable_status: "not_started" | "in_progress" | "review" | "done"
+      due_anchor: "on_booking" | "before_first_event" | "after_last_event"
+      lead_status: "new" | "contacted" | "quoted" | "won" | "lost"
+      line_kind: "crew" | "service" | "deliverable" | "custom"
+      member_role: "owner" | "manager" | "crew"
+      member_type: "in_house" | "freelancer"
+      payment_status: "due" | "partially_paid" | "paid" | "waived"
+      payout_status: "pending" | "paid"
+      project_status: "active" | "completed" | "archived" | "cancelled"
+      quote_status:
+        | "draft"
+        | "sent"
+        | "changes_requested"
+        | "accepted"
+        | "expired"
+      request_status: "pending" | "done"
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
+  public: {
+    Enums: {
+      deliverable_status: ["not_started", "in_progress", "review", "done"],
+      due_anchor: ["on_booking", "before_first_event", "after_last_event"],
+      lead_status: ["new", "contacted", "quoted", "won", "lost"],
+      line_kind: ["crew", "service", "deliverable", "custom"],
+      member_role: ["owner", "manager", "crew"],
+      member_type: ["in_house", "freelancer"],
+      payment_status: ["due", "partially_paid", "paid", "waived"],
+      payout_status: ["pending", "paid"],
+      project_status: ["active", "completed", "archived", "cancelled"],
+      quote_status: [
+        "draft",
+        "sent",
+        "changes_requested",
+        "accepted",
+        "expired",
+      ],
+      request_status: ["pending", "done"],
+    },
+  },
+} as const

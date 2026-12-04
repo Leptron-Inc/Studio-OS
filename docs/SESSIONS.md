@@ -1,0 +1,91 @@
+# Build sessions — copy-paste prompts for Claude Code
+
+One session = one feature = one commit. Start each with plan mode, approve the plan, then let it build.
+After every session: `npm run build && npm run lint`, click through it in the browser, commit, push (Vercel preview).
+
+---
+
+## Day 0 — setup (you, ~45 minutes)
+
+```bash
+npx create-next-app@latest studio-os --ts --tailwind --eslint --app --src-dir --import-alias "@/*"
+cd studio-os
+npx shadcn@latest init
+npm i @supabase/supabase-js @supabase/ssr zod react-hook-form @hookform/resolvers date-fns
+npm i -D supabase @playwright/test
+npx supabase init
+```
+
+1. Copy `CLAUDE.md`, `docs/` and `supabase/migrations/0001_init.sql` from this starter kit into the repo.
+2. Create the Supabase project (region **Mumbai**). Copy the project URL, anon key and service-role key into `.env.local`:
+   ```
+   NEXT_PUBLIC_SUPABASE_URL=
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=
+   SUPABASE_SERVICE_ROLE_KEY=          # server only, never NEXT_PUBLIC
+   NEXT_PUBLIC_APP_URL=http://localhost:3000
+   ```
+3. `npx supabase login && npx supabase link --project-ref <ref> && npx supabase db push`
+4. Supabase dashboard → Authentication → Providers → enable **Google** (create the OAuth client in Google Cloud; redirect URL is shown there). Add `http://localhost:3000/auth/callback` and your Vercel URL to the allowed redirect URLs.
+5. Connect the **Supabase MCP server** to Claude Code (follow Supabase's MCP docs; use a read-only token at first).
+6. `git init`, push to GitHub, import into Vercel, add the same env vars.
+7. Start the slow admin tasks: Razorpay KYC, Meta Business verification, domain + email, AWS SES production access.
+
+---
+
+## Day 1 — foundation
+
+> Read CLAUDE.md and docs/PRD.md sections 0–1. The migration in supabase/migrations/0001_init.sql is already applied. Generate types into src/lib/database.types.ts. Then build: (1) Supabase SSR clients (server, browser, middleware) with session refresh; (2) /login with Google and /auth/callback; (3) middleware routing: no session → /login, session without studio → /onboarding, else /app; (4) the app shell for /app: sidebar with the PRD nav order (crew sees the reduced nav), top bar with studio name and user menu, mobile drawer nav; (5) a `getCurrentStudio()` server helper returning studio + my role, used everywhere. Set up our theme tokens in globals.css (primary #0F5D4A, accent #E8A33D, Inter). Add shared components: PageHeader, EmptyState, StatusBadge (status colours from CLAUDE.md), Money (en-IN ₹ format), DateText (IST). Plan first.
+
+## Day 2 — onboarding + settings
+
+> Build PRD section 1 (onboarding, both steps, live slug check, logo upload to studio-assets/<studio_id>/) and section 11 (all Settings tabs except Plan & billing and team invites). Payment split must show a running total and block saving unless it equals 100%. Packages editor: crew per event template, services, deliverables, price. Show the enquiry form link with copy + QR download. Plan first.
+
+## Day 3 — enquiries
+
+> Build PRD section 3 except AI intake: leads list with filters/search, add/edit drawer, lead detail with status flow (lost asks for reason), WhatsApp intro button (src/lib/whatsapp.ts with all templates from PRD section 13), and the public form at /e/[slug] using the submit_enquiry RPC with a honeypot and a simple per-IP rate limit. Plan first.
+
+## Day 4 — quote builder
+
+> Build the studio side of PRD section 4: create quote from a lead, apply package, events with quick-name chips, crew lines per event priced from crew_roles, services, deliverables with spec, totals with discount/GST/override, payment plan preview, notes/terms, save draft, send (status sent + WhatsApp with link + copy link), mark accepted manually via convert_quote_to_project. Keep subtotal/total maths in one pure function with unit tests. Plan first.
+
+## Day 5 — public quote page + PDF
+
+> Build /q/[token] from PRD section 4 using get_public_quote, accept_quote and request_quote_changes. Mobile-first and beautiful: this page sells the studio. After accepting: booked screen with Pay advance (UPI deep link on mobile, QR on desktop via a small QR library), WhatsApp the studio, and the portal link. Handle accepted, expired and changes-requested states. Add the quote PDF (@react-pdf/renderer) download for the studio. Add the Playwright test: enquiry → quote → send → accept → advance shown. Plan first.
+
+## Day 6 — projects list + project overview/events
+
+> Build PRD section 5: projects list (tabs, search, sort, badges) and the project page overview + events sections, plus manual "New project" without a quote. Plan first.
+
+## Day 7 — crew assignment + clash warnings
+
+> Build the Crew section of the project page (PRD section 5) and the Team roster + freelancer priority (PRD section 9). Assigning a member shows an inline red clash warning using v_crew_clashes (confirm to proceed). "Send call sheet" opens WhatsApp per member. Plan first.
+
+## Day 8 — payments on the project
+
+> Build the Payments and Expenses & payouts sections of the project page (PRD section 5): mark received (partial allowed), overdue styling, remind on WhatsApp with UPI link, edit schedule with a must-total check, expenses, crew payouts auto-suggested from assigned slots × rate, profit card from v_project_finance. Add the Playwright test: project shows events + payment schedule totalling the quote. Plan first.
+
+## Day 9 — calendar
+
+> Build PRD section 6: month + week calendar of all events, chip colours (all crew assigned / missing / clash), event drawer with inline assignment reusing the day-7 component, team-member filter, CSV export, crew-only list view. Opens on the current month with a Today button. Plan first.
+
+## Day 10 — post-production, footage, requests
+
+> Build PRD sections 7 and 8 and the Footage section of the project page: deliverables table with inline assignee/status/gallery link/visible toggle, overdue highlighting, bulk actions; footage log per event per crew slot with progress; client requests with pending/done tabs and sidebar badge. Plan first.
+
+## Day 11 — client portal + finances
+
+> Build PRD section 12 (/p/[token] via get_portal and submit_portal_request; mobile-first, UPI pay for the next unpaid instalment) and section 10 (finances page with date ranges incl. Indian FY, three tabs, CSV export). Add the Playwright test: portal loads from its token and shows payments + deliverables; a bad token shows a friendly not-found. Plan first.
+
+## Day 12 — dashboard + demo wedding
+
+> Build PRD section 2 (owner/manager dashboard and crew dashboard) and the "Load demo wedding" seed (server action creating a full sample through the same code paths, deletable in one click). Plan first.
+
+## Day 13 — AI intake, CSV import, landing page
+
+> (1) AI intake from PRD section 3: server action calling Claude on Amazon Bedrock (@aws-sdk/client-bedrock-runtime, credentials from env, server only) with a strict JSON schema, zod-validated, prefilling the add-enquiry form for review. (2) CSV import from PRD section 14 for enquiries, projects and team. (3) Landing + pricing pages from PRD section 15. Plan first.
+
+## Day 14 — harden + ship
+
+> Go through every screen at 375px and 1440px and fix layout issues. Check: crew login cannot reach money pages or data; another studio's IDs in URLs return 404; empty states and loading skeletons everywhere; all three Playwright flows pass. Add Sentry and PostHog. Then list anything left from PRD [v1] that isn't done.
+
+Then: deploy to production, move Supabase to **Pro**, onboard the first pilot studios.
