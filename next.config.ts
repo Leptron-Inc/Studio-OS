@@ -1,9 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // cacheComponents (and partialPrefetching, which depends on it) are off:
+  // pages are dynamic by default. See CLAUDE.md.
   turbopack: {
     rules: {
       "*.css": {

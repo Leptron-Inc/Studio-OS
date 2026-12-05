@@ -35,7 +35,7 @@ function ShellSkeleton() {
   );
 }
 
-// Cache Components: request-time data (cookies) must sit under <Suspense>.
+// The shell skeleton streams while the session and studio load.
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <Suspense fallback={<ShellSkeleton />}>

@@ -9,6 +9,7 @@ const shots = process.env.E2E_SCREENSHOT_DIR;
 
 test("unknown slug shows a clean not-found page", async ({ page }, info) => {
   const res = await page.goto("/e/no-such-studio-zz");
+  expect(res?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: "This enquiry link doesn't exist" })).toBeVisible();
   const robots = await page.locator('meta[name="robots"]').evaluateAll((els) => els.map((e) => e.getAttribute("content")));
   expect(robots.length).toBeGreaterThan(0);
