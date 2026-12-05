@@ -1,24 +1,32 @@
 import { defineConfig, devices } from "@playwright/test";
+import { loadTestEnv, OWNER_STATE } from "./e2e/env";
 
 /**
- * Critical flows only (CLAUDE.md). Runs against `next dev` on port 3100.
- *   E2E_STUDIO_SLUG=<your slug> npx playwright test
- * Tests that need a studio are skipped when E2E_STUDIO_SLUG is unset.
- * Note: these run against the linked Supabase project; the enquiry test
- * creates one real lead named "Playwright Test".
+ * Critical flows only (CLAUDE.md), against the LOCAL Supabase stack only:
+ *   npx supabase start && npx supabase db reset   (applies all migrations)
+ *   cp .env.test.example .env.test                (fill keys from `npx supabase status`)
+ *   npx playwright test
+ * loadTestEnv() refuses to run unless the Supabase URL is 127.0.0.1/localhost.
+ * The dev server is started fresh with .env.test values (never reused), so it
+ * can't be a server pointed at production.
  */
+const env = loadTestEnv();
 const PORT = 3100;
 
 export default defineConfig({
   testDir: "./e2e",
   outputDir: process.env.E2E_OUTPUT_DIR ?? "test-results",
+  globalSetup: "./e2e/global-setup.ts",
   fullyParallel: false,
   workers: 1,
   retries: 0,
   reporter: [["list"]],
+  timeout: 90_000,
+  expect: { timeout: 15_000 },
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: "retain-on-failure",
+    storageState: OWNER_STATE,
   },
   projects: [
     { name: "mobile-375", use: { ...devices["Desktop Chrome"], viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true } },
@@ -27,7 +35,9 @@ export default defineConfig({
   webServer: {
     command: `npx next dev -p ${PORT}`,
     url: `http://localhost:${PORT}/login`,
-    reuseExistingServer: true,
-    timeout: 120_000,
+    reuseExistingServer: false,
+    timeout: 180_000,
+    // process.env wins over .env.local in Next, so these replace every production value.
+    env: { ...env },
   },
 });

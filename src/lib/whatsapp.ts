@@ -135,3 +135,38 @@ export function enquiryToStudio(
     ),
   );
 }
+
+/** Couple → studio, from the quote page (questions, or an expired quote). */
+export function quoteQuestionToStudio(
+  studio: StudioRef & { whatsapp: Phone },
+  quote: { title: string; client_name?: string | null },
+  expired = false,
+) {
+  return waLink(
+    studio.whatsapp,
+    lines(
+      `Hi ${studio.name}${quote.client_name ? `, this is ${quote.client_name.trim()}` : ""}.`,
+      expired
+        ? `Our quote "${quote.title}" has expired. Could you send us an updated one?`
+        : `I have a question about our quote "${quote.title}".`,
+    ),
+  );
+}
+
+/** Couple → studio, after booking: share the payment screenshot (or ask for payment details). */
+export function paymentScreenshotToStudio(
+  studio: StudioRef & { whatsapp: Phone },
+  booking: { title: string; client_name?: string | null; amount: number },
+  hasUpi: boolean,
+) {
+  return waLink(
+    studio.whatsapp,
+    lines(
+      `Hi ${studio.name}${booking.client_name ? `, this is ${booking.client_name.trim()}` : ""}.`,
+      `We just accepted "${booking.title}" 🎉`,
+      hasUpi
+        ? `Sharing the screenshot of the advance payment of ${formatMoney(booking.amount)}.`
+        : `How can we pay the advance of ${formatMoney(booking.amount)}?`,
+    ),
+  );
+}

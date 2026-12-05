@@ -78,6 +78,8 @@ Carried over from Day 4 (decided): the studio can edit a quote after sending it,
 
 > Build PRD section 12 (/p/[token] via get_portal and submit_portal_request; mobile-first, UPI pay for the next unpaid instalment) and section 10 (finances page with date ranges incl. Indian FY, three tabs, CSV export). Add the Playwright test: portal loads from its token and shows payments + deliverables; a bad token shows a friendly not-found. Plan first.
 
+Carried over from Day 5 (decided): the booked screen on `/q/[token]` hides the client portal link until `/p` exists. Switch it on in `src/features/public-quote/components/BookedView.tsx`: `get_public_quote` already returns `portal_token` once a quote is accepted. Link it as "Your wedding page" (`/p/{portal_token}`), and also add it to `paymentScreenshotToStudio` / the booked WhatsApp message if useful.
+
 ## Day 12 — dashboard + demo wedding
 
 > Build PRD section 2 (owner/manager dashboard and crew dashboard) and the "Load demo wedding" seed (server action creating a full sample through the same code paths, deletable in one click). Plan first.
@@ -91,3 +93,5 @@ Carried over from Day 4 (decided): the studio can edit a quote after sending it,
 > Go through every screen at 375px and 1440px and fix layout issues. Check: crew login cannot reach money pages or data; another studio's IDs in URLs return 404; empty states and loading skeletons everywhere; all three Playwright flows pass. Add Sentry and PostHog. Then list anything left from PRD [v1] that isn't done.
 
 Then: deploy to production, move Supabase to **Pro**, onboard the first pilot studios.
+
+Carried over from Day 5 (not yet run): the Playwright tests (`e2e/quote-flow.spec.ts`, and `e2e/enquiry-form.spec.ts` now pointed at a throwaway studio) run only against the local Supabase stack. Setup: start Docker, `npx supabase start` (first run pulls images; it timed out once on Day 5), `npx supabase db reset`, copy `.env.test.example` to `.env.test` with keys from `npx supabase status`, then `npx playwright test`. `e2e/env.ts` refuses any non-local Supabase URL. Run them and fix whatever fails before shipping.

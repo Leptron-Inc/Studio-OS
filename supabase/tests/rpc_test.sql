@@ -27,6 +27,15 @@ declare
   v_ev     jsonb;
   v_ln     jsonb;
   v_hdr    jsonb;
+  v_tok    text;
+  v_tok2   text;
+  v_tok3   text;
+  v_draft  uuid;
+  v_q4     uuid;
+  v_q5     uuid;
+  v_js     jsonb;
+  v_email  text;
+  v_other  text;
 begin
   if v_owner is null then
     raise exception 'no users in auth.users: sign in once first';
@@ -663,6 +672,198 @@ begin
   exception when insufficient_privilege then v_out := v_out || 'PASS 13  ';
   end;
   reset role;
+
+  -- ---------- 14. public quote page (anon) ---------------------------
+  -- Setup as owner: a sent quote for Asha (with a secret lead note), a draft,
+  -- one quote valid until today (IST) and one that expired yesterday.
+  update public.leads set notes = 'SECRET-LEAD-NOTE', budget = 777777 where id = v_asha;
+  select email into v_email from auth.users where id = v_owner;
+  select string_agg(name, '|') into v_other from public.studios where id <> v_studio;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  begin
+    insert into public.quotes (studio_id, lead_id, title, valid_until) values (v_studio, v_asha, 'Asha Wedding', '2099-01-01')
+      returning id into v_quote;
+    perform public.save_quote(v_quote, v_hdr, v_ev, v_ln);
+    v_tok := public.send_quote(v_quote);
+    insert into public.quotes (studio_id, lead_id, title) values (v_studio, v_asha, 'Draft') returning id into v_draft;
+    insert into public.quotes (studio_id, lead_id, title, valid_until) values (v_studio, v_lead, 'Today', public.today_ist())
+      returning id into v_q4;
+    perform public.save_quote(v_q4, v_hdr || jsonb_build_object('valid_until', public.today_ist()), v_ev, v_ln);
+    v_tok2 := public.send_quote(v_q4);
+    insert into public.quotes (studio_id, lead_id, title, valid_until) values (v_studio, v_lead, 'Yesterday', '2099-01-01')
+      returning id into v_q5;
+    perform public.save_quote(v_q5, v_hdr, v_ev, v_ln);
+    v_tok3 := public.send_quote(v_q5);
+  exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 14 setup: ' || sqlerrm || E'\n';
+  end;
+  reset role;
+  update public.quotes set valid_until = public.today_ist() - 1 where id = v_q5;
+  perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+  set local role anon;
+
+  begin
+    if public.get_public_quote((select public_token from public.quotes where id = v_draft)) is null then null; end if;
+    v_fail := v_fail + 1; v_out := v_out || E'FAIL 14a anon read quotes table\n';
+  exception when insufficient_privilege then
+    if public.get_public_quote('zz') is null and public.get_public_quote(repeat('0', 32)) is null
+       and public.get_public_quote(null) is null then v_out := v_out || 'PASS 14a  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 14a bad token returned data\n'; end if;
+  end;
+
+  -- draft token: read it as postgres, then call as anon
+  reset role;
+  select public_token into v_txt from public.quotes where id = v_draft;
+  set local role anon;
+  begin
+    if public.get_public_quote(v_txt) is null then v_out := v_out || 'PASS 14b  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 14b draft visible on the public link\n'; end if;
+  exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 14b draft: ' || sqlerrm || E'\n';
+  end;
+
+  -- what the couple sees, and what they must not
+  begin
+    v_js := public.get_public_quote(v_tok);
+    v_txt := v_js::text;
+    select format('%s|%s|%s|%s|%s|%s|%s|leaks:%s%s%s%s%s%s%s',
+      v_js #>> '{quote,status}', v_js #>> '{quote,total}', v_js #>> '{quote,package_price}',
+      v_js #>> '{quote,breakdown,subtotal}', v_js #>> '{client,name}',
+      (select string_agg(e ->> 'name' || ':' || (select string_agg(c ->> 'role' || 'x' || (c ->> 'qty'), ',')
+              from jsonb_array_elements(e -> 'crew') c), ';') from jsonb_array_elements(v_js -> 'events') e),
+      (select string_agg(d ->> 'name' || ':' || coalesce(d ->> 'spec', ''), ',') from jsonb_array_elements(v_js -> 'deliverables') d),
+      case when v_txt like '%SECRET-LEAD-NOTE%' then ' lead-note' else '' end,
+      case when v_txt like '%777777%' then ' budget' else '' end,
+      -- (the test studio's WhatsApp is the same number as Asha's phone, so check keys, not the digits)
+      case when v_txt like '%asha@example.com%' or (v_js -> 'client') ?| array['phone', 'email', 'notes', 'budget']
+           then ' lead-contact' else '' end,
+      case when v_email is not null and v_txt like '%' || v_email || '%' then ' owner-email' else '' end,
+      case when v_txt ~ '"(unit_price|amount|ref_id|studio_id|lead_id|accepted_by|accepted_via|public_token)"' then ' internal-keys' else '' end,
+      case when v_txt like '%25000%' or v_txt like '%12000%' then ' line-prices' else '' end,
+      case when v_other is not null and exists (select 1 from unnest(string_to_array(v_other, '|')) o where v_txt like '%' || o || '%') then ' other-studio' else '' end)
+    into v_txt;
+    if v_txt = 'sent|118000.00|false|101000.00|Asha|Haldi:Candidx2;Wedding:Candidx3|Photos:500 photos|leaks:' then
+      v_out := v_out || 'PASS 14c  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 14c public payload: ' || coalesce(v_txt, 'null') || E'\n'; end if;
+  exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 14c public payload: ' || sqlerrm || E'\n';
+  end;
+
+  -- package price: no breakdown
+  begin
+    reset role;
+    select public_token into v_txt from public.quotes where id = v_q2;  -- 11j: override 50000
+    set local role anon;
+    v_js := public.get_public_quote(v_txt);
+    if (v_js #>> '{quote,package_price}') = 'true' and (v_js -> 'quote' -> 'breakdown') = 'null'::jsonb
+       and (v_js #>> '{quote,total}') = '50000.00' then v_out := v_out || 'PASS 14d  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 14d package price: ' || (v_js -> 'quote')::text || E'\n'; end if;
+  exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 14d package price: ' || sqlerrm || E'\n';
+  end;
+
+  -- viewed: reading doesn't mark; mark_quote_viewed does, once; drafts never
+  begin
+    reset role;
+    v_txt := (select (viewed_at is null)::text from public.quotes where id = v_quote);
+    select public_token into v_tok3 from public.quotes where id = v_q5;
+    set local role anon;
+    perform public.mark_quote_viewed(v_tok);
+    perform public.mark_quote_viewed(v_tok);
+    reset role;
+    perform public.mark_quote_viewed((select public_token from public.quotes where id = v_draft));
+    v_txt := v_txt || '/' || (select (viewed_at is not null)::text from public.quotes where id = v_quote)
+                   || '/' || (select (viewed_at is null)::text from public.quotes where id = v_draft);
+    set local role anon;
+    if v_txt = 'true/true/true' then v_out := v_out || 'PASS 14e  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 14e viewed: ' || v_txt || E'\n'; end if;
+  exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 14e viewed: ' || sqlerrm || E'\n';
+  end;
+
+  -- wrong total -> 'quote changed', nothing changes
+  begin
+    perform public.accept_quote(v_tok, 'Asha Rao', 117999);
+    v_fail := v_fail + 1; v_out := v_out || E'FAIL 14f accepted with a stale total\n';
+  exception when others then
+    if sqlerrm = 'quote changed' then v_out := v_out || 'PASS 14f  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 14f wrong error: ' || sqlerrm || E'\n'; end if;
+  end;
+
+  -- the old 2-argument accept is gone; name must be real
+  begin
+    if to_regprocedure('public.accept_quote(text,text)') is null then
+      begin
+        perform public.accept_quote(v_tok, ' x ', 118000);
+        v_fail := v_fail + 1; v_out := v_out || E'FAIL 14g one-letter name accepted\n';
+      exception when others then
+        if sqlerrm like 'please type your full name%' then v_out := v_out || 'PASS 14g  ';
+        else v_fail := v_fail + 1; v_out := v_out || E'FAIL 14g wrong error: ' || sqlerrm || E'\n'; end if;
+      end;
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 14g accept_quote(text,text) still exists\n'; end if;
+  end;
+
+  -- request changes, then accept with the right total
+  begin
+    if public.request_quote_changes(v_tok, ' Can we add a drone? ') then
+      v_js := public.get_public_quote(v_tok);
+      v_txt := (v_js #>> '{quote,status}') || ':' || (v_js #>> '{quote,change_request}');
+      v_js := public.accept_quote(v_tok, ' Asha Rao ', 118000);
+      v_txt := v_txt || '|' || (v_js #>> '{first_payment,amount}') || '|' || ((v_js ->> 'portal_token') ~ '^[0-9a-f]{32}$')::text;
+      v_js := public.get_public_quote(v_tok);
+      v_txt := v_txt || '|' || (v_js #>> '{quote,status}') || ':' || (v_js #>> '{quote,accepted_name}')
+        || '|' || (v_js #>> '{advance,amount}') || ':' || (v_js #>> '{advance,status}')
+        || '|' || coalesce(v_js #>> '{quote,change_request}', 'none');
+    else v_txt := 'request returned false'; end if;
+    reset role;
+    v_txt := v_txt || '|' || (select accepted_via from public.quotes where id = v_quote)
+                   || '|' || (select status from public.leads where id = v_asha);
+    set local role anon;
+    if v_txt = 'changes_requested:Can we add a drone?|39329.00|true|accepted:Asha Rao|39329.00:due|none|client|won' then
+      v_out := v_out || 'PASS 14h  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 14h changes then accept: ' || v_txt || E'\n'; end if;
+  exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 14h changes then accept: ' || sqlerrm || E'\n';
+  end;
+
+  -- accepting twice is refused
+  begin
+    perform public.accept_quote(v_tok, 'Asha Rao', 118000);
+    v_fail := v_fail + 1; v_out := v_out || E'FAIL 14i accepted twice\n';
+  exception when others then
+    if sqlerrm = 'quote is not open for acceptance' then v_out := v_out || 'PASS 14i  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 14i wrong error: ' || sqlerrm || E'\n'; end if;
+  end;
+
+  -- expiry boundary (IST): valid all of valid_until day, expired the day after
+  begin
+    v_js := public.get_public_quote(v_tok2);
+    v_txt := 'today-expired=' || (v_js #>> '{quote,expired}');
+    v_js := public.get_public_quote(v_tok3);
+    v_txt := v_txt || ' yesterday-expired=' || (v_js #>> '{quote,expired}')
+      || ' today-is-ist=' || ((v_js ->> 'today')::date = (now() at time zone 'Asia/Kolkata')::date)::text;
+    begin
+      perform public.accept_quote(v_tok3, 'Late Couple', 118000);
+      v_txt := v_txt || ' expired-accepted';
+    exception when others then
+      if sqlerrm <> 'quote has expired' then v_txt := v_txt || ' expired-err:' || sqlerrm; end if;
+    end;
+    if public.request_quote_changes(v_tok3, 'too late?') then v_txt := v_txt || ' expired-changes-accepted'; end if;
+    v_js := public.accept_quote(v_tok2, 'On Time', 118000);
+    v_txt := v_txt || ' today-accepted=' || (v_js ? 'portal_token')::text;
+    if v_txt = 'today-expired=false yesterday-expired=true today-is-ist=true today-accepted=true' then
+      v_out := v_out || 'PASS 14j  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 14j expiry boundary: ' || v_txt || E'\n'; end if;
+  exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 14j expiry boundary: ' || sqlerrm || E'\n';
+  end;
+
+  -- privileges: anon can call the four public RPCs and nothing studio-side
+  reset role;
+  select string_agg(f, ', ') into v_txt from (
+    select f from unnest(array['public.get_public_quote(text)', 'public.mark_quote_viewed(text)',
+      'public.accept_quote(text,text,numeric)', 'public.request_quote_changes(text,text)']) f
+     where not has_function_privilege('anon', f, 'EXECUTE')
+    union all
+    select f || ' (anon!)' from unnest(array['public.save_quote(uuid,jsonb,jsonb,jsonb)', 'public.send_quote(uuid)',
+      'public.convert_quote_to_project(uuid)', 'public._convert_quote(uuid)']) f
+     where has_function_privilege('anon', f, 'EXECUTE')) x;
+  if v_txt is null then v_out := v_out || 'PASS 14k  ';
+  else v_fail := v_fail + 1; v_out := v_out || E'FAIL 14k function privileges: ' || v_txt || E'\n'; end if;
 
   -- summary first: long error messages can get cut off by the client
   raise exception E'RESULTS (rolled back): %\n%',

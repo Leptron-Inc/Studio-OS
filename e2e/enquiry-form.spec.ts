@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
 
+import { readTestStudio } from "./env";
+
 /**
- * Public enquiry form /e/[slug] — first leg of critical flow 1.
- * No login. Needs E2E_STUDIO_SLUG for the tests that use a real studio.
+ * Public enquiry form /e/[slug]: first leg of critical flow 1.
+ * Local Supabase only (see playwright.config.ts); the studio comes from global-setup.
  */
-const slug = process.env.E2E_STUDIO_SLUG;
 const shots = process.env.E2E_SCREENSHOT_DIR;
 
 test("unknown slug shows a clean not-found page", async ({ page }, info) => {
@@ -18,11 +19,13 @@ test("unknown slug shows a clean not-found page", async ({ page }, info) => {
   if (shots) await page.screenshot({ path: `${shots}/not-found-${info.project.name}.png`, fullPage: true });
 });
 
-test.describe("with a real studio", () => {
-  test.skip(!slug, "set E2E_STUDIO_SLUG");
+test.describe("with the test studio", () => {
+  // Public pages: no studio login
+  test.use({ storageState: { cookies: [], origins: [] } });
+  const slug = () => readTestStudio().slug;
 
   test("shows the studio, validates, and submits", async ({ page }, info) => {
-    await page.goto(`/e/${slug}`);
+    await page.goto(`/e/${slug()}`);
     const studioName = (await page.getByRole("heading", { level: 1 }).innerText()).trim();
     expect(studioName.length).toBeGreaterThan(1);
     if (shots) await page.screenshot({ path: `${shots}/form-${info.project.name}.png`, fullPage: true });
@@ -48,7 +51,7 @@ test.describe("with a real studio", () => {
   });
 
   test("honeypot: bots see success, nothing is saved", async ({ page }) => {
-    await page.goto(`/e/${slug}`);
+    await page.goto(`/e/${slug()}`);
     await page.getByLabel("Your name").fill("Honeypot Bot");
     await page.getByLabel("WhatsApp number").fill("90000 00002");
     // Hidden from people; a bot fills every field
@@ -60,7 +63,7 @@ test.describe("with a real studio", () => {
   });
 
   test("honeypot field is not reachable by keyboard or screen readers", async ({ page }) => {
-    await page.goto(`/e/${slug}`);
+    await page.goto(`/e/${slug()}`);
     const hp = page.locator("#company");
     await expect(hp).toHaveAttribute("tabindex", "-1");
     await expect(page.locator('[aria-hidden="true"]:has(#company)')).toHaveCount(1);

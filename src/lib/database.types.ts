@@ -1611,7 +1611,10 @@ export type Database = {
     }
     Functions: {
       _convert_quote: { Args: { p_quote_id: string }; Returns: string }
-      accept_quote: { Args: { p_name: string; p_token: string }; Returns: Json }
+      accept_quote: {
+        Args: { p_expected_total: number; p_name: string; p_token: string }
+        Returns: Json
+      }
       convert_quote_to_project: {
         Args: { p_quote_id: string }
         Returns: string
@@ -1637,6 +1640,7 @@ export type Database = {
       }
       is_slug_available: { Args: { p_slug: string }; Returns: boolean }
       is_studio_member: { Args: { p_studio_id: string }; Returns: boolean }
+      mark_quote_viewed: { Args: { p_token: string }; Returns: undefined }
       new_token: { Args: Record<PropertyKey, never>; Returns: string }
       normalize_phone: { Args: { p_phone: string }; Returns: string }
       request_quote_changes: {

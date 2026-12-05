@@ -1,0 +1,64 @@
+import { CheckCircle2 } from "lucide-react";
+import { formatDate, formatDateTime } from "@/lib/dates";
+import { formatMoney } from "@/lib/money";
+import { firstName } from "../format";
+import type { PublicQuote } from "../schemas";
+import { PayAdvance } from "./PayAdvance";
+
+/**
+ * After acceptance (right away, and on every later visit). Says the studio will
+ * confirm once they receive the advance; never says "paid". The client portal
+ * link is hidden until /p exists (Day 11).
+ */
+export function BookedView({
+  data,
+  upiUrl,
+  qrDataUrl,
+  whatsappUrl,
+}: {
+  data: PublicQuote;
+  upiUrl: string | null;
+  qrDataUrl: string | null;
+  whatsappUrl: string | null;
+}) {
+  const { studio, quote, advance } = data;
+  const due = advance ? Math.max(0, advance.amount - advance.paid_amount) : 0;
+  const settled = !advance || advance.status === "paid" || advance.status === "waived" || due === 0;
+  const name = firstName(data.client);
+
+  return (
+    <section className="flex flex-col gap-6">
+      <div className="flex flex-col items-center gap-3 text-center">
+        <CheckCircle2 className="size-12 text-primary" />
+        <h2 className="font-serif text-3xl font-semibold">You&apos;re booked! 🎉</h2>
+        <p className="max-w-sm text-sm text-muted-foreground">
+          {name ? `Thank you, ${name}. ` : ""}
+          {quote.accepted_name ? `Accepted by ${quote.accepted_name}` : "Accepted"}
+          {quote.accepted_at ? ` on ${formatDateTime(quote.accepted_at)}` : ""}.
+        </p>
+      </div>
+
+      {advance && !settled && (
+        <>
+          <PayAdvance
+            studioName={studio.name}
+            name={advance.paid_amount > 0 ? `${advance.name} · balance` : `Pay the advance${advance.due_date ? ` by ${formatDate(advance.due_date)}` : ""}`}
+            amount={due}
+            upiUrl={upiUrl}
+            upiId={upiUrl ? studio.upi_id : null}
+            qrDataUrl={qrDataUrl}
+            whatsappUrl={whatsappUrl}
+          />
+          <p className="text-center text-sm text-muted-foreground">
+            {studio.name} will confirm your booking once they receive the advance of {formatMoney(due)}.
+          </p>
+        </>
+      )}
+      {advance && settled && (
+        <p className="rounded-2xl bg-status-green px-5 py-4 text-center text-sm text-status-green-fg">
+          {studio.name} has confirmed your advance. See you at the wedding!
+        </p>
+      )}
+    </section>
+  );
+}

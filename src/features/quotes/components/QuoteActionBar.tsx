@@ -1,12 +1,12 @@
 "use client";
 
-import { CheckCheck, Loader2, MoreHorizontal, Send, Share2 } from "lucide-react";
+import { CheckCheck, Download, ExternalLink, Loader2, MoreHorizontal, Send, Share2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatMoney } from "@/lib/money";
 import { markQuoteAccepted, sendQuote } from "../actions";
@@ -14,7 +14,7 @@ import type { QuoteBuilderData } from "../queries";
 import type { QuoteFormValues } from "../schemas";
 import { SendQuoteDialog } from "./SendQuoteDialog";
 
-/** Sticky footer: total, Save draft, Send, and (in the menu) Share link / Mark accepted. */
+/** Sticky footer: total, Save draft, Send, and (in the menu) Share link / Open client view / PDF / Mark accepted. */
 export function QuoteActionBar({
   quote,
   dirty,
@@ -64,14 +64,19 @@ export function QuoteActionBar({
   }, invalid);
 
   if (locked) {
-    return link ? (
-      <div className="flex justify-end">
-        <Button type="button" variant="outline" onClick={() => setShare({ url: link, whatsappUrl, justSent: false })}>
-          <Share2 /> Share link
-        </Button>
+    return (
+      <div className="flex flex-wrap justify-end gap-2">
+        <a href={`/app/quotes/${quote.id}/pdf`} download className={buttonVariants({ variant: "outline" })}>
+          <Download /> Download PDF
+        </a>
+        {link && (
+          <Button type="button" variant="outline" onClick={() => setShare({ url: link, whatsappUrl, justSent: false })}>
+            <Share2 /> Share link
+          </Button>
+        )}
         {share && <SendQuoteDialog open onOpenChange={(o) => !o && setShare(null)} {...share} />}
       </div>
-    ) : null;
+    );
   }
 
   return (
@@ -92,6 +97,14 @@ export function QuoteActionBar({
                 <Share2 /> Share link again
               </DropdownMenuItem>
             )}
+            {wasSent && link && (
+              <DropdownMenuItem render={<a href={`${link}?preview=1`} target="_blank" rel="noopener noreferrer" />}>
+                <ExternalLink /> Open client view
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem render={<a href={`/app/quotes/${quote.id}/pdf`} download />}>
+              <Download /> Download PDF
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={() => setConfirmAccept(true)}>
               <CheckCheck /> Mark accepted manually
             </DropdownMenuItem>

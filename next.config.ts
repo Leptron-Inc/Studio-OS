@@ -3,6 +3,25 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // cacheComponents (and partialPrefetching, which depends on it) are off:
   // pages are dynamic by default. See CLAUDE.md.
+  // react-pdf ships its own fontkit/yoga builds; load them from node_modules at runtime.
+  serverExternalPackages: ["@react-pdf/renderer"],
+  // The quote PDF reads its Inter TTFs from disk; make sure they're deployed with the route.
+  outputFileTracingIncludes: {
+    "/app/quotes/[id]/pdf": ["./src/features/quotes/pdf/fonts/*.ttf"],
+  },
+  // Quote links carry a secret token: never index them, never leak it as a referrer.
+  async headers() {
+    return [
+      {
+        source: "/q/:path*",
+        headers: [
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          { key: "Cache-Control", value: "private, no-store" },
+        ],
+      },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {
