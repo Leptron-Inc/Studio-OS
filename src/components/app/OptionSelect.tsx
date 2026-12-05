@@ -20,6 +20,7 @@ export function OptionSelect({
   placeholder = "Select…",
   className,
   invalid,
+  disabled,
 }: {
   id?: string;
   value: string | null;
@@ -28,11 +29,13 @@ export function OptionSelect({
   placeholder?: string;
   className?: string;
   invalid?: boolean;
+  disabled?: boolean;
 }) {
   return (
     <Select
       items={options}
       value={value}
+      disabled={disabled}
       onValueChange={(v) => {
         if (typeof v === "string") onChange(v);
       }}

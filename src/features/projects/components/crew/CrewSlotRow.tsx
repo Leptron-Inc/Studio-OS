@@ -1,8 +1,7 @@
 "use client";
 
 import { Loader2, Pencil, Trash2 } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { OptionSelect, type Option } from "@/components/app/OptionSelect";
@@ -14,6 +13,7 @@ import { assignCrew, removeSlot, setCallTime } from "../../crew/actions";
 import { clashMessage, type ConflictsByMember } from "../../crew/clash";
 import { UNASSIGNED } from "../../crew/constants";
 import type { CrewSlot } from "../../crew/queries";
+import { useCrewTransition } from "../../crew/useCrewTransition";
 import { ClashWarning } from "./ClashWarning";
 import { SlotDialog } from "./SlotDialog";
 
@@ -32,8 +32,7 @@ export function CrewSlotRow({
   names: Record<string, string>;
   conflicts: ConflictsByMember;
 }) {
-  const router = useRouter();
-  const [pending, start] = useTransition();
+  const { pending, run, refresh } = useCrewTransition();
   const [confirm, setConfirm] = useState<{ memberId: string; message: string } | null>(null);
   const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -41,14 +40,13 @@ export function CrewSlotRow({
   const assignedClashes = slot.team_member_id ? (conflicts[slot.team_member_id] ?? []) : [];
 
   function assign(memberId: string | null, confirmClash: boolean) {
-    start(async () => {
+    run(async () => {
       const res = await assignCrew({ slotId: slot.id, memberId, confirmClash });
       if (!res.ok) {
         if ("clash" in res && res.clash && memberId) return void setConfirm({ memberId, message: res.error });
         return void toast.error(res.error);
       }
       toast.success(memberId ? `${names[memberId] ?? "Crew"} assigned` : "Slot cleared");
-      router.refresh();
     });
   }
 
@@ -84,6 +82,7 @@ export function CrewSlotRow({
             onChange={onPick}
             options={options}
             invalid={assignedClashes.length > 0}
+            disabled={pending}
           />
         </div>
         <Input
@@ -92,14 +91,14 @@ export function CrewSlotRow({
           aria-label={`Call time for ${slot.slot_label}`}
           defaultValue={slot.call_time?.slice(0, 5) ?? ""}
           className="w-32"
+          disabled={pending}
           onBlur={(e) => {
             const time = e.target.value;
             if (time === (slot.call_time?.slice(0, 5) ?? "")) return;
-            start(async () => {
+            run(async () => {
               const res = await setCallTime({ slotId: slot.id, time });
               if (!res.ok) return void toast.error(res.error);
               toast.success("Call time saved");
-              router.refresh();
             });
           }}
         />
@@ -108,7 +107,11 @@ export function CrewSlotRow({
             Call sheet
           </WhatsAppButton>
         )}
-        {pending && <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Saving" />}
+        {pending && (
+          <span className="flex items-center gap-1.5 text-xs text-muted-foreground" role="status">
+            <Loader2 className="size-4 animate-spin" /> Saving…
+          </span>
+        )}
       </div>
 
       {slot.team_member_id && assignedClashes.length > 0 && (
@@ -131,11 +134,10 @@ export function CrewSlotRow({
         description={slot.team_member_id ? "This slot is assigned. Removing it also removes the assignment." : "This removes the slot from the event."}
         confirmLabel="Remove slot"
         onConfirm={() =>
-          start(async () => {
+          run(async () => {
             const res = await removeSlot(slot.id);
             if (!res.ok) return void toast.error(res.error);
             toast.success("Slot removed");
-            router.refresh();
           })
         }
       />
@@ -144,6 +146,7 @@ export function CrewSlotRow({
         onOpenChange={setEditing}
         mode={{ kind: "edit", slotId: slot.id, label: slot.slot_label, day_type: slot.day_type, rate: slot.rate }}
         roles={[]}
+        onSaved={refresh}
       />
     </li>
   );

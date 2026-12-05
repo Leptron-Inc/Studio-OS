@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
@@ -29,13 +28,15 @@ export function SlotDialog({
   onOpenChange,
   mode,
   roles,
+  onSaved,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   mode: SlotDialogMode;
   roles: CrewRoleOption[];
+  /** Called after a successful save, once the dialog is closed: the caller refreshes the page and shows pending. */
+  onSaved: () => void;
 }) {
-  const router = useRouter();
   const editing = mode.kind === "edit";
   const defaults: SlotFormInput = editing ? { crew_role_id: "", day_type: mode.day_type, rate: mode.rate, label: mode.label } : EMPTY;
   const { register, control, handleSubmit, formState, setValue, reset } = useForm<SlotFormInput>({
@@ -65,7 +66,7 @@ export function SlotDialog({
       setRateTouched(false);
     }
     onOpenChange(false);
-    router.refresh();
+    onSaved();
   }
 
   const roleOptions = roles.map((r) => ({ value: r.id, label: r.name }));

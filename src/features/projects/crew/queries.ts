@@ -46,13 +46,13 @@ export type CrewRoleOption = { id: string; name: string; full_day_rate: number; 
  * call sheets (the database refuses those reads for crew anyway).
  */
 export async function getCrewBoard(projectId: string) {
-  const data = await getProject(projectId);
-  if (!data) return null;
   const { studio, role } = await getCurrentStudio();
   const manager = role === "owner" || role === "manager";
   const supabase = await createClient();
 
-  const [eventsRes, membersRes] = await Promise.all([
+  // The project, its events and the roster are independent: fetch them together (each await is a trip to Mumbai).
+  const [data, eventsRes, membersRes] = await Promise.all([
+    getProject(projectId),
     supabase
       .from("events")
       .select("id, name, date, start_time, end_time, venue, city, sort_order, event_crew(id, slot_label, crew_role_id, team_member_id, call_time, day_type, created_at)")
@@ -64,6 +64,7 @@ export async function getCrewBoard(projectId: string) {
       .select("id, name, member_type, priority, default_crew_role_id, active")
       .eq("studio_id", studio.id),
   ]);
+  if (!data) return null;
   const members: CrewMember[] = membersRes.data ?? [];
   const memberById = new Map(members.map((m) => [m.id, m]));
   const events = sortEvents(eventsRes.data ?? []);
