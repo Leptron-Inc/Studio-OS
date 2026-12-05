@@ -51,7 +51,7 @@ export function UserMenu({
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <form action={signOut}>
-          <DropdownMenuItem render={<button type="submit" className="w-full" />}>
+          <DropdownMenuItem nativeButton render={<button type="submit" className="w-full" />}>
             <LogOut className="size-4" />
             Sign out
           </DropdownMenuItem>

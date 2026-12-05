@@ -117,6 +117,7 @@ Photo/video storage or galleries (gallery-link field only) · OTP e-signing · c
 
 ## Notes from setup
 - shadcn uses the Base UI preset, so use the render prop, not asChild.
+- When a Button renders a link via render, also set nativeButton={false}.
 - Next.js 16 generated AGENTS.md; follow it for Next-specific conventions.
 - cacheComponents is off; pages are dynamic by default. Don't add Suspense just for cookies or Date.now().
 

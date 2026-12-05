@@ -9,7 +9,9 @@ export default function Home() {
       <p className="mt-2 mb-6 text-muted-foreground">
         Run every wedding, from first enquiry to final payment.
       </p>
-      <Button render={<Link href="/login" />}>Sign in</Button>
+      <Button nativeButton={false} render={<Link href="/login" />}>
+        Sign in
+      </Button>
     </main>
   );
 }
