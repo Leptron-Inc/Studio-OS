@@ -74,8 +74,31 @@ async function quoteLead(supabase: Db, studioId: string, id: string) {
   return data;
 }
 
-/** New quote for a lead: "{Name} Wedding", valid 14 days, default terms, and a Wedding event on the lead's date. */
-export async function createQuoteFromLead(input: { leadId: string }): Promise<ActionResultWith<{ id: string }>> {
+/**
+ * An untouched draft for this lead: still a draft, no lines, total 0 (the starting
+ * Wedding event may be there). Create quote opens it instead of making another.
+ */
+async function emptyDraftFor(supabase: Db, studioId: string, leadId: string): Promise<string | null> {
+  const { data: drafts } = await supabase
+    .from("quotes")
+    .select("id, quote_lines(count)")
+    .eq("studio_id", studioId)
+    .eq("lead_id", leadId)
+    .eq("status", "draft")
+    .eq("total", 0)
+    .is("total_override", null)
+    .order("created_at", { ascending: false });
+  const empty = (drafts ?? []).find((d) => (d.quote_lines[0]?.count ?? 0) === 0);
+  return empty?.id ?? null;
+}
+
+/**
+ * New quote for a lead: "{Name} Wedding", valid 14 days, default terms, and a Wedding
+ * event on the lead's date. If the lead already has an empty draft, returns that one.
+ */
+export async function createQuoteFromLead(
+  input: { leadId: string },
+): Promise<ActionResultWith<{ id: string; reused: boolean }>> {
   const leadId = quoteIdSchema.safeParse(input.leadId);
   if (!leadId.success) return { ok: false, error: "Invalid enquiry." };
   const auth = await getActionContext(["owner", "manager"]);
@@ -87,6 +110,9 @@ export async function createQuoteFromLead(input: { leadId: string }): Promise<Ac
     supabase.from("studios").select("default_terms").eq("id", studioId).maybeSingle(),
   ]);
   if (!lead) return { ok: false, error: "That enquiry no longer exists." };
+
+  const existing = await emptyDraftFor(supabase, studioId, lead.id);
+  if (existing) return { ok: true, data: { id: existing, reused: true } };
 
   const { data: quote, error } = await supabase
     .from("quotes")
@@ -120,7 +146,7 @@ export async function createQuoteFromLead(input: { leadId: string }): Promise<Ac
   }
 
   revalidateQuote(quote.id, lead.id);
-  return { ok: true, data: { id: quote.id } };
+  return { ok: true, data: { id: quote.id, reused: false } };
 }
 
 export async function saveQuoteDraft(id: string, input: QuoteFormValues): Promise<ActionResultWith<{ total: number }>> {
