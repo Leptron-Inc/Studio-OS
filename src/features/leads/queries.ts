@@ -79,7 +79,7 @@ export async function getLead(id: string) {
     .maybeSingle();
   if (!lead) return null;
 
-  const [events, quotes, samePhone] = await Promise.all([
+  const [events, quotes, samePhone, projects] = await Promise.all([
     supabase
       .from("lead_events")
       .select("id, kind, from_status, to_status, note, actor_id, created_at")
@@ -103,6 +103,7 @@ export async function getLead(id: string) {
           .order("created_at", { ascending: false })
           .limit(5)
       : Promise.resolve({ data: [] as { id: string; name: string; created_at: string }[] }),
+    supabase.from("projects").select("id, name, status").eq("studio_id", studio.id).eq("lead_id", id).order("created_at"),
   ]);
 
   const actorIds = [...new Set((events.data ?? []).flatMap((e) => (e.actor_id ? [e.actor_id] : [])))];
@@ -120,6 +121,7 @@ export async function getLead(id: string) {
     })),
     quotes: quotes.data ?? [],
     samePhone: samePhone.data ?? [],
+    projects: projects.data ?? [],
   };
 }
 export type LeadDetailData = NonNullable<Awaited<ReturnType<typeof getLead>>>;

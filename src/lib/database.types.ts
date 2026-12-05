@@ -86,18 +86,18 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "client_requests_project_id_fkey"
-            columns: ["project_id"]
+            foreignKeyName: "client_requests_project_studio_fkey"
+            columns: ["project_id", "studio_id"]
             isOneToOne: false
             referencedRelation: "projects"
-            referencedColumns: ["id"]
+            referencedColumns: ["id", "studio_id"]
           },
           {
-            foreignKeyName: "client_requests_project_id_fkey"
-            columns: ["project_id"]
+            foreignKeyName: "client_requests_project_studio_fkey"
+            columns: ["project_id", "studio_id"]
             isOneToOne: false
             referencedRelation: "v_project_finance"
-            referencedColumns: ["project_id"]
+            referencedColumns: ["project_id", "studio_id"]
           },
           {
             foreignKeyName: "client_requests_studio_id_fkey"
@@ -390,18 +390,18 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "deliverables_project_id_fkey"
-            columns: ["project_id"]
+            foreignKeyName: "deliverables_project_studio_fkey"
+            columns: ["project_id", "studio_id"]
             isOneToOne: false
             referencedRelation: "projects"
-            referencedColumns: ["id"]
+            referencedColumns: ["id", "studio_id"]
           },
           {
-            foreignKeyName: "deliverables_project_id_fkey"
-            columns: ["project_id"]
+            foreignKeyName: "deliverables_project_studio_fkey"
+            columns: ["project_id", "studio_id"]
             isOneToOne: false
             referencedRelation: "v_project_finance"
-            referencedColumns: ["project_id"]
+            referencedColumns: ["project_id", "studio_id"]
           },
           {
             foreignKeyName: "deliverables_studio_id_fkey"
@@ -486,25 +486,11 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "event_crew_event_id_fkey"
-            columns: ["event_id"]
+            foreignKeyName: "event_crew_event_studio_fkey"
+            columns: ["event_id", "studio_id"]
             isOneToOne: false
             referencedRelation: "events"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "event_crew_event_id_fkey"
-            columns: ["event_id"]
-            isOneToOne: false
-            referencedRelation: "v_crew_clashes"
-            referencedColumns: ["clashing_event_id"]
-          },
-          {
-            foreignKeyName: "event_crew_event_id_fkey"
-            columns: ["event_id"]
-            isOneToOne: false
-            referencedRelation: "v_crew_clashes"
-            referencedColumns: ["event_id"]
+            referencedColumns: ["id", "studio_id"]
           },
           {
             foreignKeyName: "event_crew_studio_id_fkey"
@@ -565,18 +551,18 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "events_project_id_fkey"
-            columns: ["project_id"]
+            foreignKeyName: "events_project_studio_fkey"
+            columns: ["project_id", "studio_id"]
             isOneToOne: false
             referencedRelation: "projects"
-            referencedColumns: ["id"]
+            referencedColumns: ["id", "studio_id"]
           },
           {
-            foreignKeyName: "events_project_id_fkey"
-            columns: ["project_id"]
+            foreignKeyName: "events_project_studio_fkey"
+            columns: ["project_id", "studio_id"]
             isOneToOne: false
             referencedRelation: "v_project_finance"
-            referencedColumns: ["project_id"]
+            referencedColumns: ["project_id", "studio_id"]
           },
           {
             foreignKeyName: "events_studio_id_fkey"
@@ -701,25 +687,11 @@ export type Database = {
             referencedColumns: ["event_crew_id"]
           },
           {
-            foreignKeyName: "footage_logs_event_id_fkey"
-            columns: ["event_id"]
+            foreignKeyName: "footage_logs_event_studio_fkey"
+            columns: ["event_id", "studio_id"]
             isOneToOne: false
             referencedRelation: "events"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "footage_logs_event_id_fkey"
-            columns: ["event_id"]
-            isOneToOne: false
-            referencedRelation: "v_crew_clashes"
-            referencedColumns: ["clashing_event_id"]
-          },
-          {
-            foreignKeyName: "footage_logs_event_id_fkey"
-            columns: ["event_id"]
-            isOneToOne: false
-            referencedRelation: "v_crew_clashes"
-            referencedColumns: ["event_id"]
+            referencedColumns: ["id", "studio_id"]
           },
           {
             foreignKeyName: "footage_logs_studio_id_fkey"
@@ -997,18 +969,18 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "payments_project_id_fkey"
-            columns: ["project_id"]
+            foreignKeyName: "payments_project_studio_fkey"
+            columns: ["project_id", "studio_id"]
             isOneToOne: false
             referencedRelation: "projects"
-            referencedColumns: ["id"]
+            referencedColumns: ["id", "studio_id"]
           },
           {
-            foreignKeyName: "payments_project_id_fkey"
-            columns: ["project_id"]
+            foreignKeyName: "payments_project_studio_fkey"
+            columns: ["project_id", "studio_id"]
             isOneToOne: false
             referencedRelation: "v_project_finance"
-            referencedColumns: ["project_id"]
+            referencedColumns: ["project_id", "studio_id"]
           },
           {
             foreignKeyName: "payments_studio_id_fkey"
@@ -1047,6 +1019,53 @@ export type Database = {
         }
         Relationships: []
       }
+      project_private: {
+        Row: {
+          notes: string | null
+          portal_token: string
+          project_id: string
+          studio_id: string
+          total_amount: number
+        }
+        ComputedFields: never
+        Insert: {
+          notes?: string | null
+          portal_token?: string
+          project_id: string
+          studio_id: string
+          total_amount?: number
+        }
+        Update: {
+          notes?: string | null
+          portal_token?: string
+          project_id?: string
+          studio_id?: string
+          total_amount?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_private_project_studio_fkey"
+            columns: ["project_id", "studio_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id", "studio_id"]
+          },
+          {
+            foreignKeyName: "project_private_project_studio_fkey"
+            columns: ["project_id", "studio_id"]
+            isOneToOne: false
+            referencedRelation: "v_project_finance"
+            referencedColumns: ["project_id", "studio_id"]
+          },
+          {
+            foreignKeyName: "project_private_studio_id_fkey"
+            columns: ["studio_id"]
+            isOneToOne: false
+            referencedRelation: "studios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       projects: {
         Row: {
           client_id: string | null
@@ -1054,12 +1073,9 @@ export type Database = {
           id: string
           lead_id: string | null
           name: string
-          notes: string | null
-          portal_token: string
           quote_id: string | null
           status: Database["public"]["Enums"]["project_status"]
           studio_id: string
-          total_amount: number
           type: string
         }
         ComputedFields: never
@@ -1069,12 +1085,9 @@ export type Database = {
           id?: string
           lead_id?: string | null
           name: string
-          notes?: string | null
-          portal_token?: string
           quote_id?: string | null
           status?: Database["public"]["Enums"]["project_status"]
           studio_id: string
-          total_amount?: number
           type?: string
         }
         Update: {
@@ -1083,12 +1096,9 @@ export type Database = {
           id?: string
           lead_id?: string | null
           name?: string
-          notes?: string | null
-          portal_token?: string
           quote_id?: string | null
           status?: Database["public"]["Enums"]["project_status"]
           studio_id?: string
-          total_amount?: number
           type?: string
         }
         Relationships: [
@@ -1619,6 +1629,15 @@ export type Database = {
         Args: { p_quote_id: string }
         Returns: string
       }
+      create_project: {
+        Args: {
+          p_client: Json
+          p_events?: Json
+          p_project: Json
+          p_studio_id: string
+        }
+        Returns: string
+      }
       create_studio: {
         Args: {
           p_city?: string
@@ -1627,6 +1646,10 @@ export type Database = {
           p_whatsapp?: string
         }
         Returns: string
+      }
+      delete_project: {
+        Args: { p_confirm_name: string; p_project_id: string }
+        Returns: undefined
       }
       get_portal: { Args: { p_token: string }; Returns: Json }
       get_public_quote: { Args: { p_token: string }; Returns: Json }

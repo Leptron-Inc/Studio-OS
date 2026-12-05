@@ -29,6 +29,7 @@ const TONES: Record<string, { tone: Tone; label?: string }> = {
   paid: { tone: "green" },
   waived: { tone: "grey" },
   overdue: { tone: "red" },
+  no_schedule: { tone: "grey", label: "No schedule" },
   // deliverables
   not_started: { tone: "grey", label: "Not started" },
   in_progress: { tone: "amber", label: "In progress" },

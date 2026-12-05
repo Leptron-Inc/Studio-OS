@@ -1,4 +1,4 @@
--- Onboarding/settings/enquiry/quote RPCs, table grants and RLS. Rollback-only.
+-- Onboarding/settings/enquiry/quote/project RPCs, table grants and RLS. Rollback-only.
 -- Run: npx supabase db query --remote --yes -f supabase/tests/rpc_test.sql
 -- Nothing is kept: the block always ends in RAISE EXCEPTION carrying the report.
 -- Report: summary first ("ALL PASSED" / "n FAILED"), PASS ids on one line, full text for each FAIL.
@@ -36,6 +36,8 @@ declare
   v_js     jsonb;
   v_email  text;
   v_other  text;
+  v_p3     uuid;
+  v_p4     uuid;
 begin
   if v_owner is null then
     raise exception 'no users in auth.users: sign in once first';
@@ -106,7 +108,7 @@ begin
     (select string_agg(pg_get_expr(d.adbin, d.adrelid), ',' order by c.relname)
        from pg_attrdef d join pg_class c on c.oid = d.adrelid
        join pg_attribute a on a.attrelid = d.adrelid and a.attnum = d.adnum
-      where c.relname in ('quotes', 'projects') and a.attname in ('public_token', 'portal_token')))
+      where c.relname in ('quotes', 'project_private') and a.attname in ('public_token', 'portal_token')))
   into v_txt
   from (select public.new_token() t from generate_series(1, 200)) x;
   if v_txt = '200/200/t/t/t/new_token(),new_token()' then v_out := v_out || 'PASS 0i  ';
@@ -208,8 +210,7 @@ begin
   -- money data for the crew checks: lead, client, project, payment, expense, payout
   begin
     insert into public.leads (studio_id, name) values (v_studio, 'RPC Lead') returning id into v_lead;
-    insert into public.projects (studio_id, name, total_amount) values (v_studio, 'RPC Wedding', 200000)
-      returning id into v_project;
+    v_project := public.create_project(v_studio, '{"name":"RPC Wedding","total_amount":200000}', '{"name":"RPC Client"}');
     insert into public.payments (studio_id, project_id, name, amount, paid_amount, status)
       values (v_studio, v_project, 'Advance', 100000, 100000, 'paid');
     insert into public.expenses (studio_id, project_id, description, amount)
@@ -864,6 +865,230 @@ begin
      where has_function_privilege('anon', f, 'EXECUTE')) x;
   if v_txt is null then v_out := v_out || 'PASS 14k  ';
   else v_fail := v_fail + 1; v_out := v_out || E'FAIL 14k function privileges: ' || v_txt || E'\n'; end if;
+
+
+  -- ---------- 15. projects (Day 6) ------------------------------------
+  -- 15a. owner creates a manual project: new client, two events, money in project_private
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  begin
+    v_p3 := public.create_project(v_studio,
+      '{"name":"Manual Wedding","type":"wedding","total_amount":150000}',
+      '{"name":"Riya","partner_name":"Kabir","phone":"+919811122233","email":"Riya@Example.com","city":"Pune"}',
+      '[{"name":"Haldi","date":"2027-01-10","start_time":"10:00","venue":"Home"},{"name":"Wedding","date":"2027-01-11"}]');
+    select format('%s|%s|%s|%s|%s',
+      (select total_amount from public.project_private where project_id = v_p3),
+      (select string_agg(name || '@' || sort_order, ',' order by sort_order) from public.events where project_id = v_p3),
+      (select c.email || '/' || c.phone from public.clients c join public.projects p on p.client_id = c.id where p.id = v_p3),
+      (select portal_token ~ '^[0-9a-f]{32}$' from public.project_private where project_id = v_p3),
+      (select quote_id is null and lead_id is null and status = 'active' from public.projects where id = v_p3))
+    into v_txt;
+    if v_txt = '150000.00|Haldi@0,Wedding@1|riya@example.com/+919811122233|t|t' then v_out := v_out || 'PASS 15a  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 15a create_project: ' || v_txt || E'\n'; end if;
+  exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 15a create_project: ' || sqlerrm || E'\n';
+  end;
+
+  -- 15b. bad input is refused and leaves nothing behind
+  begin
+    v_txt := '';
+    select count(*) into v_n from public.projects;
+    begin perform public.create_project(v_studio, '{"name":" "}', '{"name":"A"}'); v_txt := v_txt || 'empty-name ';
+    exception when others then null; end;
+    begin perform public.create_project(v_studio, '{"name":"X","total_amount":-1}', '{"name":"A"}'); v_txt := v_txt || 'negative ';
+    exception when others then null; end;
+    begin perform public.create_project(v_studio, '{"name":"X","total_amount":10.5}', '{"name":"A"}'); v_txt := v_txt || 'paise ';
+    exception when others then null; end;
+    begin perform public.create_project(v_studio, '{"name":"X"}', '{"name":"A","phone":"9820012345"}'); v_txt := v_txt || 'phone ';
+    exception when others then null; end;
+    begin perform public.create_project(v_studio, '{"name":"X"}', '{"name":"A"}', '[{"name":"E","date":"2027-13-40"}]'); v_txt := v_txt || 'bad-date ';
+    exception when others then null; end;
+    begin perform public.create_project(v_studio, '{"name":"X"}', '{"name":"A"}', '[{"name":""}]'); v_txt := v_txt || 'event-no-name ';
+    exception when others then null; end;
+    begin perform public.create_project(v_studio, '{"name":"X"}', '{"name":"A"}',
+            (select jsonb_agg(jsonb_build_object('name', 'E' || g)) from generate_series(1, 31) g)); v_txt := v_txt || '31-events ';
+    exception when others then null; end;
+    begin  -- another studio's client
+      perform public.create_project(v_studio, '{"name":"X"}',
+        jsonb_build_object('id', (select id from public.clients where studio_id <> v_studio limit 1)));
+      if exists (select 1 from public.clients where studio_id <> v_studio) then v_txt := v_txt || 'other-client '; end if;
+    exception when others then null; end;
+    begin  -- another studio entirely
+      perform public.create_project((select id from public.studios where id <> v_studio and not public.has_studio_role(id, array['owner','manager']::public.member_role[]) limit 1),
+        '{"name":"X"}', '{"name":"A"}');
+      if exists (select 1 from public.studios where id <> v_studio and not public.has_studio_role(id, array['owner','manager']::public.member_role[])) then v_txt := v_txt || 'other-studio '; end if;
+    exception when insufficient_privilege then null; end;
+    if (select count(*) from public.projects) <> v_n then v_txt := v_txt || 'left-rows '; end if;
+    if v_txt = '' then v_out := v_out || 'PASS 15b  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 15b create_project accepted: ' || v_txt || E'\n'; end if;
+  exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 15b: ' || sqlerrm || E'\n';
+  end;
+
+  -- 15c. owner's direct writes: only the allowed columns; no cross-studio links
+  begin
+    v_txt := '';
+    begin insert into public.projects (studio_id, name) values (v_studio, 'Direct'); v_txt := v_txt || 'insert ';
+    exception when insufficient_privilege then null; end;
+    begin update public.projects set quote_id = null where id = v_p3; v_txt := v_txt || 'quote_id ';
+    exception when insufficient_privilege then null; end;
+    begin delete from public.projects where id = v_p3; v_txt := v_txt || 'delete ';
+    exception when insufficient_privilege then null; end;
+    begin update public.events set project_id = v_project where project_id = v_p3; v_txt := v_txt || 'move-event ';
+    exception when insufficient_privilege then null; end;
+    begin insert into public.project_private (project_id, studio_id) values (v_project, v_studio); v_txt := v_txt || 'private-insert ';
+    exception when insufficient_privilege then null; end;
+    begin update public.project_private set portal_token = 'x' where project_id = v_p3; v_txt := v_txt || 'token ';
+    exception when insufficient_privilege then null; end;
+    begin  -- event pointing at a project in another studio (the owner's real studio)
+      insert into public.events (studio_id, project_id, name)
+        select v_studio, id, 'Sneaky' from public.projects where studio_id <> v_studio limit 1;
+      if found then v_txt := v_txt || 'cross-studio-event '; end if;
+    exception when foreign_key_violation then null; end;
+    update public.projects set name = 'Manual Wedding (renamed)', status = 'completed' where id = v_p3;
+    update public.project_private set total_amount = 160000, notes = 'Owner note' where project_id = v_p3;
+    update public.events set name = 'Mehendi', venue = 'Lawn' where project_id = v_p3 and sort_order = 0;
+    insert into public.events (studio_id, project_id, name, sort_order) values (v_studio, v_p3, 'Reception', 2);
+    delete from public.events where project_id = v_p3 and name = 'Reception';
+    select v_txt || format('%s|%s|%s|%s', (select name || ':' || status from public.projects where id = v_p3),
+      (select total_amount || ':' || notes from public.project_private where project_id = v_p3),
+      (select string_agg(name, ',' order by sort_order) from public.events where project_id = v_p3),
+      (select count(*) from public.events where project_id = v_p3))
+    into v_txt;
+    if v_txt = 'Manual Wedding (renamed):completed|160000.00:Owner note|Mehendi,Wedding|2' then v_out := v_out || 'PASS 15c  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 15c owner writes: ' || v_txt || E'\n'; end if;
+  exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 15c owner writes: ' || sqlerrm || E'\n';
+  end;
+
+  -- 15d. crew: read projects and events, no money, no writes
+  reset role;
+  select string_agg(portal_token, ',') into v_other from public.project_private;  -- every real token, for 15e
+  perform set_config('request.jwt.claims', json_build_object('sub', v_crew, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  begin
+    select format('projects=%s events=%s private=%s finance=%s',
+      (select count(*) from public.projects where id = v_p3), (select count(*) from public.events where project_id = v_p3),
+      (select count(*) from public.project_private), (select count(*) from public.v_project_finance))
+    into v_txt;
+    begin insert into public.events (studio_id, project_id, name) values (v_studio, v_p3, 'Crew event'); v_txt := v_txt || ' ins-event';
+    exception when insufficient_privilege then null; end;
+    update public.events set name = 'Crew edit' where project_id = v_p3;
+    get diagnostics v_n = row_count; if v_n > 0 then v_txt := v_txt || ' upd-event'; end if;
+    delete from public.events where project_id = v_p3;
+    get diagnostics v_n = row_count; if v_n > 0 then v_txt := v_txt || ' del-event'; end if;
+    update public.projects set status = 'archived' where id = v_p3;
+    get diagnostics v_n = row_count; if v_n > 0 then v_txt := v_txt || ' upd-project'; end if;
+    begin insert into public.event_crew (studio_id, event_id, slot_label)
+            select v_studio, id, 'Crew slot' from public.events where project_id = v_p3 limit 1; v_txt := v_txt || ' ins-slot';
+    exception when insufficient_privilege then null; end;
+    begin perform public.create_project(v_studio, '{"name":"Crew"}', '{"name":"A"}'); v_txt := v_txt || ' create';
+    exception when insufficient_privilege then null; end;
+    begin perform public.delete_project(v_p3, 'Manual Wedding (renamed)'); v_txt := v_txt || ' delete';
+    exception when others then null; end;
+    begin perform public.convert_quote_to_project(v_quote); v_txt := v_txt || ' convert';
+    exception when insufficient_privilege then null; end;
+    if v_txt = 'projects=1 events=2 private=0 finance=0' then v_out := v_out || 'PASS 15d  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 15d crew projects: ' || v_txt || E'\n'; end if;
+  exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 15d crew projects: ' || sqlerrm || E'\n';
+  end;
+
+  -- 15e. crew can't reach any portal_token: no readable column holds one, no view row
+  -- contains one, and every RPC that returns one needs a token crew can't read.
+  begin
+    select string_agg(table_name || '.' || column_name, ',' order by table_name) into v_txt
+      from information_schema.columns
+     where table_schema = 'public' and column_name ilike '%portal%'
+       and has_column_privilege('authenticated', format('public.%I', table_name), column_name, 'SELECT');
+    v_txt := coalesce(v_txt, '-');  -- expected: project_private.portal_token only (RLS: 0 rows for crew)
+    declare v record; v_rows text; begin
+      for v in select table_name from information_schema.views where table_schema = 'public' loop
+        execute format('select string_agg(to_jsonb(x)::text, '''') from public.%I x', v.table_name) into v_rows;
+        if v_rows is not null and exists (select 1 from unnest(string_to_array(v_other, ',')) t where position(t in v_rows) > 0) then
+          v_txt := v_txt || ' view:' || v.table_name;
+        end if;
+      end loop;
+    end;
+    v_txt := v_txt || ' | rpcs=' || (select string_agg(p.proname, ',' order by p.proname) from pg_proc p
+       where p.pronamespace = 'public'::regnamespace and p.prosrc ilike '%portal_token%'
+         and has_function_privilege('authenticated', p.oid, 'EXECUTE'));
+    v_txt := v_txt || format(' | quotes=%s private=%s', (select count(*) from public.quotes), (select count(*) from public.project_private));
+    if v_txt = 'project_private.portal_token | rpcs=accept_quote,get_portal,get_public_quote,submit_portal_request | quotes=0 private=0' then
+      v_out := v_out || 'PASS 15e  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 15e crew portal_token: ' || v_txt || E'\n'; end if;
+  exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 15e crew portal_token: ' || sqlerrm || E'\n';
+  end;
+
+  -- 15f. the moved functions still work (anon with the couple's tokens; the accepted 14 quote is titled RPC Wedding)
+  reset role;
+  select id into v_p4 from public.projects where quote_id = v_quote;
+  select portal_token into v_tok2 from public.project_private where project_id = v_p4;
+  perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+  set local role anon;
+  begin
+    v_js := public.get_public_quote(v_tok);
+    v_txt := format('quote_token_ok=%s', (v_js ->> 'portal_token') = v_tok2);
+    v_js := public.get_portal(v_tok2);
+    v_txt := v_txt || format(' portal_total=%s portal_name=%s', v_js #>> '{project,total_amount}', v_js #>> '{project,name}');
+    v_txt := v_txt || ' request=' || public.submit_portal_request(v_tok2, 'photos', 'Please share the album')::text;
+    v_txt := v_txt || ' bad=' || coalesce(public.get_portal(repeat('0', 32))::text, 'null');
+    reset role;
+    v_txt := v_txt || format(' total=%s', (select total_amount from public.project_private where project_id = v_p4));
+    if v_txt = format('quote_token_ok=t portal_total=%1$s portal_name=RPC Wedding request=true bad=null total=%1$s',
+                      (select total_amount from public.project_private where project_id = v_p4)) then
+      v_out := v_out || 'PASS 15f  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 15f moved functions: ' || v_txt || E'\n'; end if;
+  exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 15f moved functions: ' || sqlerrm || E'\n';
+  end;
+  reset role;
+
+  -- 15g. delete_project: typed name, money block, quote-made booking undone
+  perform set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  begin
+    v_txt := '';
+    begin perform public.delete_project(v_p4, 'rpc wedding'); v_txt := v_txt || 'wrong-name ';
+    exception when others then null; end;
+    update public.payments set paid_amount = 1, status = 'partially_paid'
+     where id = (select id from public.payments where project_id = v_p4 order by sort_order limit 1);
+    begin perform public.delete_project(v_p4, 'RPC Wedding'); v_txt := v_txt || 'money ';
+    exception when others then if sqlerrm !~ 'archive it instead' then v_txt := v_txt || 'msg:' || sqlerrm || ' '; end if; end;
+    update public.payments set paid_amount = 0, status = 'due' where project_id = v_p4;
+    perform public.delete_project(v_p4, '  RPC Wedding ');  -- surrounding spaces are fine
+    select v_txt || format('%s|%s|%s|%s|%s',
+      (select count(*) from public.projects where id = v_p4) + (select count(*) from public.project_private where project_id = v_p4)
+        + (select count(*) from public.events where project_id = v_p4) + (select count(*) from public.payments where project_id = v_p4),
+      (select status || ':' || coalesce(accepted_via, '-') || ':' || coalesce(accepted_name, '-') || ':' || (viewed_at is null)::text
+         from public.quotes where id = v_quote),
+      (select status from public.leads where id = v_asha),
+      (select string_agg(from_status || '>' || to_status || ':' || note, ';') from public.lead_events
+        where lead_id = v_asha and note like 'Project deleted%'),
+      (select count(*) from public.clients where id = (select client_id from public.quotes where id = v_quote)))
+    into v_txt;
+    if v_txt = '0|draft:-:-:true|quoted|won>quoted:Project deleted: booking undone|1' then v_out := v_out || 'PASS 15g  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 15g delete_project: ' || v_txt || E'\n'; end if;
+  exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 15g delete_project: ' || sqlerrm || E'\n';
+  end;
+  reset role;
+
+  -- 15h. privileges: project_private and projects writes only as designed; anon nothing
+  select string_agg(x, ', ') into v_txt from (
+    select 'auth ' || p || ' project_private' x from unnest(array['INSERT','DELETE','TRUNCATE']) p
+     where has_table_privilege('authenticated', 'public.project_private', p)
+    union all select 'anon ' || p || ' project_private' from unnest(array['SELECT','INSERT','UPDATE','DELETE']) p
+     where has_table_privilege('anon', 'public.project_private', p)
+    union all select 'auth update project_private.' || c from unnest(array['project_id','studio_id','portal_token']) c
+     where has_column_privilege('authenticated', 'public.project_private', c, 'UPDATE')
+    union all select 'auth ' || p || ' projects' from unnest(array['INSERT','DELETE']) p
+     where has_table_privilege('authenticated', 'public.projects', p)
+    union all select 'auth update projects.' || c from unnest(array['studio_id','client_id','quote_id','lead_id','created_at']) c
+     where has_column_privilege('authenticated', 'public.projects', c, 'UPDATE')
+    union all select 'auth update events.' || c from unnest(array['studio_id','project_id']) c
+     where has_column_privilege('authenticated', 'public.events', c, 'UPDATE')
+    union all select 'anon exec ' || f from unnest(array['public.create_project(uuid,jsonb,jsonb,jsonb)','public.delete_project(uuid,text)']) f
+     where has_function_privilege('anon', f, 'EXECUTE')
+    union all select 'no rls ' || relname from pg_class where oid = 'public.project_private'::regclass and not relrowsecurity
+  ) y;
+  if v_txt is null then v_out := v_out || 'PASS 15h  ';
+  else v_fail := v_fail + 1; v_out := v_out || E'FAIL 15h privileges: ' || v_txt || E'\n'; end if;
 
   -- summary first: long error messages can get cut off by the client
   raise exception E'RESULTS (rolled back): %\n%',

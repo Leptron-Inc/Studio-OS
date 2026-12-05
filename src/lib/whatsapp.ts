@@ -108,6 +108,18 @@ export function deliverableReady(client: Person, deliverable: { name: string }, 
   );
 }
 
+/** Studio → couple, from the project page: a friendly check-in about their booking. */
+export function projectHello(client: Person, studio: StudioRef, next?: { name: string; date: string | null } | null) {
+  return waLink(
+    client.phone,
+    lines(
+      `Hi ${firstName(client.name)}, this is ${studio.name} 🙏`,
+      next?.date ? `Looking forward to your ${next.name} on ${formatDate(next.date)}!` : "Thank you for booking with us!",
+      "Let us know if anything changes or if you have any questions.",
+    ),
+  );
+}
+
 /** Studio → couple: their client portal. */
 export function portalLink(client: Person, portalUrl: string) {
   return waLink(

@@ -42,7 +42,7 @@ const asSource = (s: string): LeadSource => ((LEAD_SOURCES as readonly string[])
 
 /** Used in the list's drawer and on /app/enquiries/[id]. */
 export function LeadDetail({ data }: { data: LeadDetailData }) {
-  const { lead, events, quotes, samePhone, studioName } = data;
+  const { lead, events, quotes, samePhone, studioName, projects } = data;
   const [editing, setEditing] = useState(false);
   const closed = lead.status === "won" || lead.status === "lost";
   const today = todayIST();
@@ -163,6 +163,21 @@ export function LeadDetail({ data }: { data: LeadDetailData }) {
           </ul>
         )}
       </Section>
+
+      {projects.length > 0 && (
+        <Section title="Project">
+          <ul className="divide-y rounded-lg border">
+            {projects.map((p) => (
+              <li key={p.id}>
+                <Link href={`/app/projects/${p.id}`} className="flex items-center justify-between gap-3 px-3 py-2 text-sm hover:bg-muted/50">
+                  <span className="truncate font-medium">{p.name}</span>
+                  <StatusBadge status={p.status} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
 
       <Section title="Activity">
         <LeadActivity events={events} />

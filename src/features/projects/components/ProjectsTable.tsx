@@ -1,0 +1,79 @@
+import Link from "next/link";
+import { StatusBadge } from "@/components/app/StatusBadge";
+import { formatDate } from "@/lib/dates";
+import { projectTypeLabel } from "../constants";
+import type { ProjectListRow } from "../queries";
+import { CrewBadge, PaymentBadge } from "./ProjectBadges";
+
+const couple = (c: ProjectListRow["client"]) => (c ? [c.name, c.partner_name].filter(Boolean).join(" & ") : null);
+
+/** Cards on phones, a table from md up. Client and payment columns only for owner/manager. */
+export function ProjectsTable({ rows, money }: { rows: ProjectListRow[]; money: boolean }) {
+  return (
+    <>
+      <ul className="flex flex-col gap-2 md:hidden">
+        {rows.map((r) => (
+          <li key={r.id}>
+            <Link href={`/app/projects/${r.id}`} className="flex flex-col gap-2 rounded-xl border bg-card p-4 active:bg-muted/50">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate font-medium">{r.name}</p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {[projectTypeLabel(r.type), money ? couple(r.client) : null].filter(Boolean).join(" · ")}
+                  </p>
+                </div>
+                <StatusBadge status={r.status} />
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="mr-auto text-muted-foreground">{r.first_event ? formatDate(r.first_event) : "No dates yet"}</span>
+                {money && <PaymentBadge state={r.payment} />}
+                <CrewBadge {...r.crew} />
+              </div>
+            </Link>
+          </li>
+        ))}
+      </ul>
+
+      <div className="hidden overflow-x-auto rounded-xl border md:block">
+        <table className="w-full text-sm">
+          <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
+            <tr>
+              <th className="px-4 py-2.5 font-medium">Project</th>
+              {money && <th className="px-4 py-2.5 font-medium">Client</th>}
+              <th className="px-4 py-2.5 font-medium">First event</th>
+              <th className="px-4 py-2.5 font-medium">Status</th>
+              {money && <th className="px-4 py-2.5 font-medium">Payment</th>}
+              <th className="px-4 py-2.5 font-medium">Crew</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {rows.map((r) => (
+              <tr key={r.id} className="relative hover:bg-muted/40">
+                <td className="max-w-64 px-4 py-3">
+                  {/* the link's ::after covers the row, so the whole row is clickable */}
+                  <Link href={`/app/projects/${r.id}`} className="block truncate font-medium after:absolute after:inset-0 hover:underline">
+                    {r.name}
+                  </Link>
+                  <span className="text-xs text-muted-foreground">{projectTypeLabel(r.type)}</span>
+                </td>
+                {money && <td className="max-w-56 truncate px-4 py-3">{couple(r.client) ?? "—"}</td>}
+                <td className="px-4 py-3 whitespace-nowrap">{r.first_event ? formatDate(r.first_event) : <span className="text-muted-foreground">No dates</span>}</td>
+                <td className="px-4 py-3">
+                  <StatusBadge status={r.status} />
+                </td>
+                {money && (
+                  <td className="px-4 py-3">
+                    <PaymentBadge state={r.payment} />
+                  </td>
+                )}
+                <td className="px-4 py-3">
+                  <CrewBadge {...r.crew} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
