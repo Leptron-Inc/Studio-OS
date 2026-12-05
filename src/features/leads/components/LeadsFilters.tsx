@@ -69,7 +69,7 @@ export function LeadsFilters() {
           options={SOURCE_OPTIONS}
           className="sm:w-40"
         />
-        <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <label className="flex flex-col gap-1 text-xs text-muted-foreground sm:flex-row sm:items-center sm:gap-1.5">
           <span className="shrink-0">From</span>
           <Input
             type="date"
@@ -80,7 +80,7 @@ export function LeadsFilters() {
             className="sm:w-36"
           />
         </label>
-        <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <label className="flex flex-col gap-1 text-xs text-muted-foreground sm:flex-row sm:items-center sm:gap-1.5">
           <span className="shrink-0">To</span>
           <Input
             type="date"

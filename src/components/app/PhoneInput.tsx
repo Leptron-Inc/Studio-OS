@@ -6,7 +6,7 @@ export function PhoneInput({ className, ...props }: Omit<ComponentProps<"input">
   return (
     <div
       className={cn(
-        "flex items-center rounded-md border border-input shadow-xs focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 has-aria-invalid:border-destructive",
+        "flex min-h-9 items-center rounded-md border border-input shadow-xs focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 has-aria-invalid:border-destructive pointer-coarse:min-h-11",
         className,
       )}
     >
@@ -16,7 +16,7 @@ export function PhoneInput({ className, ...props }: Omit<ComponentProps<"input">
         inputMode="tel"
         autoComplete="tel-national"
         placeholder="98200 12345"
-        className="h-9 min-w-0 flex-1 bg-transparent px-2.5 text-sm outline-none"
+        className="min-w-0 flex-1 self-stretch bg-transparent px-2.5 text-base outline-none md:text-sm"
         {...props}
       />
     </div>

@@ -41,7 +41,7 @@ export function QuoteDeliverablesCard({ deliverables }: { deliverables: CatalogD
           const e = errors?.[i];
           return (
             <div key={f.id} className="flex flex-col gap-1">
-              <div className="grid grid-cols-[minmax(0,1fr)_2.25rem] gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem_2.25rem] sm:items-center">
+              <div className="grid grid-cols-[minmax(0,1fr)_var(--icon-col)] gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem_var(--icon-col)] sm:items-center">
                 <Controller
                   control={control}
                   name={`deliverables.${i}.deliverable_type_id`}

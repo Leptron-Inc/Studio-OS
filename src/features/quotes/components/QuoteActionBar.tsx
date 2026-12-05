@@ -81,7 +81,7 @@ export function QuoteActionBar({
 
   return (
     <>
-      <div className="sticky bottom-0 z-10 -mx-4 flex items-center gap-2 border-t bg-background/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-xl sm:border">
+      <div className="sticky bottom-0 z-10 -mx-4 flex items-center gap-2 border-t bg-background/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:mx-0 sm:rounded-xl sm:border">
         <div className="mr-auto min-w-0">
           <p className="text-base font-semibold tabular-nums sm:text-lg">{total === null ? "—" : formatMoney(total)}</p>
           <p className="truncate text-xs text-muted-foreground">{dirty ? "Unsaved changes" : "All changes saved"}</p>

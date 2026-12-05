@@ -34,7 +34,7 @@ export function LeadDetailSheet({ data }: { data: LeadDetailData }) {
             <Maximize2 /> <span className="hidden sm:inline">Full page</span>
           </Link>
         </div>
-        <div className="p-4 sm:p-6">
+        <div className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6">
           <LeadDetail data={data} />
         </div>
       </SheetContent>

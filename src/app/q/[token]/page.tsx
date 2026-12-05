@@ -81,7 +81,7 @@ export default async function PublicQuotePage({ params, searchParams }: PageProp
       {!accepted && !quote.expired && whatsappUrl && (
         <p className="text-center text-sm text-muted-foreground">
           Questions?{" "}
-          <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline-offset-4 hover:underline">
+          <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline">
             Message {studio.name} on WhatsApp
           </a>
         </p>

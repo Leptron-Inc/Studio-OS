@@ -34,7 +34,7 @@ export function UserMenu({
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label="Account menu"
-        className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:p-1.5"
       >
         <Avatar>
           {avatarUrl && <AvatarImage src={avatarUrl} alt="" />}

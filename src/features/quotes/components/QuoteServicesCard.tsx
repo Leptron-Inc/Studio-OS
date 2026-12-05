@@ -44,7 +44,7 @@ export function QuoteServicesCard({ services }: { services: CatalogService[] }) 
           const e = errors?.[i];
           return (
             <div key={f.id} className="flex flex-col gap-1">
-              <div className="grid grid-cols-[minmax(0,1fr)_2.25rem] gap-2 sm:grid-cols-[minmax(0,1fr)_4.5rem_8rem_6rem_2.25rem] sm:items-center">
+              <div className="grid grid-cols-[minmax(0,1fr)_var(--icon-col)] gap-2 sm:grid-cols-[minmax(0,1fr)_4.5rem_8rem_6rem_var(--icon-col)] sm:items-center">
                 <Controller
                   control={control}
                   name={`services.${i}.service_id`}

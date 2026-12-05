@@ -51,7 +51,7 @@ export function SortableRow({
         drag.setOver(null);
       }}
       className={cn(
-        "flex items-start gap-2 rounded-lg border bg-card p-3 transition-colors sm:items-center sm:border-0 sm:p-1",
+        "flex flex-col gap-2 border-b py-3 transition-colors last:border-b-0 sm:flex-row sm:items-center sm:rounded-lg sm:border-0 sm:p-1",
         drag.from === index && "opacity-50",
         drag.over === index && drag.from !== index && "bg-primary/5 ring-1 ring-primary/30",
       )}
@@ -78,7 +78,7 @@ export function SortableRow({
 
       <div className="min-w-0 flex-1">{children}</div>
 
-      <div className="flex shrink-0 flex-col gap-0.5 sm:flex-row sm:items-center">
+      <div className="-my-1 flex shrink-0 justify-end gap-1 sm:my-0 sm:gap-0.5">
         <Button
           type="button"
           variant="ghost"

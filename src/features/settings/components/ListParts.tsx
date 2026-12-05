@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-/** Column headings on desktop, aligned with SortableRow (handle on the left, 3 buttons on the right). */
+/** Column headings on desktop, aligned with SortableRow (handle on the left, 3 buttons on the right: 32px each, 44px on touch). */
 export function ListHeader({ grid, children }: { grid: string; children: ReactNode }) {
   return (
     <div className="hidden items-center gap-2 px-1 pb-1 text-xs font-medium text-muted-foreground sm:flex">
       <span className="w-6 shrink-0" />
       <div className={cn("grid flex-1 gap-2", grid)}>{children}</div>
-      <span className="w-[104px] shrink-0" />
+      <span className="w-[104px] shrink-0 pointer-coarse:w-[136px]" />
     </div>
   );
 }

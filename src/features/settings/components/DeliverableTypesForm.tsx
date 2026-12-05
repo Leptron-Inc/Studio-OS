@@ -59,7 +59,7 @@ export function DeliverableTypesForm({ defaults }: { defaults: DeliverableTypesI
               <span>Price</span>
             </ListHeader>
           )}
-          <div className="flex flex-col gap-2 sm:gap-1">
+          <div className="flex flex-col sm:gap-1">
             {fields.map((f, i) => {
               const e = errors.rows?.[i];
               return (

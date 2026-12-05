@@ -81,7 +81,7 @@ export function PaymentSplitForm({ defaults }: { defaults: PaymentSplitInput }) 
             <span>Due</span>
             <span>Days</span>
           </ListHeader>
-          <div className="flex flex-col gap-2 sm:gap-1">
+          <div className="flex flex-col sm:gap-1">
             {fields.map((f, i) => {
               const e = errors.rows?.[i];
               const anchor = rows[i]?.anchor ?? "on_booking";
@@ -95,48 +95,53 @@ export function PaymentSplitForm({ defaults }: { defaults: PaymentSplitInput }) 
                   removeLabel="Remove instalment"
                   onRemove={() => remove(i)}
                 >
+                  {/* Phones: Instalment, then Due on its own row (long labels), then Share + Days side by side */}
                   <div className={`grid grid-cols-2 gap-2 ${GRID}`}>
                     <div className="col-span-2 sm:col-span-1">
                       <Cell label="Instalment" htmlFor={`ps-name-${i}`} error={e?.name?.message}>
                         <Input id={`ps-name-${i}`} placeholder="Advance" {...register(`rows.${i}.name`)} aria-invalid={!!e?.name} />
                       </Cell>
                     </div>
-                    <Cell label="Share" htmlFor={`ps-pct-${i}`} error={e?.percent?.message}>
-                      <div className="relative">
-                        <Input
-                          id={`ps-pct-${i}`}
-                          type="number"
-                          inputMode="decimal"
-                          min={0}
-                          max={100}
-                          step="any"
-                          className="pr-7 tabular-nums"
-                          {...register(`rows.${i}.percent`, { valueAsNumber: true })}
-                          aria-invalid={!!e?.percent}
-                        />
-                        <span className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-sm text-muted-foreground">
-                          %
-                        </span>
-                      </div>
-                    </Cell>
-                    <Cell label="Due" htmlFor={`ps-anchor-${i}`}>
-                      <Controller
-                        control={control}
-                        name={`rows.${i}.anchor`}
-                        render={({ field }) => (
-                          <OptionSelect
-                            id={`ps-anchor-${i}`}
-                            value={field.value}
-                            onChange={(v) => {
-                              field.onChange(v);
-                              if (v === "on_booking") setValue(`rows.${i}.offset_days`, 0, { shouldDirty: true });
-                            }}
-                            options={ANCHOR_OPTIONS}
+                    <div className="max-sm:order-1">
+                      <Cell label="Share" htmlFor={`ps-pct-${i}`} error={e?.percent?.message}>
+                        <div className="relative">
+                          <Input
+                            id={`ps-pct-${i}`}
+                            type="number"
+                            inputMode="decimal"
+                            min={0}
+                            max={100}
+                            step="any"
+                            className="pr-7 tabular-nums"
+                            {...register(`rows.${i}.percent`, { valueAsNumber: true })}
+                            aria-invalid={!!e?.percent}
                           />
-                        )}
-                      />
-                    </Cell>
+                          <span className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-sm text-muted-foreground">
+                            %
+                          </span>
+                        </div>
+                      </Cell>
+                    </div>
                     <div className="col-span-2 sm:col-span-1">
+                      <Cell label="Due" htmlFor={`ps-anchor-${i}`}>
+                        <Controller
+                          control={control}
+                          name={`rows.${i}.anchor`}
+                          render={({ field }) => (
+                            <OptionSelect
+                              id={`ps-anchor-${i}`}
+                              value={field.value}
+                              onChange={(v) => {
+                                field.onChange(v);
+                                if (v === "on_booking") setValue(`rows.${i}.offset_days`, 0, { shouldDirty: true });
+                              }}
+                              options={ANCHOR_OPTIONS}
+                            />
+                          )}
+                        />
+                      </Cell>
+                    </div>
+                    <div className="max-sm:order-1">
                       <Cell label="Days" htmlFor={`ps-days-${i}`} error={e?.offset_days?.message}>
                         <Input
                           id={`ps-days-${i}`}

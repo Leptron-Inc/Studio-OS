@@ -150,3 +150,27 @@
     @apply font-sans;
   }
 }
+
+/* Grid column that holds an icon button (quote builder rows); widens with the touch rule below */
+:root {
+  --icon-col: 2.25rem;
+}
+
+/* Touch screens: every control is at least 44px (Apple/Google minimum). Mouse users keep the compact sizes.
+   Done here instead of editing the generated shadcn files in components/ui. */
+@media (pointer: coarse) {
+  :root {
+    --icon-col: 2.75rem;
+  }
+  [class~="group/button"], /* <Button> and links styled with buttonVariants() */
+  [data-slot="input"],
+  [data-slot="select-trigger"],
+  [data-slot="dropdown-menu-item"],
+  [data-slot="select-item"] {
+    min-height: 2.75rem;
+  }
+  /* icon-only buttons (size-6 … size-10) */
+  [class~="group/button"]:is([class~="size-6"], [class~="size-7"], [class~="size-8"], [class~="size-9"], [class~="size-10"]) {
+    min-width: 2.75rem;
+  }
+}

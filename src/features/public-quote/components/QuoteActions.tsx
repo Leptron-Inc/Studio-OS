@@ -104,8 +104,8 @@ export function QuoteActions({
 
   return (
     <>
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
-        <div className="mx-auto flex max-w-lg gap-2">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
+        <div className="mx-auto flex max-w-lg gap-2 px-5">
           <Button variant="outline" size="lg" className="h-12 flex-1 text-base" onClick={() => setSheet("changes")}>
             Request changes
           </Button>

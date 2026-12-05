@@ -37,7 +37,7 @@ export function QuoteCrewLines({ eventIndex, roles }: { eventIndex: number; role
   return (
     <div className="flex flex-col gap-2">
       {fields.length > 0 && (
-        <div className="hidden grid-cols-[4.5rem_minmax(0,1fr)_8rem_8rem_6rem_2.25rem] gap-2 px-0.5 text-xs text-muted-foreground sm:grid">
+        <div className="hidden grid-cols-[4.5rem_minmax(0,1fr)_8rem_8rem_6rem_var(--icon-col)] gap-2 px-0.5 text-xs text-muted-foreground sm:grid">
           <span>Qty</span>
           <span>Crew</span>
           <span>Day</span>
@@ -52,7 +52,7 @@ export function QuoteCrewLines({ eventIndex, roles }: { eventIndex: number; role
         const e = errors?.[i];
         return (
           <div key={f.id} className="flex flex-col gap-1">
-            <div className="grid grid-cols-[4rem_minmax(0,1fr)_2.25rem] gap-2 sm:grid-cols-[4.5rem_minmax(0,1fr)_8rem_8rem_6rem_2.25rem] sm:items-center">
+            <div className="grid grid-cols-[4rem_minmax(0,1fr)_var(--icon-col)] gap-2 sm:grid-cols-[4.5rem_minmax(0,1fr)_8rem_8rem_6rem_var(--icon-col)] sm:items-center">
               <Input
                 type="number"
                 inputMode="numeric"

@@ -23,7 +23,7 @@ export function SaveBar({
       className={cn(
         "flex items-center justify-end gap-3",
         sticky &&
-          "sticky bottom-0 z-10 -mx-4 border-t bg-background/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-xl sm:border sm:px-4",
+          "sticky bottom-0 z-10 -mx-4 border-t bg-background/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:mx-0 sm:rounded-xl sm:border sm:px-4",
       )}
     >
       <div className="mr-auto min-w-0 text-sm text-muted-foreground">

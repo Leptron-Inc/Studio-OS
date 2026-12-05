@@ -34,7 +34,7 @@ export function LeadsTable({ rows }: { rows: LeadRow[] }) {
         rel="noopener noreferrer"
         onClick={(e) => e.stopPropagation()}
         aria-label={`WhatsApp ${formatPhone(phone)}`}
-        className="inline-flex size-7 items-center justify-center rounded-md text-primary hover:bg-primary/10"
+        className="inline-flex size-7 items-center justify-center rounded-md text-primary pointer-coarse:size-11 hover:bg-primary/10"
       >
         <MessageCircle className="size-4" />
       </a>

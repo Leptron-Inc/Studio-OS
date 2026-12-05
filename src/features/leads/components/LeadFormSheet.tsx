@@ -161,7 +161,7 @@ export function LeadFormSheet({
           </FormField>
         </form>
 
-        <SheetFooter className="flex-row justify-end border-t p-4">
+        <SheetFooter className="flex-row justify-end border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
