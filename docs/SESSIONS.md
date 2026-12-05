@@ -92,6 +92,8 @@ Carried over from Day 5 (decided): the booked screen on `/q/[token]` hides the c
 
 > Go through every screen at 375px and 1440px and fix layout issues. Check: crew login cannot reach money pages or data; another studio's IDs in URLs return 404; empty states and loading skeletons everywhere; all three Playwright flows pass. Add Sentry and PostHog. Then list anything left from PRD [v1] that isn't done.
 
+**Must-do before v1.1 crew invites (hardening):** `crew_roles.full_day_rate` and `half_day_rate` are readable by every studio member, crew included (the `members_read` policy). Those are money. Move them to an owner/manager-only table (same pattern as `project_private` and `event_crew_private`), or add a manager-only read, then update Settings, the quote builder, and `add_crew_slot` (it reads the rates inside a security-definer function, so it keeps working). Extend `supabase/tests/rpc_test.sql` so crew cannot read any rate column on `crew_roles`.
+
 Then: deploy to production, move Supabase to **Pro**, onboard the first pilot studios.
 
 Carried over from Day 5 (not yet run): the Playwright tests (`e2e/quote-flow.spec.ts`, and `e2e/enquiry-form.spec.ts` now pointed at a throwaway studio) run only against the local Supabase stack. Setup: start Docker, `npx supabase start` (first run pulls images; it timed out once on Day 5), `npx supabase db reset`, copy `.env.test.example` to `.env.test` with keys from `npx supabase status`, then `npx playwright test`. `e2e/env.ts` refuses any non-local Supabase URL. Run them and fix whatever fails before shipping.

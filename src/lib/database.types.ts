@@ -448,6 +448,7 @@ export type Database = {
           confirmed: boolean
           created_at: string
           crew_role_id: string | null
+          day_type: string
           event_id: string
           id: string
           slot_label: string
@@ -460,6 +461,7 @@ export type Database = {
           confirmed?: boolean
           created_at?: string
           crew_role_id?: string | null
+          day_type?: string
           event_id: string
           id?: string
           slot_label: string
@@ -471,6 +473,7 @@ export type Database = {
           confirmed?: boolean
           created_at?: string
           crew_role_id?: string | null
+          day_type?: string
           event_id?: string
           id?: string
           slot_label?: string
@@ -479,17 +482,24 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "event_crew_crew_role_id_fkey"
-            columns: ["crew_role_id"]
-            isOneToOne: false
-            referencedRelation: "crew_roles"
-            referencedColumns: ["id"]
-          },
-          {
             foreignKeyName: "event_crew_event_studio_fkey"
             columns: ["event_id", "studio_id"]
             isOneToOne: false
             referencedRelation: "events"
+            referencedColumns: ["id", "studio_id"]
+          },
+          {
+            foreignKeyName: "event_crew_member_studio_fkey"
+            columns: ["team_member_id", "studio_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id", "studio_id"]
+          },
+          {
+            foreignKeyName: "event_crew_role_studio_fkey"
+            columns: ["crew_role_id", "studio_id"]
+            isOneToOne: false
+            referencedRelation: "crew_roles"
             referencedColumns: ["id", "studio_id"]
           },
           {
@@ -499,11 +509,52 @@ export type Database = {
             referencedRelation: "studios"
             referencedColumns: ["id"]
           },
+        ]
+      }
+      event_crew_private: {
+        Row: {
+          event_crew_id: string
+          rate: number
+          studio_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          event_crew_id: string
+          rate: number
+          studio_id: string
+        }
+        Update: {
+          event_crew_id?: string
+          rate?: number
+          studio_id?: string
+        }
+        Relationships: [
           {
-            foreignKeyName: "event_crew_team_member_id_fkey"
-            columns: ["team_member_id"]
+            foreignKeyName: "event_crew_private_slot_fkey"
+            columns: ["event_crew_id", "studio_id"]
             isOneToOne: false
-            referencedRelation: "team_members"
+            referencedRelation: "event_crew"
+            referencedColumns: ["id", "studio_id"]
+          },
+          {
+            foreignKeyName: "event_crew_private_slot_fkey"
+            columns: ["event_crew_id", "studio_id"]
+            isOneToOne: false
+            referencedRelation: "v_crew_clashes"
+            referencedColumns: ["clashing_event_crew_id", "studio_id"]
+          },
+          {
+            foreignKeyName: "event_crew_private_slot_fkey"
+            columns: ["event_crew_id", "studio_id"]
+            isOneToOne: false
+            referencedRelation: "v_crew_clashes"
+            referencedColumns: ["event_crew_id", "studio_id"]
+          },
+          {
+            foreignKeyName: "event_crew_private_studio_id_fkey"
+            columns: ["studio_id"]
+            isOneToOne: false
+            referencedRelation: "studios"
             referencedColumns: ["id"]
           },
         ]
@@ -1577,17 +1628,17 @@ export type Database = {
         ComputedFields: never
         Relationships: [
           {
+            foreignKeyName: "event_crew_member_studio_fkey"
+            columns: ["team_member_id", "studio_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id", "studio_id"]
+          },
+          {
             foreignKeyName: "event_crew_studio_id_fkey"
             columns: ["studio_id"]
             isOneToOne: false
             referencedRelation: "studios"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "event_crew_team_member_id_fkey"
-            columns: ["team_member_id"]
-            isOneToOne: false
-            referencedRelation: "team_members"
             referencedColumns: ["id"]
           },
         ]
@@ -1625,6 +1676,16 @@ export type Database = {
         Args: { p_expected_total: number; p_name: string; p_token: string }
         Returns: Json
       }
+      add_crew_slot: {
+        Args: {
+          p_crew_role_id: string
+          p_day_type: string
+          p_event_id: string
+          p_label?: string
+          p_rate?: number
+        }
+        Returns: string
+      }
       convert_quote_to_project: {
         Args: { p_quote_id: string }
         Returns: string
@@ -1647,9 +1708,35 @@ export type Database = {
         }
         Returns: string
       }
+      crew_conflicts: {
+        Args: { p_event_id: string }
+        Returns: {
+          member_id: string
+          other_date: string
+          other_end: string
+          other_event_id: string
+          other_event_name: string
+          other_project_id: string
+          other_project_name: string
+          other_start: string
+          same_project: boolean
+          slot_id: string
+        }[]
+      }
       delete_project: {
         Args: { p_confirm_name: string; p_project_id: string }
         Returns: undefined
+      }
+      events_conflict: {
+        Args: {
+          a_end: string
+          a_project: string
+          a_start: string
+          b_end: string
+          b_project: string
+          b_start: string
+        }
+        Returns: boolean
       }
       get_portal: { Args: { p_token: string }; Returns: Json }
       get_public_quote: { Args: { p_token: string }; Returns: Json }
@@ -1663,9 +1750,29 @@ export type Database = {
       }
       is_slug_available: { Args: { p_slug: string }; Returns: boolean }
       is_studio_member: { Args: { p_studio_id: string }; Returns: boolean }
+      list_roster: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          active: boolean
+          day_rate: number
+          default_crew_role_id: string
+          id: string
+          member_type: Database["public"]["Enums"]["member_type"]
+          name: string
+          phone: string
+          priority: number
+          role_title: string
+          show_phone_to_client: boolean
+          studio_id: string
+        }[]
+      }
       mark_quote_viewed: { Args: { p_token: string }; Returns: undefined }
       new_token: { Args: Record<PropertyKey, never>; Returns: string }
       normalize_phone: { Args: { p_phone: string }; Returns: string }
+      reorder_freelancers: {
+        Args: { p_crew_role_id: string; p_ids: string[] }
+        Returns: undefined
+      }
       request_quote_changes: {
         Args: { p_message: string; p_token: string }
         Returns: boolean

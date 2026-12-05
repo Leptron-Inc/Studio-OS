@@ -59,7 +59,7 @@ begin
 
   select string_agg(c.relname, ', ') into v_txt
   from pg_class c join pg_namespace n on n.oid = c.relnamespace
-  where n.nspname = 'public' and c.relkind in ('r','v') and not has_table_privilege('authenticated', c.oid, 'SELECT')
+  where n.nspname = 'public' and c.relkind in ('r','v') and not has_any_column_privilege('authenticated', c.oid, 'SELECT')  -- team_members is column-level since day 7
     and c.relname <> all (array['enquiry_rate_limits']);  -- internal: only security-definer RPCs touch it
   if v_txt is null then v_out := v_out || 'PASS 0c  ';
   else v_fail := v_fail + 1; v_out := v_out || E'FAIL 0c authenticated lacks SELECT on: ' || v_txt || E'\n'; end if;
@@ -1089,6 +1089,311 @@ begin
   ) y;
   if v_txt is null then v_out := v_out || 'PASS 15h  ';
   else v_fail := v_fail + 1; v_out := v_out || E'FAIL 15h privileges: ' || v_txt || E'\n'; end if;
+
+  -- ---------- 16. day 7: team roster + crew assignment + clash rule -------
+  declare
+    t_role uuid; t_role_x uuid; t_studio_x uuid; t_foreign uuid;
+    t_p1 uuid; t_p2 uuid; t_p3 uuid; t_d date := date '2027-03-01';
+    e1 uuid; e2 uuid; e3 uuid; e4 uuid; e5 uuid; e6 uuid; e7 uuid; e9 uuid; e11 uuid; e12 uuid; e13 uuid;
+    mz uuid; ma uuid; mb uuid; mc uuid; md uuid; me uuid; mf uuid; mg uuid; mh uuid; mi uuid; mj uuid;
+    r1 uuid; r2 uuid; r3 uuid;
+    s uuid; s2 uuid; t_txt text; t_n int; t_ev uuid;
+  begin
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select id into t_role from public.crew_roles where studio_id = v_studio order by sort_order limit 1;
+    update public.crew_roles set full_day_rate = 3000, half_day_rate = 1500 where id = t_role;
+
+    -- members (owner writes directly)
+    insert into public.team_members (studio_id, name, phone, member_type, day_rate)
+      values (v_studio, 'T Zed', '+919820000099', 'in_house', 4000) returning id into mz;
+    insert into public.team_members (studio_id, name, phone, member_type, default_crew_role_id, day_rate, priority)
+      select v_studio, 'T ' || n, '+9198200000' || lpad(i::text, 2, '0'), 'in_house', t_role, 5000 + i, 0
+      from (values ('A',1),('B',2),('C',3),('D',4),('E',5),('F',6),('G',7),('H',8),('I',9),('J',10)) v(n, i);
+    select id into ma from public.team_members where studio_id = v_studio and name = 'T A';
+    select id into mb from public.team_members where studio_id = v_studio and name = 'T B';
+    select id into mc from public.team_members where studio_id = v_studio and name = 'T C';
+    select id into md from public.team_members where studio_id = v_studio and name = 'T D';
+    select id into me from public.team_members where studio_id = v_studio and name = 'T E';
+    select id into mf from public.team_members where studio_id = v_studio and name = 'T F';
+    select id into mg from public.team_members where studio_id = v_studio and name = 'T G';
+    select id into mh from public.team_members where studio_id = v_studio and name = 'T H';
+    select id into mi from public.team_members where studio_id = v_studio and name = 'T I';
+    select id into mj from public.team_members where studio_id = v_studio and name = 'T J';
+    insert into public.team_members (studio_id, name, member_type, default_crew_role_id, priority)
+      values (v_studio, 'T R1', 'freelancer', t_role, 5) returning id into r1;
+    insert into public.team_members (studio_id, name, member_type, default_crew_role_id, priority)
+      values (v_studio, 'T R2', 'freelancer', t_role, 6) returning id into r2;
+    insert into public.team_members (studio_id, name, member_type, default_crew_role_id, priority)
+      values (v_studio, 'T R3', 'freelancer', t_role, 7) returning id into r3;
+
+    -- projects and events
+    t_p1 := public.create_project(v_studio, '{"name":"T Clash P1"}', '{"name":"T Client"}', jsonb_build_array(
+      jsonb_build_object('name','E1','date',t_d,'start_time','10:00','end_time','14:00'),
+      jsonb_build_object('name','E2','date',t_d,'start_time','13:00','end_time','18:00'),
+      jsonb_build_object('name','E3','date',t_d,'start_time','14:00','end_time','18:00'),
+      jsonb_build_object('name','E4','date',t_d + 1,'start_time','10:00','end_time','14:00'),
+      jsonb_build_object('name','E6','date',t_d),
+      jsonb_build_object('name','E7','date',t_d),
+      jsonb_build_object('name','E9','date',t_d,'start_time','22:00','end_time','02:00'),
+      jsonb_build_object('name','E11','date',t_d,'start_time','23:00','end_time','23:30'),
+      jsonb_build_object('name','E13','date',t_d + 5)));
+    t_p2 := public.create_project(v_studio, '{"name":"T Clash P2"}', '{"name":"T Client"}',
+      jsonb_build_array(jsonb_build_object('name','E5','date',t_d)));
+    t_p3 := public.create_project(v_studio, '{"name":"T Clash P3"}', '{"name":"T Client"}',
+      jsonb_build_array(jsonb_build_object('name','E12','date',t_d,'start_time','10:00','end_time','14:00')));
+    select id into e1  from public.events where project_id = t_p1 and name = 'E1';
+    select id into e2  from public.events where project_id = t_p1 and name = 'E2';
+    select id into e3  from public.events where project_id = t_p1 and name = 'E3';
+    select id into e4  from public.events where project_id = t_p1 and name = 'E4';
+    select id into e6  from public.events where project_id = t_p1 and name = 'E6';
+    select id into e7  from public.events where project_id = t_p1 and name = 'E7';
+    select id into e9  from public.events where project_id = t_p1 and name = 'E9';
+    select id into e11 from public.events where project_id = t_p1 and name = 'E11';
+    select id into e13 from public.events where project_id = t_p1 and name = 'E13';
+    select id into e5  from public.events where project_id = t_p2 and name = 'E5';
+    select id into e12 from public.events where project_id = t_p3 and name = 'E12';
+
+    -- slots + assignments: (member, event) pairs; two slots at E1 for E
+    declare pair record;
+    begin
+      for pair in
+        select * from (values (ma,e1),(ma,e2),(mb,e1),(mb,e3),(mc,e1),(mc,e5),(md,e1),(md,e4),
+                              (me,e1),(me,e1),(mf,e6),(mf,e7),(mg,e1),(mg,e12),(mh,e1),
+                              (mi,e9),(mi,e11),(mj,e4)) v(m, e)
+      loop
+        s := public.add_crew_slot(pair.e, t_role, 'full');
+        update public.event_crew set team_member_id = pair.m where id = s;
+      end loop;
+    end;
+    update public.projects set status = 'cancelled' where id = t_p3;
+
+    -- 16a. owner: roster read in full, slot rates readable
+    begin
+      select format('%s/%s/%s/%s', count(*), count(phone), count(day_rate),
+                    (select count(*) from public.event_crew_private p where p.studio_id = v_studio))
+        into t_txt from public.list_roster() where studio_id = v_studio;
+      if t_txt = '14/11/11/18' then  -- 14 members; phone + rate on the 11 in-house ones v_out := v_out || 'PASS 16a  ';
+      else v_fail := v_fail + 1; v_out := v_out || E'FAIL 16a owner roster: ' || t_txt || E'\n'; end if;
+    exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 16a owner roster: ' || sqlerrm || E'\n';
+    end;
+
+    -- 16b. clash rule on the data: per person, rows in v_crew_clashes (same project needs overlapping times)
+    begin
+      select string_agg(n || c, ',' order by n) into t_txt from (
+        select tm.name as n, (select count(*) from public.v_crew_clashes v where v.team_member_id = tm.id) as c
+        from public.team_members tm where tm.studio_id = v_studio and tm.name ~ '^T [A-J]$') x;
+      -- A overlap same project =2, C other project =2, I overnight overlap =2; B touching, D other date,
+      -- E two slots same event, F same project no times, G cancelled project, H alone, J alone = 0
+      if t_txt = 'T A2,T B0,T C2,T D0,T E0,T F0,T G0,T H0,T I2,T J0' then v_out := v_out || 'PASS 16b  ';
+      else v_fail := v_fail + 1; v_out := v_out || E'FAIL 16b clash rule: ' || t_txt || E'\n'; end if;
+    exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 16b clash rule: ' || sqlerrm || E'\n';
+    end;
+
+    -- 16c. crew_conflicts (pre-assign check) agrees with v_crew_clashes on every event
+    begin
+      t_txt := '';
+      for t_ev in select id from public.events where studio_id = v_studio and project_id in (t_p1, t_p2, t_p3) loop
+        select count(*) into t_n from (
+          (select team_member_id from public.v_crew_clashes where event_id = t_ev
+           except select member_id from public.crew_conflicts(t_ev)
+                  where member_id in (select team_member_id from public.event_crew where event_id = t_ev))
+          union all
+          (select member_id from public.crew_conflicts(t_ev)
+                  where member_id in (select team_member_id from public.event_crew where event_id = t_ev)
+           except select team_member_id from public.v_crew_clashes where event_id = t_ev)) d;
+        if t_n > 0 then t_txt := t_txt || t_ev || ' '; end if;
+      end loop;
+      if t_txt = '' then v_out := v_out || 'PASS 16c  ';
+      else v_fail := v_fail + 1; v_out := v_out || E'FAIL 16c view vs rpc differ on events: ' || t_txt || E'\n'; end if;
+    exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 16c view vs rpc: ' || sqlerrm || E'\n';
+    end;
+
+    -- 16d. pre-assign: busy people show up for an event they are not assigned to yet
+    begin
+      select format('%s/%s/%s/%s/%s/%s',
+        exists (select 1 from public.crew_conflicts(e5) where member_id = mh),   -- H at E1 (other project), E5 no times
+        exists (select 1 from public.crew_conflicts(e3) where member_id = mh),   -- H E1 10-14 vs E3 14-18: touch only
+        exists (select 1 from public.crew_conflicts(e3) where member_id = ma),   -- A E2 13-18 overlaps E3
+        exists (select 1 from public.crew_conflicts(e5) where member_id = mj),   -- J only on another date
+        exists (select 1 from public.crew_conflicts(e1) where member_id = mg),   -- G's other event is cancelled
+        (select count(*) from public.crew_conflicts(e12)))                       -- own project cancelled
+      into t_txt;
+      if t_txt = 't/f/t/f/f/0' then v_out := v_out || 'PASS 16d  ';
+      else v_fail := v_fail + 1; v_out := v_out || E'FAIL 16d pre-assign: ' || t_txt || E'\n'; end if;
+    exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 16d pre-assign: ' || sqlerrm || E'\n';
+    end;
+
+    -- 16e. assignment guards: other studio's member and inactive member are refused; deactivating keeps slots
+    reset role;
+    select id into t_studio_x from public.studios where id <> v_studio limit 1;
+    if t_studio_x is not null then
+      insert into public.team_members (studio_id, name) values (t_studio_x, 'T Foreign') returning id into t_foreign;
+    end if;
+    perform set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select id into s from public.event_crew where event_id = e13 limit 1;
+    s := public.add_crew_slot(e13, t_role, 'full');
+    begin
+      if t_foreign is null then v_out := v_out || 'PASS 16e1(skipped, one studio)  ';
+      else
+        begin update public.event_crew set team_member_id = t_foreign where id = s;
+          v_fail := v_fail + 1; v_out := v_out || E'FAIL 16e1 assigned another studio''s member\n';
+        exception when others then v_out := v_out || 'PASS 16e1  ';  -- trigger or composite FK, either refuses
+        end;
+      end if;
+    end;
+    begin
+      update public.team_members set active = false where id = mj;
+      begin update public.event_crew set team_member_id = mj where id = s;
+        v_fail := v_fail + 1; v_out := v_out || E'FAIL 16e2 assigned an inactive member\n';
+      exception when others then
+        if sqlerrm = 'this team member is inactive' then v_out := v_out || 'PASS 16e2  ';
+        else v_fail := v_fail + 1; v_out := v_out || E'FAIL 16e2 wrong error: ' || sqlerrm || E'\n'; end if;
+      end;
+      update public.team_members set active = false where id = ma;   -- A has slots
+      select count(*) into t_n from public.event_crew where team_member_id = ma;
+      if t_n = 2 then v_out := v_out || 'PASS 16e3  ';
+      else v_fail := v_fail + 1; v_out := v_out || E'FAIL 16e3 deactivating changed assignments: ' || t_n || E'\n'; end if;
+      update public.team_members set active = true where id in (ma, mj);
+    exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 16e deactivate: ' || sqlerrm || E'\n';
+    end;
+
+    -- 16f. add_crew_slot: labels, role-rate default, half day, validation, private rate, cascade
+    begin
+      s2 := public.add_crew_slot(e13, t_role, 'half');
+      t_ev := public.add_crew_slot(e13, t_role, 'full', 2500, null);
+      select format('%s|%s|%s|%s|%s',
+        (select slot_label from public.event_crew where id = s),
+        (select rate from public.event_crew_private where event_crew_id = s),
+        (select rate from public.event_crew_private where event_crew_id = s2),
+        (select slot_label from public.event_crew where id = t_ev),
+        (select rate from public.event_crew_private where event_crew_id = t_ev))
+      into t_txt;
+      if t_txt ~ '^.+\|3000\.00\|1500\.00\|.+ #3\|2500\.00$' then v_out := v_out || 'PASS 16f1  ';
+      else v_fail := v_fail + 1; v_out := v_out || E'FAIL 16f1 add_crew_slot: ' || t_txt || E'\n'; end if;
+    exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 16f1 add_crew_slot: ' || sqlerrm || E'\n';
+    end;
+    t_txt := '';
+    begin perform public.add_crew_slot(e13, t_role, 'quarter'); t_txt := t_txt || ' daytype';
+    exception when others then null; end;
+    begin perform public.add_crew_slot(e13, t_role, 'full', 99.5); t_txt := t_txt || ' fraction';
+    exception when others then null; end;
+    begin perform public.add_crew_slot(e13, t_role, 'full', -1); t_txt := t_txt || ' negative';
+    exception when others then null; end;
+    begin perform public.add_crew_slot(e13, gen_random_uuid(), 'full'); t_txt := t_txt || ' badrole';
+    exception when others then null; end;
+    begin insert into public.team_members (studio_id, name, day_rate) values (v_studio, 'T Frac', 1500.50); t_txt := t_txt || ' fracrate';
+    exception when check_violation then null; end;
+    if t_txt = '' then v_out := v_out || 'PASS 16f2  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 16f2 accepted invalid input:' || t_txt || E'\n'; end if;
+    begin
+      delete from public.event_crew where id = s;
+      select count(*) into t_n from public.event_crew_private where event_crew_id = s;
+      if t_n = 0 then v_out := v_out || 'PASS 16f3  ';
+      else v_fail := v_fail + 1; v_out := v_out || E'FAIL 16f3 rate row survived slot delete\n'; end if;
+    end;
+
+    -- 16g. reorder_freelancers
+    begin
+      perform public.reorder_freelancers(t_role, array[r3, r1, r2]);
+      select string_agg(name || priority, ',' order by priority) into t_txt
+        from public.list_roster() where id in (r1, r2, r3);
+      if t_txt = 'T R30,T R11,T R22' then v_out := v_out || 'PASS 16g1  ';
+      else v_fail := v_fail + 1; v_out := v_out || E'FAIL 16g1 reorder: ' || t_txt || E'\n'; end if;
+    exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 16g1 reorder: ' || sqlerrm || E'\n';
+    end;
+    t_txt := '';
+    begin perform public.reorder_freelancers(t_role, array[r1, mz]); t_txt := t_txt || ' inhouse';
+    exception when others then null; end;
+    begin perform public.reorder_freelancers(t_role, array[r1, r1]); t_txt := t_txt || ' dup';
+    exception when others then null; end;
+    begin perform public.reorder_freelancers(t_role, array[]::uuid[]); t_txt := t_txt || ' empty';
+    exception when others then null; end;
+    begin perform public.reorder_freelancers(gen_random_uuid(), array[r1]); t_txt := t_txt || ' badrole';
+    exception when others then null; end;
+    if t_txt = '' then v_out := v_out || 'PASS 16g2  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 16g2 reorder accepted:' || t_txt || E'\n'; end if;
+
+    -- 16h. crew: sees the roster names but no phone, no day rate, no slot rate; cannot write or call RPCs
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', v_crew, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    t_txt := '';
+    begin
+      select count(*) into t_n from public.team_members where studio_id = v_studio;
+      if t_n < 14 then t_txt := t_txt || ' cannot-read-names'; end if;
+    exception when others then t_txt := t_txt || ' names:' || sqlerrm; end;
+    begin perform phone from public.team_members limit 1; t_txt := t_txt || ' phone';
+    exception when insufficient_privilege then null; end;
+    begin perform day_rate from public.team_members limit 1; t_txt := t_txt || ' day_rate';
+    exception when insufficient_privilege then null; end;
+    begin perform count(*) from public.team_members where phone is not null; t_txt := t_txt || ' phone-filter';
+    exception when insufficient_privilege then null; end;
+    begin perform * from public.team_members limit 1; t_txt := t_txt || ' select-star';
+    exception when insufficient_privilege then null; end;
+    begin perform row_to_json(t) from public.team_members t limit 1; t_txt := t_txt || ' row-json';
+    exception when insufficient_privilege then null; end;
+    select count(*) into t_n from public.list_roster();
+    if t_n > 0 then t_txt := t_txt || ' list_roster:' || t_n; end if;
+    select count(*) into t_n from public.event_crew_private;
+    if t_n > 0 then t_txt := t_txt || ' slot-rates:' || t_n; end if;
+    begin insert into public.event_crew_private (event_crew_id, studio_id, rate)
+            select id, studio_id, 1 from public.event_crew limit 1; t_txt := t_txt || ' ins-rate';
+    exception when others then null; end;
+    begin perform public.add_crew_slot(e1, t_role, 'full'); t_txt := t_txt || ' add-slot';
+    exception when others then null; end;
+    begin perform * from public.crew_conflicts(e1); t_txt := t_txt || ' conflicts';
+    exception when others then null; end;
+    begin perform public.reorder_freelancers(t_role, array[r1]); t_txt := t_txt || ' reorder';
+    exception when others then null; end;
+    begin insert into public.team_members (studio_id, name) values (v_studio, 'Crew made'); t_txt := t_txt || ' ins-member';
+    exception when insufficient_privilege then null; end;
+    update public.team_members set name = 'Crew edit' where id = mb;
+    get diagnostics t_n = row_count; if t_n > 0 then t_txt := t_txt || ' upd-member'; end if;
+    begin delete from public.team_members where id = mb; t_txt := t_txt || ' del-member';
+    exception when insufficient_privilege then null; end;
+    update public.event_crew set team_member_id = mb where event_id = e1;
+    get diagnostics t_n = row_count; if t_n > 0 then t_txt := t_txt || ' assign'; end if;
+    update public.event_crew set call_time = '09:00' where event_id = e1;
+    get diagnostics t_n = row_count; if t_n > 0 then t_txt := t_txt || ' call-time'; end if;
+    delete from public.event_crew where event_id = e1;
+    get diagnostics t_n = row_count; if t_n > 0 then t_txt := t_txt || ' del-slot'; end if;
+    if t_txt = '' then v_out := v_out || 'PASS 16h  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 16h crew access:' || t_txt || E'\n'; end if;
+
+    -- 16i. privileges: column grants, no anon, RLS on the new table
+    reset role;
+    select string_agg(x, ', ') into t_txt from (
+      select 'auth select team_members.' || c x from unnest(array['phone','day_rate']) c
+       where has_column_privilege('authenticated', 'public.team_members', c, 'SELECT')
+      union all select 'auth update team_members.' || c from unnest(array['id','studio_id','user_id','created_at']) c
+       where has_column_privilege('authenticated', 'public.team_members', c, 'UPDATE')
+      union all select 'auth ' || p || ' team_members' from unnest(array['DELETE','TRUNCATE']) p
+       where has_table_privilege('authenticated', 'public.team_members', p)
+      union all select 'auth insert team_members.' || c from unnest(array['id','user_id','created_at']) c
+       where has_column_privilege('authenticated', 'public.team_members', c, 'INSERT')
+      union all select 'auth insert event_crew' where has_table_privilege('authenticated', 'public.event_crew', 'INSERT')
+      union all select 'auth update event_crew.' || c from unnest(array['id','studio_id','event_id','created_at']) c
+       where has_column_privilege('authenticated', 'public.event_crew', c, 'UPDATE')
+      union all select 'auth update event_crew_private.' || c from unnest(array['event_crew_id','studio_id']) c
+       where has_column_privilege('authenticated', 'public.event_crew_private', c, 'UPDATE')
+      union all select 'anon ' || p || ' event_crew_private' from unnest(array['SELECT','INSERT','UPDATE','DELETE']) p
+       where has_table_privilege('anon', 'public.event_crew_private', p)
+      union all select 'anon select team_members' where has_any_column_privilege('anon', 'public.team_members', 'SELECT')
+      union all select 'anon exec ' || f from unnest(array['public.list_roster()','public.crew_conflicts(uuid)',
+        'public.reorder_freelancers(uuid,uuid[])','public.add_crew_slot(uuid,uuid,text,numeric,text)',
+        'public.events_conflict(uuid,time,time,uuid,time,time)']) f
+       where has_function_privilege('anon', f, 'EXECUTE')
+      union all select 'no rls event_crew_private'
+       where not (select relrowsecurity from pg_class where oid = 'public.event_crew_private'::regclass)
+      union all select 'service_role lacks event_crew_private'
+       where not has_table_privilege('service_role', 'public.event_crew_private', 'SELECT')
+    ) y;
+    if t_txt is null then v_out := v_out || 'PASS 16i  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 16i privileges: ' || t_txt || E'\n'; end if;
+  end;
 
   -- summary first: long error messages can get cut off by the client
   raise exception E'RESULTS (rolled back): %\n%',

@@ -121,3 +121,5 @@ Photo/video storage or galleries (gallery-link field only) · OTP e-signing · c
 - Next.js 16 generated AGENTS.md; follow it for Next-specific conventions.
 - cacheComponents is off; pages are dynamic by default. Don't add Suspense just for cookies or Date.now().
 
+## Known gaps
+- **Crew can read `crew_roles.full_day_rate` / `half_day_rate`** (studio-wide rate card, via the `members_read` policy). Everything else money-related is hidden from crew (day rates and phones on `team_members`, slot rates in `event_crew_private`). Must be fixed before v1.1 crew invites; tracked in the Day 14 hardening list in `docs/SESSIONS.md`.

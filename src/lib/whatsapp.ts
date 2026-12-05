@@ -3,9 +3,9 @@
  * message prefilled, or null when the person has no usable phone number.
  * Short, friendly, Hinglish-friendly; editable in Settings later.
  */
-import { formatDate } from "./dates";
-import { formatMoney } from "./money";
-import { waDigits } from "./phone";
+import { formatDate } from "./dates.ts";
+import { formatMoney } from "./money.ts";
+import { waDigits } from "./phone.ts";
 
 type Phone = string | null | undefined;
 
