@@ -11,13 +11,14 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-/** Controlled confirm for destructive actions. */
+/** Controlled confirm. Destructive by default; pass confirmVariant="default" for important but safe actions. */
 export function ConfirmDialog({
   open,
   onOpenChange,
   title,
   description,
   confirmLabel = "Delete",
+  confirmVariant = "destructive",
   onConfirm,
 }: {
   open: boolean;
@@ -25,6 +26,7 @@ export function ConfirmDialog({
   title: string;
   description?: string;
   confirmLabel?: string;
+  confirmVariant?: "destructive" | "default";
   onConfirm: () => void;
 }) {
   return (
@@ -37,7 +39,7 @@ export function ConfirmDialog({
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
-            variant="destructive"
+            variant={confirmVariant}
             onClick={() => {
               onConfirm();
               onOpenChange(false);

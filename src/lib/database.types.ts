@@ -1162,11 +1162,11 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "quote_events_quote_id_fkey"
-            columns: ["quote_id"]
+            foreignKeyName: "quote_events_quote_same_studio"
+            columns: ["quote_id", "studio_id"]
             isOneToOne: false
             referencedRelation: "quotes"
-            referencedColumns: ["id"]
+            referencedColumns: ["id", "studio_id"]
           },
           {
             foreignKeyName: "quote_events_studio_id_fkey"
@@ -1180,6 +1180,7 @@ export type Database = {
       quote_lines: {
         Row: {
           amount: number
+          day: string | null
           description: string
           id: string
           kind: Database["public"]["Enums"]["line_kind"]
@@ -1195,6 +1196,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           amount?: number
+          day?: string | null
           description: string
           id?: string
           kind: Database["public"]["Enums"]["line_kind"]
@@ -1209,6 +1211,7 @@ export type Database = {
         }
         Update: {
           amount?: number
+          day?: string | null
           description?: string
           id?: string
           kind?: Database["public"]["Enums"]["line_kind"]
@@ -1223,18 +1226,18 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "quote_lines_quote_event_id_fkey"
-            columns: ["quote_event_id"]
+            foreignKeyName: "quote_lines_event_same_quote"
+            columns: ["quote_event_id", "quote_id"]
             isOneToOne: false
             referencedRelation: "quote_events"
-            referencedColumns: ["id"]
+            referencedColumns: ["id", "quote_id"]
           },
           {
-            foreignKeyName: "quote_lines_quote_id_fkey"
-            columns: ["quote_id"]
+            foreignKeyName: "quote_lines_quote_same_studio"
+            columns: ["quote_id", "studio_id"]
             isOneToOne: false
             referencedRelation: "quotes"
-            referencedColumns: ["id"]
+            referencedColumns: ["id", "studio_id"]
           },
           {
             foreignKeyName: "quote_lines_studio_id_fkey"
@@ -1248,7 +1251,9 @@ export type Database = {
       quotes: {
         Row: {
           accepted_at: string | null
+          accepted_by: string | null
           accepted_name: string | null
+          accepted_via: string | null
           change_request: string | null
           change_requested_at: string | null
           client_id: string | null
@@ -1262,17 +1267,21 @@ export type Database = {
           status: Database["public"]["Enums"]["quote_status"]
           studio_id: string
           subtotal: number
+          tax_amount: number
           tax_percent: number
           terms: string | null
           title: string
           total: number
+          total_override: number | null
           valid_until: string | null
           viewed_at: string | null
         }
         ComputedFields: never
         Insert: {
           accepted_at?: string | null
+          accepted_by?: string | null
           accepted_name?: string | null
+          accepted_via?: string | null
           change_request?: string | null
           change_requested_at?: string | null
           client_id?: string | null
@@ -1286,16 +1295,20 @@ export type Database = {
           status?: Database["public"]["Enums"]["quote_status"]
           studio_id: string
           subtotal?: number
+          tax_amount?: number
           tax_percent?: number
           terms?: string | null
           title: string
           total?: number
+          total_override?: number | null
           valid_until?: string | null
           viewed_at?: string | null
         }
         Update: {
           accepted_at?: string | null
+          accepted_by?: string | null
           accepted_name?: string | null
+          accepted_via?: string | null
           change_request?: string | null
           change_requested_at?: string | null
           client_id?: string | null
@@ -1309,10 +1322,12 @@ export type Database = {
           status?: Database["public"]["Enums"]["quote_status"]
           studio_id?: string
           subtotal?: number
+          tax_amount?: number
           tax_percent?: number
           terms?: string | null
           title?: string
           total?: number
+          total_override?: number | null
           valid_until?: string | null
           viewed_at?: string | null
         }
@@ -1325,11 +1340,11 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "quotes_lead_id_fkey"
-            columns: ["lead_id"]
+            foreignKeyName: "quotes_lead_same_studio"
+            columns: ["lead_id", "studio_id"]
             isOneToOne: false
             referencedRelation: "leads"
-            referencedColumns: ["id"]
+            referencedColumns: ["id", "studio_id"]
           },
           {
             foreignKeyName: "quotes_studio_id_fkey"
@@ -1632,6 +1647,16 @@ export type Database = {
         Args: { p_items: Json; p_studio_id: string }
         Returns: undefined
       }
+      save_quote: {
+        Args: {
+          p_events: Json
+          p_lines: Json
+          p_quote: Json
+          p_quote_id: string
+        }
+        Returns: undefined
+      }
+      send_quote: { Args: { p_quote_id: string }; Returns: string }
       set_lead_status: {
         Args: {
           p_lead_id: string

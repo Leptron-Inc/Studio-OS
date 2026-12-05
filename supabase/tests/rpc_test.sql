@@ -1,4 +1,4 @@
--- Onboarding/settings RPCs, table grants and RLS. Rollback-only.
+-- Onboarding/settings/enquiry/quote RPCs, table grants and RLS. Rollback-only.
 -- Run: npx supabase db query --remote --yes -f supabase/tests/rpc_test.sql
 -- Nothing is kept: the block always ends in RAISE EXCEPTION carrying the report.
 -- Report: summary first ("ALL PASSED" / "n FAILED"), PASS ids on one line, full text for each FAIL.
@@ -17,6 +17,16 @@ declare
   v_fail   int  := 0;
   v_txt    text;
   v_n      int;
+  v_quote  uuid;
+  v_q2     uuid;
+  v_role   uuid;
+  v_role_x uuid;
+  v_svc    uuid;
+  v_dlv    uuid;
+  v_proj2  uuid;
+  v_ev     jsonb;
+  v_ln     jsonb;
+  v_hdr    jsonb;
 begin
   if v_owner is null then
     raise exception 'no users in auth.users: sign in once first';
@@ -77,6 +87,41 @@ begin
           || '+91 98200-12345=>+919820012345 +14155552671=>+14155552671 12345=>null 5820012345=>null =>null' then
     v_out := v_out || 'PASS 0h  ';
   else v_fail := v_fail + 1; v_out := v_out || E'FAIL 0h normalize_phone: ' || v_txt || E'\n'; end if;
+
+  -- 0i. tokens: 32 hex chars from 16 random bytes (128 bits). A v4 UUID would have
+  -- '4' at position 13 and one of 8/9/a/b at position 17 every time.
+  select format('%s/%s/%s/%s/%s/%s',
+    count(*) filter (where t ~ '^[0-9a-f]{32}$'), count(distinct t),
+    count(distinct substr(t, 13, 1)) > 1, bool_or(substr(t, 17, 1) !~ '[89ab]'),
+    (select prosrc ~ 'gen_random_bytes\(16\)' and prosrc !~ 'uuid' from pg_proc where oid = 'public.new_token()'::regprocedure),
+    (select string_agg(pg_get_expr(d.adbin, d.adrelid), ',' order by c.relname)
+       from pg_attrdef d join pg_class c on c.oid = d.adrelid
+       join pg_attribute a on a.attrelid = d.adrelid and a.attnum = d.adnum
+      where c.relname in ('quotes', 'projects') and a.attname in ('public_token', 'portal_token')))
+  into v_txt
+  from (select public.new_token() t from generate_series(1, 200)) x;
+  if v_txt = '200/200/t/t/t/new_token(),new_token()' then v_out := v_out || 'PASS 0i  ';
+  else v_fail := v_fail + 1; v_out := v_out || E'FAIL 0i token: ' || v_txt || E'\n'; end if;
+
+  -- 0j. quote writes only through RPCs: no direct UPDATE on quotes, no writes on events/lines,
+  -- INSERT only on the header columns, RPCs not callable by anon
+  select string_agg(x, ', ') into v_txt from (
+    select 'quotes.' || c || ' update' x from unnest(array['status','public_token','accepted_at','accepted_via',
+      'accepted_by','total','subtotal','total_override','title']) c
+     where has_column_privilege('authenticated', 'public.quotes', c, 'UPDATE')
+    union all
+    select 'quotes.' || c || ' insert' from unnest(array['status','public_token','total','accepted_via','sent_at']) c
+     where has_column_privilege('authenticated', 'public.quotes', c, 'INSERT')
+    union all
+    select t || ' ' || p from unnest(array['quote_events','quote_lines']) t, unnest(array['INSERT','UPDATE','DELETE']) p
+     where has_table_privilege('authenticated', 'public.' || t, p)
+    union all
+    select f || ' anon' from unnest(array['public.save_quote(uuid,jsonb,jsonb,jsonb)','public.send_quote(uuid)',
+      'public.convert_quote_to_project(uuid)']) f
+     where has_function_privilege('anon', f, 'EXECUTE')) y;
+  if v_txt is null and has_column_privilege('authenticated', 'public.quotes', 'title', 'INSERT') then
+    v_out := v_out || 'PASS 0j  ';
+  else v_fail := v_fail + 1; v_out := v_out || E'FAIL 0j quote privileges: ' || coalesce(v_txt, 'cannot insert title') || E'\n'; end if;
 
   -- throwaway crew login (auth trigger creates its profile)
   insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at)
@@ -386,6 +431,238 @@ begin
     else v_fail := v_fail + 1; v_out := v_out || E'FAIL 10h reopening kept the lost reason\n'; end if;
   exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 10h reopen: ' || sqlerrm || E'\n';
   end;
+
+  -- ---------- 11. quotes (owner) -------------------------------------
+  -- v_lead is 'contacted' after 10h. Split is 33.33/33.33/33.34 from test 5.
+  select id into v_role from public.crew_roles where studio_id = v_studio order by sort_order limit 1;
+  select id into v_svc  from public.services where studio_id = v_studio order by sort_order limit 1;
+  select id into v_dlv  from public.deliverable_types where studio_id = v_studio order by sort_order limit 1;
+  select id into v_role_x from public.crew_roles where studio_id <> v_studio limit 1;  -- the owner's real studio
+
+  v_hdr := '{"title":"RPC Wedding","valid_until":"2099-01-01","notes":"n","terms":"t","subtotal":101000,
+             "discount":1000,"tax_percent":18,"tax_amount":18000,"total":118000,"total_override":null}';
+  v_ev  := '[{"key":"k1","name":"Haldi","date":"2099-01-10","venue":"Home"},
+             {"key":"k2","name":"Wedding","date":"2099-01-12","start_time":"18:00","city":"Jaipur"}]';
+  v_ln  := format('[{"kind":"crew","event_key":"k1","ref_id":"%1$s","description":"Candid","qty":2,"day":"full","unit_price":25000,"amount":50000},
+             {"kind":"crew","event_key":"k2","ref_id":"%1$s","description":"Candid","qty":3,"day":"half","unit_price":12000,"amount":36000},
+             {"kind":"service","ref_id":"%2$s","description":"LED","qty":1,"unit_price":15000,"amount":15000},
+             {"kind":"deliverable","ref_id":"%3$s","description":"Photos","spec":"500 photos","qty":1,"unit_price":0,"amount":0}]',
+             v_role, v_svc, v_dlv)::jsonb;
+
+  begin
+    insert into public.quotes (studio_id, lead_id, title, valid_until, terms)
+      values (v_studio, v_lead, 'RPC Wedding', '2099-01-01', 'x') returning id into v_quote;
+    begin
+      update public.quotes set status = 'sent' where id = v_quote;
+      v_fail := v_fail + 1; v_out := v_out || E'FAIL 11a owner updated quotes.status directly\n';
+    exception when insufficient_privilege then
+      begin
+        insert into public.quote_lines (studio_id, quote_id, kind, description) values (v_studio, v_quote, 'custom', 'x');
+        v_fail := v_fail + 1; v_out := v_out || E'FAIL 11a owner wrote quote_lines directly\n';
+      exception when insufficient_privilege then v_out := v_out || 'PASS 11a  ';
+      end;
+    end;
+  exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 11a create quote: ' || sqlerrm || E'\n';
+  end;
+
+  begin
+    perform public.save_quote(v_quote, v_hdr, v_ev, v_ln);
+    select format('%s|%s|%s',
+      (select subtotal || '/' || discount || '/' || tax_amount || '/' || total || '/' || status from public.quotes where id = v_quote),
+      (select string_agg(e.name || ':' || l.qty::int || ':' || l.day, ',' order by l.sort_order)
+         from public.quote_lines l join public.quote_events e on e.id = l.quote_event_id where l.quote_id = v_quote),
+      (select string_agg(kind || coalesce(':' || spec, ''), ',' order by sort_order) from public.quote_lines
+        where quote_id = v_quote and quote_event_id is null))
+    into v_txt;
+    if v_txt = '101000.00/1000.00/18000.00/118000.00/draft|Haldi:2:full,Wedding:3:half|service,deliverable:500 photos' then
+      v_out := v_out || 'PASS 11b  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 11b save_quote: ' || v_txt || E'\n'; end if;
+  exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 11b save_quote: ' || sqlerrm || E'\n';
+  end;
+
+  -- bad payloads: each must fail; the quote must be unchanged afterwards
+  v_txt := '';
+  begin  -- crew line without an event
+    perform public.save_quote(v_quote, v_hdr, v_ev, format('[{"kind":"crew","ref_id":"%s","description":"C","qty":1,"day":"full","unit_price":1,"amount":1}]', v_role)::jsonb);
+    v_txt := v_txt || 'crew-no-event ';
+  exception when check_violation then null; end;
+  begin  -- amount <> qty x price
+    perform public.save_quote(v_quote, v_hdr, v_ev, format('[{"kind":"service","ref_id":"%s","description":"S","qty":2,"unit_price":100,"amount":150}]', v_svc)::jsonb);
+    v_txt := v_txt || 'amount ';
+  exception when check_violation then null; end;
+  begin  -- paise
+    perform public.save_quote(v_quote, v_hdr, v_ev, format('[{"kind":"service","ref_id":"%s","description":"S","qty":1,"unit_price":100.5,"amount":100.5}]', v_svc)::jsonb);
+    v_txt := v_txt || 'paise ';
+  exception when check_violation then null; end;
+  begin  -- override set but total differs
+    perform public.save_quote(v_quote, v_hdr || '{"total_override":100000}', v_ev, v_ln);
+    v_txt := v_txt || 'override ';
+  exception when check_violation then null; end;
+  begin  -- discount above subtotal
+    perform public.save_quote(v_quote, v_hdr || '{"discount":200000}', v_ev, v_ln);
+    v_txt := v_txt || 'discount ';
+  exception when check_violation then null; end;
+  begin  -- unknown event key
+    perform public.save_quote(v_quote, v_hdr, v_ev, format('[{"kind":"crew","event_key":"zz","ref_id":"%s","description":"C","qty":1,"day":"full","unit_price":1,"amount":1}]', v_role)::jsonb);
+    v_txt := v_txt || 'event-key ';
+  exception when others then if sqlerrm not like 'a line points at an unknown event' then v_txt := v_txt || 'event-key(' || sqlerrm || ') '; end if; end;
+  begin  -- duplicate event keys
+    perform public.save_quote(v_quote, v_hdr, '[{"key":"a","name":"A"},{"key":"a","name":"B"}]', '[]');
+    v_txt := v_txt || 'dup-key ';
+  exception when others then if sqlerrm not like 'every event needs a unique key' then v_txt := v_txt || 'dup-key(' || sqlerrm || ') '; end if; end;
+  begin  -- another studio's crew role
+    if v_role_x is not null then
+      perform public.save_quote(v_quote, v_hdr, v_ev, format('[{"kind":"crew","event_key":"k1","ref_id":"%s","description":"C","qty":1,"day":"full","unit_price":1,"amount":1}]', v_role_x)::jsonb);
+      v_txt := v_txt || 'other-studio-ref ';
+    end if;
+  exception when others then if sqlerrm not like 'a line points at an item from another studio' then v_txt := v_txt || 'ref(' || sqlerrm || ') '; end if; end;
+  if v_txt = '' and (select count(*) from public.quote_lines where quote_id = v_quote) = 4 then v_out := v_out || 'PASS 11c  ';
+  else v_fail := v_fail + 1; v_out := v_out || E'FAIL 11c accepted bad payloads: ' || v_txt || E'\n'; end if;
+
+  -- composite FKs (as postgres, past the grants): rows can't point across studios/quotes
+  reset role;
+  v_txt := '';
+  begin
+    insert into public.quote_events (studio_id, quote_id, name)
+      select id, v_quote, 'X' from public.studios where id <> v_studio limit 1;
+    if found then v_txt := v_txt || 'event-other-studio '; end if;
+  exception when foreign_key_violation then null; end;
+  begin
+    select id into v_q2 from public.quote_events where quote_id = v_quote limit 1;
+    insert into public.quotes (studio_id, title) values (v_studio, 'Other') returning id into v_proj2;
+    insert into public.quote_lines (studio_id, quote_id, quote_event_id, kind, description, day)
+      values (v_studio, v_proj2, v_q2, 'crew', 'X', 'full');
+    v_txt := v_txt || 'line-other-quote ';
+  exception when foreign_key_violation then null; end;
+  begin
+    insert into public.quotes (studio_id, lead_id, title)
+      select s.id, v_lead, 'X' from public.studios s where s.id <> v_studio limit 1;
+    if found then v_txt := v_txt || 'lead-other-studio '; end if;
+  exception when foreign_key_violation then null; end;
+  if v_txt = '' then v_out := v_out || 'PASS 11d  ';
+  else v_fail := v_fail + 1; v_out := v_out || E'FAIL 11d cross rows accepted: ' || v_txt || E'\n'; end if;
+  v_q2 := null; v_proj2 := null;
+  set local role authenticated;
+
+  -- send_quote guards: no events, total 0, expired
+  begin
+    insert into public.quotes (studio_id, lead_id, title, valid_until) values (v_studio, v_lead, 'Second', '2099-01-01')
+      returning id into v_q2;
+    v_txt := '';
+    begin perform public.send_quote(v_q2); v_txt := v_txt || 'no-events-sent ';
+    exception when others then if sqlerrm not like 'add at least one event%' then v_txt := v_txt || sqlerrm || ' '; end if; end;
+    perform public.save_quote(v_q2, '{"title":"Second","valid_until":"2099-01-01","subtotal":0,"discount":0,
+      "tax_percent":0,"tax_amount":0,"total":0}', '[{"key":"a","name":"Wedding"}]', '[]');
+    begin perform public.send_quote(v_q2); v_txt := v_txt || 'zero-sent ';
+    exception when others then if sqlerrm not like 'the total must be more than 0%' then v_txt := v_txt || sqlerrm || ' '; end if; end;
+    perform public.save_quote(v_q2, '{"title":"Second","valid_until":"2000-01-01","subtotal":0,"discount":0,
+      "tax_percent":0,"tax_amount":0,"total":50000,"total_override":50000}', '[{"key":"a","name":"Wedding"}]', '[]');
+    begin perform public.send_quote(v_q2); v_txt := v_txt || 'expired-sent ';
+    exception when others then if sqlerrm not like 'this quote has expired%' then v_txt := v_txt || sqlerrm || ' '; end if; end;
+    if v_txt = '' and (select status from public.quotes where id = v_q2) = 'draft' then v_out := v_out || 'PASS 11e  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 11e send guards: ' || v_txt || E'\n'; end if;
+  exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 11e send guards: ' || sqlerrm || E'\n';
+  end;
+
+  -- send: token back, status sent, lead contacted -> quoted with a note
+  begin
+    v_txt := public.send_quote(v_quote);
+    v_txt := (v_txt = (select public_token from public.quotes where id = v_quote))::text
+      || '/' || (select status || ':' || (sent_at is not null) from public.quotes where id = v_quote)
+      || '/' || (select status from public.leads where id = v_lead)
+      || '/' || (select from_status || '>' || to_status || ':' || note from public.lead_events
+                  where lead_id = v_lead order by created_at desc limit 1);
+    if v_txt = 'true/sent:true/quoted/contacted>quoted:Quote sent' then v_out := v_out || 'PASS 11f  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 11f send: ' || v_txt || E'\n'; end if;
+  exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 11f send: ' || sqlerrm || E'\n';
+  end;
+
+  -- edit after send is allowed and keeps the status
+  begin
+    perform public.save_quote(v_quote, v_hdr, v_ev, v_ln);
+    if (select status from public.quotes where id = v_quote) = 'sent' then v_out := v_out || 'PASS 11g  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 11g status changed on edit\n'; end if;
+  exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 11g edit after send: ' || sqlerrm || E'\n';
+  end;
+
+  -- manual accept: who + how recorded, lead won, project built, payments add up
+  begin
+    v_proj2 := public.convert_quote_to_project(v_quote);
+    select format('%s:%s:%s|%s|%s|crew=%s deliv=%s|pay=%s sum=%s',
+      (select status from public.quotes where id = v_quote),
+      (select accepted_via from public.quotes where id = v_quote),
+      (select accepted_by = v_owner from public.quotes where id = v_quote),
+      (select status from public.leads where id = v_lead),
+      (select from_status || '>' || to_status || ':' || note from public.lead_events
+        where lead_id = v_lead order by created_at desc limit 1),
+      (select count(*) from public.event_crew c join public.events e on e.id = c.event_id where e.project_id = v_proj2),
+      (select count(*) from public.deliverables where project_id = v_proj2),
+      (select string_agg(amount::bigint::text, '/' order by sort_order) from public.payments where project_id = v_proj2),
+      (select sum(amount)::bigint from public.payments where project_id = v_proj2))
+    into v_txt;
+    -- 118000 x 33.33% = 39329.4 -> 39329 (twice); last absorbs: 39342
+    if v_txt = 'accepted:manual:t|won|quoted>won:Quote accepted (marked manually)|crew=5 deliv=1|pay=39329/39329/39342 sum=118000' then
+      v_out := v_out || 'PASS 11h  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 11h manual accept: ' || v_txt || E'\n'; end if;
+  exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 11h manual accept: ' || sqlerrm || E'\n';
+  end;
+
+  -- accepted is locked; accepting again returns the same project and adds nothing
+  begin
+    v_txt := '';
+    begin perform public.save_quote(v_quote, v_hdr, v_ev, v_ln); v_txt := v_txt || 'edited ';
+    exception when others then if sqlerrm not like 'this quote is accepted%' then v_txt := v_txt || sqlerrm || ' '; end if; end;
+    begin perform public.send_quote(v_quote); v_txt := v_txt || 'resent ';
+    exception when others then if sqlerrm not like 'this quote is already accepted' then v_txt := v_txt || sqlerrm || ' '; end if; end;
+    if public.convert_quote_to_project(v_quote) <> v_proj2 then v_txt := v_txt || 'new-project '; end if;
+    if (select count(*) from public.payments where project_id = v_proj2) <> 3 then v_txt := v_txt || 'extra-payments '; end if;
+    if v_txt = '' then v_out := v_out || 'PASS 11i  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 11i accepted lock: ' || v_txt || E'\n'; end if;
+  exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 11i accepted lock: ' || sqlerrm || E'\n';
+  end;
+
+  -- sending another quote for a won lead doesn't move it back to quoted
+  begin
+    perform public.save_quote(v_q2, '{"title":"Second","valid_until":"2099-01-01","subtotal":0,"discount":0,
+      "tax_percent":0,"tax_amount":0,"total":50000,"total_override":50000}', '[{"key":"a","name":"Wedding"}]', '[]');
+    perform public.send_quote(v_q2);
+    if (select status from public.leads where id = v_lead) = 'won' then v_out := v_out || 'PASS 11j  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 11j won lead moved back\n'; end if;
+  exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 11j send for won lead: ' || sqlerrm || E'\n';
+  end;
+
+  -- ---------- 12. crew can't see or touch quotes ----------------------
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_crew, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  begin
+    select format('quotes=%s events=%s lines=%s', (select count(*) from public.quotes),
+      (select count(*) from public.quote_events), (select count(*) from public.quote_lines)) into v_txt;
+    begin perform public.save_quote(v_q2, v_hdr, v_ev, v_ln); v_txt := v_txt || ' saved';
+    exception when insufficient_privilege then null; end;
+    begin perform public.send_quote(v_q2); v_txt := v_txt || ' sent';
+    exception when insufficient_privilege then null; end;
+    begin perform public.convert_quote_to_project(v_q2); v_txt := v_txt || ' converted';
+    exception when insufficient_privilege then null; end;
+    begin
+      insert into public.quotes (studio_id, title) values (v_studio, 'Crew quote');
+      v_txt := v_txt || ' inserted';
+    exception when insufficient_privilege then null; end;
+    if v_txt = 'quotes=0 events=0 lines=0' then v_out := v_out || 'PASS 12  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 12 crew and quotes: ' || v_txt || E'\n'; end if;
+  exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 12 crew and quotes: ' || sqlerrm || E'\n';
+  end;
+
+  -- ---------- 13. anon can't call the studio quote RPCs ---------------
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+  set local role anon;
+  begin
+    perform public.send_quote(v_q2);
+    v_fail := v_fail + 1; v_out := v_out || E'FAIL 13 anon ran send_quote\n';
+  exception when insufficient_privilege then v_out := v_out || 'PASS 13  ';
+  end;
+  reset role;
 
   -- summary first: long error messages can get cut off by the client
   raise exception E'RESULTS (rolled back): %\n%',

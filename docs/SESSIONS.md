@@ -52,6 +52,8 @@ npx supabase init
 
 > Build /q/[token] from PRD section 4 using get_public_quote, accept_quote and request_quote_changes. Mobile-first and beautiful: this page sells the studio. After accepting: booked screen with Pay advance (UPI deep link on mobile, QR on desktop via a small QR library), WhatsApp the studio, and the portal link. Handle accepted, expired and changes-requested states. Add the quote PDF (@react-pdf/renderer) download for the studio. Add the Playwright test: enquiry → quote → send → accept → advance shown. Plan first.
 
+Carried over from Day 4 (decided): the studio can edit a quote after sending it, so `accept_quote` must reject if the total changed since the couple loaded the page. Change it to `accept_quote(p_token, p_name, p_expected_total)`: the page sends the `total` it rendered, and the RPC raises `quote changed` (the page then reloads and shows "The studio updated this quote, please review it") when it differs from `quotes.total`. Keep `accepted_via = 'client'` and the lead → won step added on Day 4. When `total_override` is set (discount/GST are then stored as 0), show only "Package price (incl. GST)", with no subtotal/discount/GST breakdown. Extend `supabase/tests/rpc_test.sql` for the mismatch case.
+
 ## Day 6 — projects list + project overview/events
 
 > Build PRD section 5: projects list (tabs, search, sort, badges) and the project page overview + events sections, plus manual "New project" without a quote. Plan first.

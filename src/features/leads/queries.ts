@@ -89,7 +89,7 @@ export async function getLead(id: string) {
       .limit(100),
     supabase
       .from("quotes")
-      .select("id, title, status, total, created_at")
+      .select("id, title, status, total, viewed_at, valid_until, created_at")
       .eq("studio_id", studio.id)
       .eq("lead_id", id)
       .order("created_at", { ascending: false }),

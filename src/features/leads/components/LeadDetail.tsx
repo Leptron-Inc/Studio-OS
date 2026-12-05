@@ -5,13 +5,15 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { formatDate, formatDateTime } from "@/lib/dates";
+import { quoteDisplayStatus } from "@/features/quotes/constants";
+import { formatDate, formatDateTime, todayIST } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { formatPhone, formatPhoneForInput } from "@/lib/phone";
 import { leadIntro } from "@/lib/whatsapp";
 import { LEAD_SOURCES, sourceLabel, type LeadSource } from "../constants";
 import type { LeadDetailData } from "../queries";
 import type { LeadFormInput } from "../schemas";
+import { CreateQuoteButton } from "./CreateQuoteButton";
 import { FollowUpText } from "./FollowUpText";
 import { LeadActivity } from "./LeadActivity";
 import { LeadFormSheet } from "./LeadFormSheet";
@@ -43,6 +45,7 @@ export function LeadDetail({ data }: { data: LeadDetailData }) {
   const { lead, events, quotes, samePhone, studioName } = data;
   const [editing, setEditing] = useState(false);
   const closed = lead.status === "won" || lead.status === "lost";
+  const today = todayIST();
 
   const formDefaults: LeadFormInput = {
     name: lead.name,
@@ -82,6 +85,7 @@ export function LeadDetail({ data }: { data: LeadDetailData }) {
               <Phone /> Call
             </a>
           )}
+          {!closed && <CreateQuoteButton leadId={lead.id} variant={quotes.length > 0 ? "outline" : "default"} />}
           <Button variant="outline" onClick={() => setEditing(true)}>
             <Pencil /> Edit
           </Button>
@@ -140,12 +144,20 @@ export function LeadDetail({ data }: { data: LeadDetailData }) {
         ) : (
           <ul className="divide-y rounded-lg border">
             {quotes.map((q) => (
-              <li key={q.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                <span className="min-w-0 truncate">{q.title}</span>
-                <span className="flex shrink-0 items-center gap-2">
-                  <span className="tabular-nums">{formatMoney(q.total)}</span>
-                  <StatusBadge status={q.status} />
-                </span>
+              <li key={q.id}>
+                <Link
+                  href={`/app/quotes/${q.id}`}
+                  className="flex items-center justify-between gap-3 px-3 py-2 text-sm hover:bg-muted/50"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{q.title}</span>
+                    <span className="block text-xs text-muted-foreground">Created {formatDate(q.created_at)}</span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    <span className="tabular-nums">{formatMoney(q.total)}</span>
+                    <StatusBadge status={quoteDisplayStatus(q, today)} />
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>

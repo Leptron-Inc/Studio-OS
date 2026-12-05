@@ -14,6 +14,7 @@ const TONES: Record<string, { tone: Tone; label?: string }> = {
   // quotes
   draft: { tone: "grey" },
   sent: { tone: "blue" },
+  viewed: { tone: "blue" },
   changes_requested: { tone: "amber", label: "Changes requested" },
   accepted: { tone: "green" },
   expired: { tone: "red" },
