@@ -13,6 +13,7 @@
     "demo:seed": "node scripts/demo.ts seed",
     "demo:dev": "node scripts/demo.ts dev",
     "demo:login": "node scripts/demo.ts login",
+    "demo:link": "node scripts/demo.ts link",
     "demo:shots": "node scripts/demo-shots.ts",
     "test:unit": "node --test \"src/**/*.test.ts\" \"scripts/**/*.test.ts\""
   },

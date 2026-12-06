@@ -4,10 +4,11 @@ import path from "node:path";
 import { LOGINS, DEMO_PORT, type DemoRole } from "./demoConfig.ts";
 import { assertLocalCliArgs, ENV_FILE, loadLocalEnv, parseEnv, validateLocalEnv } from "./localGuard.ts";
 import { printLogins, seedDemo } from "./seed-demo.ts";
+import { demoLinkFor } from "./demoLink.ts";
 import { localSessionCookies } from "./session.ts";
 
 /**
- * npm run demo:start | demo:reset | demo:seed | demo:stop | demo:dev | demo:login
+ * npm run demo:start | demo:reset | demo:seed | demo:stop | demo:dev | demo:login | demo:link
  * Everything here targets the LOCAL Supabase stack (Docker). The Supabase CLI is never called
  * with --remote / --linked, and every database write goes through the 127.0.0.1 / localhost guard.
  */
@@ -77,7 +78,7 @@ async function main(): Promise<void> {
       console.log(`Starting the app on http://localhost:${DEMO_PORT} against ${env.NEXT_PUBLIC_SUPABASE_URL} (local stack).`);
       // process.env wins over .env.local in Next, so every production value is replaced.
       const child = spawn(`npx next dev -p ${DEMO_PORT}`, {
-        cwd: ROOT, shell: true, stdio: "inherit", env: { ...process.env, ...env, NEXT_PUBLIC_APP_URL: `http://localhost:${DEMO_PORT}` },
+        cwd: ROOT, shell: true, stdio: "inherit", env: { ...process.env, ...env, NEXT_PUBLIC_APP_URL: `http://localhost:${DEMO_PORT}`, DEMO_LINK: "1" },
       });
       child.on("exit", (code) => process.exit(code ?? 0));
       break;
@@ -97,8 +98,14 @@ async function main(): Promise<void> {
       await new Promise<void>((resolve) => browser.on("disconnected", () => resolve()));
       break;
     }
+    case "link": {
+      const role = (arg ?? "owner") as DemoRole;
+      console.log(await demoLinkFor(loadLocalEnv(), role, DEMO_PORT));
+      console.log("One-time link: open it once in any browser on this machine. Needs `npm run demo:dev` running.");
+      break;
+    }
     default:
-      console.log("Usage: node scripts/demo.ts <start|reset|seed|stop|dev|login [owner|manager|crew1|crew2]>");
+      console.log("Usage: node scripts/demo.ts <start|reset|seed|stop|dev|login|link [owner|manager|crew1|crew2]>");
       process.exitCode = 1;
   }
 }

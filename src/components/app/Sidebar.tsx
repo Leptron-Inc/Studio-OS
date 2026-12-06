@@ -5,14 +5,20 @@ import { UserMenu } from "./UserMenu";
 /** Studio name from the database + the signed-in role. Top of the sidebar panel. */
 export function StudioRow({ current }: { current: CurrentStudio }) {
   const name = current.studio.name;
+  const logoUrl = current.studio.logo_url;
   return (
     <div className="flex items-center gap-2.5 px-2 pt-2 pb-1">
-      <div
-        aria-hidden
-        className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-sm font-medium text-primary-foreground shadow-button"
-      >
-        {name.charAt(0).toUpperCase()}
-      </div>
+      {logoUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element -- Supabase public URL
+        <img src={logoUrl} alt="" className="size-8 shrink-0 rounded-lg border bg-white object-contain" />
+      ) : (
+        <div
+          aria-hidden
+          className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-sm font-medium text-primary-foreground shadow-button"
+        >
+          {name.charAt(0).toUpperCase()}
+        </div>
+      )}
       <div className="min-w-0">
         <p className="truncate text-sm leading-tight font-medium">{name}</p>
         <p className="text-xs leading-tight text-muted-foreground capitalize">{current.role}</p>

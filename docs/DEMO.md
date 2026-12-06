@@ -15,6 +15,7 @@ A fully fake studio, "Demo Studio", on a **local** Supabase stack in Docker. Use
 3. `npm run demo:start` starts the stack, replays every migration, writes `.env.test` and seeds the data. The logins are printed at the end.
 4. `npm run demo:dev` starts the app on http://localhost:3200 against the local stack.
 5. The app signs in with Google only, so open a signed-in browser with `npm run demo:login -- owner` (or `manager`, `crew1`, `crew2`).
+   To sign in from any browser or phone on this machine instead, run `npm run demo:link -- owner` (or `manager`, `crew1`, `crew2`). It prints a one-time `http://localhost:3200/auth/demo?token_hash=...` URL; open it once. The route only works on the dev server started by `npm run demo:dev` (it needs `DEMO_LINK=1`, a non-production build and a local Supabase URL) and returns 404 everywhere else.
 6. `npm run demo:shots` saves screenshots of every role to `demo-shots/` and prints an access report (crew must never see money; Finances must be a 404 for crew).
 7. `npm run demo:reset` wipes the local database and seeds it again. `npm run demo:seed` only seeds; running it twice does not duplicate (it stops if Demo Studio exists).
 8. `npm run demo:stop` stops the Docker stack.
