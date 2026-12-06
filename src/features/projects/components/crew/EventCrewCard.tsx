@@ -39,7 +39,7 @@ export function EventCrewCard({
   const names = Object.fromEntries(members.map((m) => [m.id, m.name]));
 
   return (
-    <li className="rounded-xl border bg-card p-4">
+    <li className="rounded-card bg-card p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-semibold tracking-wide text-primary uppercase">{eventDate(event.date) ?? "Date to be confirmed"}</p>

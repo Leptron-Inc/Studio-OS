@@ -58,51 +58,68 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-card: var(--radius-card);
+  --radius-subcard: var(--radius-subcard);
+  --radius-pill: var(--radius-pill);
+  --radius-sidebar: var(--radius-sidebar);
+  --color-status-purple: var(--status-purple);
+  --color-status-purple-fg: var(--status-purple-fg);
+  --shadow-sidebar: var(--shadow-sidebar);
+  --shadow-nav-active: var(--shadow-nav-active);
+  --shadow-button: var(--shadow-button);
 }
 
 :root {
   --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --foreground: #0A0A0A;
+  --card: #F7F7F7;
+  --card-foreground: #0A0A0A;
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: #0F5D4A;
+  --primary: #2F6BFF;
   --primary-foreground: #ffffff;
-  --secondary: oklch(0.97 0 0);
+  --secondary: #F1F1F1;
   --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
+  --muted: #F1F1F1;
+  --muted-foreground: #6B6B6B;
+  --accent: #F1F1F1;
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: #0F5D4A;
+  --border: #E6E6E6;
+  --input: #E6E6E6;
+  --ring: #2F6BFF;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
+  --radius-card: 1rem;
+  --radius-subcard: 0.75rem;
+  --radius-pill: 0.375rem;
+  --radius-sidebar: 1.5rem;
+  --shadow-sidebar: 0 1px 12px rgba(0, 0, 0, 0.06), 0 0 1px rgba(0, 0, 0, 0.32);
+  --shadow-button: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-nav-active: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  --sidebar: #FFFFFF;
   --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: #0F5D4A;
+  --sidebar-primary: #2F6BFF;
   --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: #0F5D4A;
+  --sidebar-accent: #F1F1F1;
+  --sidebar-accent-foreground: #0A0A0A;
+  --sidebar-border: #FFFFFF;
+  --sidebar-ring: #2F6BFF;
 
   /* Brand accent (marigold). shadcn --accent stays a neutral hover tint. */
   --brand-accent: #E8A33D;
   --brand-accent-foreground: #3b2a07;
   /* Status colours: grey / amber / blue / green / red (CLAUDE.md) */
-  --status-grey: #f1f1ef;   --status-grey-fg: #55554f;
-  --status-amber: #fdf1d9;  --status-amber-fg: #8a5a07;
-  --status-blue: #e3effc;   --status-blue-fg: #1d4f91;
-  --status-green: #dff3e8;  --status-green-fg: #0b5a36;
-  --status-red: #fde4e1;    --status-red-fg: #a3261b;
+  --status-grey: #EFEFEF;   --status-grey-fg: #55554F;
+  --status-amber: #FFF1BD;  --status-amber-fg: #7A5600;
+  --status-blue: #D2F1FA;   --status-blue-fg: #0B5C73;
+  --status-green: #E3F6B4;  --status-green-fg: #2E5A0B;
+  --status-red: #FFE0DD;    --status-red-fg: #A3261B;
+  --status-purple: #EADFFF; --status-purple-fg: #5B2BB3;
 }
 
 .dark {
@@ -149,6 +166,19 @@
   html {
     @apply font-sans;
   }
+}
+
+/* White sub-card inside a grey card (DESIGN.md) */
+@utility subcard {
+  background: #fff;
+  border-radius: var(--radius-subcard);
+}
+
+/* Inputs on a grey card or the white page: white fill, hairline border (DESIGN.md) */
+[data-slot="input"],
+[data-slot="select-trigger"],
+textarea[data-slot="textarea"] {
+  background-color: #fff;
 }
 
 /* Grid column that holds an icon button (quote builder rows); widens with the touch rule below */

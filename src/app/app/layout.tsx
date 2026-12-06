@@ -11,10 +11,10 @@ async function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-svh">
-      <Sidebar hrefs={hrefs} />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <Sidebar hrefs={hrefs} current={current} />
+      <div className="flex min-w-0 flex-1 flex-col lg:pl-[284px]">
         <TopBar current={current} hrefs={hrefs} />
-        <main className="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6">{children}</main>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-2 pb-4 sm:px-6 sm:pb-6">{children}</main>
       </div>
     </div>
   );
@@ -23,9 +23,9 @@ async function AppShell({ children }: { children: ReactNode }) {
 function ShellSkeleton() {
   return (
     <div className="flex min-h-svh">
-      <div className="hidden w-60 shrink-0 border-r bg-sidebar lg:block" />
-      <div className="flex-1">
-        <div className="h-14 border-b" />
+      <div className="fixed top-3 bottom-3 left-3 hidden w-[260px] rounded-sidebar border border-white bg-sidebar shadow-sidebar lg:block" />
+      <div className="flex-1 lg:pl-[284px]">
+        <div className="h-14" />
         <div className="space-y-4 p-6">
           <Skeleton className="h-8 w-48" />
           <Skeleton className="h-40 w-full" />

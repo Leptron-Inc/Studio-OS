@@ -25,7 +25,7 @@ export function MemberRow({
   return (
     <li
       className={cn(
-        "grid gap-x-4 gap-y-2 rounded-xl border bg-card p-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.6fr)_7rem_auto] md:items-center",
+        "grid gap-x-4 gap-y-2 rounded-card bg-card p-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.6fr)_7rem_auto] md:items-center",
         !member.active && "opacity-60",
       )}
     >

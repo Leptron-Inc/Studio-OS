@@ -1,18 +1,13 @@
 import type { CurrentStudio } from "@/features/studio/queries";
+import { Breadcrumb } from "./Breadcrumb";
 import { MobileNav } from "./MobileNav";
-import { UserMenu } from "./UserMenu";
+import { AccountCard, StudioRow } from "./Sidebar";
 
 export function TopBar({ current, hrefs }: { current: CurrentStudio; hrefs: string[] }) {
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/90 px-4 backdrop-blur">
-      <MobileNav hrefs={hrefs} />
-      <span className="min-w-0 flex-1 truncate font-medium">{current.studio.name}</span>
-      <UserMenu
-        name={current.user.name}
-        email={current.user.email}
-        avatarUrl={current.user.avatarUrl}
-        role={current.role}
-      />
+    <header className="sticky top-0 z-30 flex h-14 items-center gap-3 bg-background/90 px-4 backdrop-blur sm:px-6">
+      <MobileNav hrefs={hrefs} header={<StudioRow current={current} />} footer={<AccountCard current={current} />} />
+      <Breadcrumb studioName={current.studio.name} />
     </header>
   );
 }

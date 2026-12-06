@@ -14,7 +14,7 @@ export function ProjectsTable({ rows, money }: { rows: ProjectListRow[]; money: 
       <ul className="flex flex-col gap-2 md:hidden">
         {rows.map((r) => (
           <li key={r.id}>
-            <Link href={`/app/projects/${r.id}`} className="flex flex-col gap-2 rounded-xl border bg-card p-4 active:bg-muted/50">
+            <Link href={`/app/projects/${r.id}`} className="flex flex-col gap-2 rounded-card bg-card p-4 active:bg-muted">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="truncate font-medium">{r.name}</p>
@@ -34,9 +34,10 @@ export function ProjectsTable({ rows, money }: { rows: ProjectListRow[]; money: 
         ))}
       </ul>
 
-      <div className="hidden overflow-x-auto rounded-xl border md:block">
+      <div className="hidden overflow-x-auto rounded-card bg-card p-1 md:block">
+        <div className="subcard overflow-hidden">
         <table className="w-full text-sm">
-          <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
+          <thead className="border-b text-left text-sm text-muted-foreground">
             <tr>
               <th className="px-4 py-2.5 font-medium">Project</th>
               {money && <th className="px-4 py-2.5 font-medium">Client</th>}
@@ -48,7 +49,7 @@ export function ProjectsTable({ rows, money }: { rows: ProjectListRow[]; money: 
           </thead>
           <tbody className="divide-y">
             {rows.map((r) => (
-              <tr key={r.id} className="relative hover:bg-muted/40">
+              <tr key={r.id} className="relative hover:bg-card">
                 <td className="max-w-64 px-4 py-3">
                   {/* the link's ::after covers the row, so the whole row is clickable */}
                   <Link href={`/app/projects/${r.id}`} className="block truncate font-medium after:absolute after:inset-0 hover:underline">
@@ -73,6 +74,7 @@ export function ProjectsTable({ rows, money }: { rows: ProjectListRow[]; money: 
             ))}
           </tbody>
         </table>
+        </div>
       </div>
     </>
   );

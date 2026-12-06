@@ -33,7 +33,7 @@ export function EventsList({ projectId, events, canEdit }: { projectId: string; 
           const when = timeRange(e.start_time, e.end_time);
           const where = [e.venue, e.city].filter(Boolean).join(", ");
           return (
-            <li key={e.id} className="rounded-xl border bg-card p-4">
+            <li key={e.id} className="rounded-card bg-card p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-xs font-semibold tracking-wide text-primary uppercase">{eventDate(e.date) ?? "Date to be confirmed"}</p>

@@ -23,7 +23,7 @@ export default async function EnquiryPage({ params }: PageProps<"/app/enquiries/
       >
         <ChevronLeft className="size-4" /> All enquiries
       </Link>
-      <div className="rounded-xl border bg-card p-4 sm:p-6">
+      <div className="rounded-card bg-card p-4 sm:p-6">
         <LeadDetail data={data} />
       </div>
     </div>

@@ -86,7 +86,7 @@ docs/PRD.md  docs/SESSIONS.md
 
 ### UI
 - shadcn/ui components + our tokens in `globals.css`. Don't invent new colours inline.
-- Look: calm, premium, lots of white space. Primary `#0F5D4A` (deep emerald), accent `#E8A33D` (marigold), neutral greys. Font: Inter (UI), and optionally a serif (e.g. Fraunces) for headings on client-facing pages only.
+- Look and feel: **`docs/DESIGN.md` is the source of truth** (tokens live in `globals.css`; primary is blue `#2F6BFF`, grey cards, floating sidebar). Font: Inter (UI), and optionally a serif (e.g. Fraunces) for headings on client-facing pages only.
 - **Client- and crew-facing pages (`/q`, `/p`, crew schedule) are mobile-first** and must work great at 375px wide.
 - Studio app: left sidebar on desktop, bottom sheet/drawer navigation on mobile.
 - Every list has: search, the filters the PRD lists, an empty state with one clear action, and a loading skeleton.

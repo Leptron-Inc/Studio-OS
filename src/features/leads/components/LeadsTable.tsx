@@ -52,7 +52,7 @@ export function LeadsTable({ rows }: { rows: LeadRow[] }) {
               tabIndex={0}
               onClick={() => open(r.id)}
               onKeyDown={(e) => e.key === "Enter" && open(r.id)}
-              className="flex flex-col gap-2 rounded-xl border bg-card p-4 active:bg-muted/50"
+              className="flex flex-col gap-2 rounded-card bg-card p-4 active:bg-muted"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -83,9 +83,10 @@ export function LeadsTable({ rows }: { rows: LeadRow[] }) {
       </ul>
 
       {/* Desktop */}
-      <div className="hidden overflow-x-auto rounded-xl border md:block">
+      <div className="hidden overflow-x-auto rounded-card bg-card p-1 md:block">
+        <div className="subcard overflow-hidden">
         <table className="w-full text-sm">
-          <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
+          <thead className="border-b text-left text-sm text-muted-foreground">
             <tr>
               <th className="px-4 py-2.5 font-medium">Received</th>
               <th className="px-4 py-2.5 font-medium">Name</th>
@@ -99,7 +100,7 @@ export function LeadsTable({ rows }: { rows: LeadRow[] }) {
           </thead>
           <tbody className="divide-y">
             {rows.map((r) => (
-              <tr key={r.id} onClick={() => open(r.id)} className="cursor-pointer hover:bg-muted/40">
+              <tr key={r.id} onClick={() => open(r.id)} className="cursor-pointer hover:bg-card">
                 <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">{formatDate(r.created_at)}</td>
                 <td className="max-w-56 px-4 py-3">
                   <Link
@@ -131,6 +132,7 @@ export function LeadsTable({ rows }: { rows: LeadRow[] }) {
             ))}
           </tbody>
         </table>
+        </div>
       </div>
     </>
   );

@@ -43,7 +43,7 @@ export default async function PackagesSettingsPage() {
             <li key={p.id}>
               <Link
                 href={`/app/settings/packages/${p.id}`}
-                className="flex h-full flex-col gap-3 rounded-xl border bg-card p-4 transition-colors hover:border-primary/40 hover:bg-primary/[0.02]"
+                className="flex h-full flex-col gap-3 rounded-card bg-card p-4 transition-colors hover:border-primary/40 hover:bg-primary/[0.02]"
               >
                 <div className="flex items-start justify-between gap-3">
                   <h3 className="font-medium">{p.name}</h3>

@@ -43,7 +43,7 @@ function Bench({ role, people }: { role: { id: string; name: string }; people: P
   }
 
   return (
-    <section className="rounded-xl border bg-card p-4">
+    <section className="rounded-card bg-card p-4">
       <h3 className="text-sm font-medium">{role.name}</h3>
       <ol className="mt-2 flex flex-col">
         {order.map((p, i) => (

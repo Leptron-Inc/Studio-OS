@@ -22,7 +22,7 @@ export function CrewAgenda({ result }: { result: { linked: false } | { linked: t
       {result.items.map((i, n) => {
         const when = timeRange(i.start_time, i.end_time);
         return (
-          <li key={`${i.date}|${i.event}|${i.slot_label}|${n}`} className="rounded-xl border bg-card p-4" data-testid="agenda-item">
+          <li key={`${i.date}|${i.event}|${i.slot_label}|${n}`} className="rounded-card bg-card p-4" data-testid="agenda-item">
             <p className="text-xs font-semibold tracking-wide text-primary uppercase">{eventDate(i.date)}</p>
             <h3 className="mt-0.5 text-base font-medium break-words">{i.event}</h3>
             <p className="text-sm text-muted-foreground">{i.project}</p>
