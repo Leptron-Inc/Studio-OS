@@ -19,6 +19,7 @@ export type AssignResult = ActionResult | { ok: false; error: string; clash: tru
 const refresh = (projectId: string) => {
   revalidatePath(`/app/projects/${projectId}`, "layout");
   revalidatePath("/app/projects");
+  revalidatePath("/app/calendar");
 };
 const one = <T>(v: T | T[] | null): T | null => (Array.isArray(v) ? (v[0] ?? null) : v);
 

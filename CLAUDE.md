@@ -123,3 +123,5 @@ Photo/video storage or galleries (gallery-link field only) · OTP e-signing · c
 
 ## Known gaps
 - **Crew can read `crew_roles.full_day_rate` / `half_day_rate`** (studio-wide rate card, via the `members_read` policy). Everything else money-related is hidden from crew (day rates and phones on `team_members`, slot rates in `event_crew_private`). Must be fixed before v1.1 crew invites; tracked in the Day 14 hardening list in `docs/SESSIONS.md`.
+
+- **BLOCKER before any crew login is enabled (v1.1 crew invites): crew can read every event, assignment and project in the studio.** The `members_all` policies on `projects`, `events` and `event_crew` let any studio member read all of them (and `v_crew_clashes` adds who is double-booked, with other projects' event ids and dates). Today the crew calendar only limits itself by a server-side query filter on `team_members.user_id` (`src/features/calendar/crewAgenda.ts`). Before crew logins exist, crew reads must be restricted at RLS level to their own assignments, and the crew view must not rely on a UI or query filter. Tracked in the Day 14 hardening list in `docs/SESSIONS.md`.

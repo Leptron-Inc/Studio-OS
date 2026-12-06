@@ -1744,6 +1744,89 @@ begin
     else v_fail := v_fail + 1; v_out := v_out || E'FAIL 18c upserted tables lost table-level UPDATE: ' || s_txt || E'\n'; end if;
   end;
 
+  -- ---------- 19. day 9: calendar (crew list scope, money hidden, cancelled/archived, clash rule) ----
+  declare
+    c_pa uuid; c_pb uuid; c_pc uuid; c_ea uuid; c_eb uuid; c_ec uuid; c_role uuid; c_sa uuid; c_sb uuid;
+    c_me uuid; c_other uuid; c_txt text; c_n_txt text; c_n int; c_d date := date '2027-06-10';
+  begin
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select id into c_role from public.crew_roles where studio_id = v_studio order by sort_order limit 1;
+    insert into public.team_members (studio_id, name, member_type) values (v_studio, 'Cal Me', 'in_house') returning id into c_me;
+    insert into public.team_members (studio_id, name, member_type) values (v_studio, 'Cal Other', 'in_house') returning id into c_other;
+    c_pa := public.create_project(v_studio, '{"name":"Cal A"}', '{"name":"Cal Client"}', jsonb_build_array(jsonb_build_object('name','A Event','date',c_d,'start_time','10:00','end_time','14:00')));
+    c_pb := public.create_project(v_studio, '{"name":"Cal B"}', '{"name":"Cal Client"}', jsonb_build_array(jsonb_build_object('name','B Event','date',c_d,'start_time','11:00','end_time','15:00')));
+    c_pc := public.create_project(v_studio, '{"name":"Cal C"}', '{"name":"Cal Client"}', jsonb_build_array(jsonb_build_object('name','C Event','date',c_d)));
+    select id into c_ea from public.events where project_id = c_pa;
+    select id into c_eb from public.events where project_id = c_pb;
+    select id into c_ec from public.events where project_id = c_pc;
+    c_sa := public.add_crew_slot(c_ea, c_role, 'full', 4321);
+    c_sb := public.add_crew_slot(c_eb, c_role, 'full', 4321);
+    update public.event_crew set team_member_id = c_me where id = c_sa;
+    update public.event_crew set team_member_id = c_other where id = c_sb;
+
+    -- 19a. the clash rule behind the chips: same person, same day, two projects -> both events flagged;
+    -- cancelling one project removes the clash (the calendar's red chip uses this view)
+    c_txt := '';
+    update public.event_crew set team_member_id = c_me where id = c_sb;
+    select count(*) into c_n from public.v_crew_clashes where event_id in (c_ea, c_eb);
+    if c_n <> 2 then c_txt := c_txt || 'no-clash(' || c_n || ') '; end if;
+    update public.projects set status = 'cancelled' where id = c_pb;
+    select count(*) into c_n from public.v_crew_clashes where event_id in (c_ea, c_eb);
+    if c_n <> 0 then c_txt := c_txt || 'cancelled-still-clashes(' || c_n || ') '; end if;
+    update public.projects set status = 'active' where id = c_pb;
+    update public.event_crew set team_member_id = c_other where id = c_sb;
+    select count(*) into c_n from public.v_crew_clashes where event_id in (c_ea, c_eb);
+    if c_n <> 0 then c_txt := c_txt || 'cleared-still-clashes(' || c_n || ') '; end if;
+    if c_txt = '' then v_out := v_out || 'PASS 19a  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 19a clash rule: ' || c_txt || E'\n'; end if;
+
+    -- 19b. the calendar's project filter: cancelled never, archived only when asked
+    c_txt := '';
+    update public.projects set status = 'archived' where id = c_pc;
+    update public.projects set status = 'cancelled' where id = c_pb;
+    select count(*) into c_n from public.events e join public.projects p on p.id = e.project_id
+     where e.studio_id = v_studio and e.date = c_d and p.status in ('active', 'completed');
+    if c_n <> 1 then c_txt := c_txt || 'default(' || c_n || ') '; end if;
+    select count(*) into c_n from public.events e join public.projects p on p.id = e.project_id
+     where e.studio_id = v_studio and e.date = c_d and p.status in ('active', 'completed', 'archived');
+    if c_n <> 2 then c_txt := c_txt || 'with-archived(' || c_n || ') '; end if;
+    update public.projects set status = 'active' where id = c_pb;
+    if c_txt = '' then v_out := v_out || 'PASS 19b  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 19b status filter: ' || c_txt || E'\n'; end if;
+
+    -- 19c. crew list: an unlinked login gets nothing; a linked one gets only its own slot, found by
+    -- team_members.user_id (the exact filter the app's query uses); no money is readable
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', v_crew, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    c_txt := '';
+    if exists (select 1 from public.team_members where studio_id = v_studio and user_id = v_crew) then c_txt := c_txt || 'unlinked-found-member '; end if;
+    reset role;
+    update public.team_members set user_id = v_crew where id = c_me;   -- linking is not a client action (user_id isn't grantable)
+    perform set_config('request.jwt.claims', json_build_object('sub', v_crew, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select count(*) into c_n
+      from public.event_crew ec
+      join public.events e on e.id = ec.event_id
+      join public.projects p on p.id = e.project_id
+     where ec.studio_id = v_studio
+       and ec.team_member_id = (select id from public.team_members where studio_id = v_studio and user_id = v_crew)
+       and e.date >= c_d and p.status in ('active', 'completed');
+    if c_n <> 1 then c_txt := c_txt || 'own-slots(' || c_n || ') '; end if;
+    if (select count(*) from public.team_members where studio_id = v_studio and user_id = v_crew) <> 1 then c_txt := c_txt || 'link-count '; end if;
+    select format('%s/%s/%s/%s/%s/%s/%s',
+      (select count(*) from public.event_crew_private), (select count(*) from public.payments),
+      (select count(*) from public.payment_receipts), (select count(*) from public.expenses),
+      (select count(*) from public.crew_payouts), (select count(*) from public.project_private),
+      (select count(*) from public.v_project_finance)) into c_n_txt;
+    if c_n_txt <> '0/0/0/0/0/0/0' then c_txt := c_txt || 'money-visible(' || c_n_txt || ') '; end if;
+    if c_txt = '' then v_out := v_out || 'PASS 19c  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 19c crew list scope: ' || c_txt || E'\n'; end if;
+    reset role;
+  end;
+
   -- summary first: long error messages can get cut off by the client
   -- LAST = the final 150 characters, repeated up front so a truncating client still shows the newest checks
   raise exception E'RESULTS (rolled back): %\nLAST: %\n%',

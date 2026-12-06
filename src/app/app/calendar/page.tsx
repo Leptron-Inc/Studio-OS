@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/app/PageHeader";
+import { CrewAgenda } from "@/features/calendar/components/CrewAgenda";
 import { CalendarView } from "@/features/calendar/components/CalendarView";
+import { getCrewAgenda } from "@/features/calendar/crewAgenda";
 import { getCalendar } from "@/features/calendar/queries";
 import { parseCalendarParams } from "@/features/calendar/schemas";
 import { getCurrentStudio } from "@/features/studio/queries";
@@ -13,7 +15,12 @@ export default async function CalendarPage({ searchParams }: PageProps<"/app/cal
   const params = parseCalendarParams(await searchParams, todayIST());
   const manager = role === "owner" || role === "manager";
   if (!manager) {
-    return <PageHeader title="Calendar" description="Your schedule is coming up in the next update." />;
+    return (
+      <>
+        <PageHeader title="My schedule" description="Your upcoming events." />
+        <CrewAgenda result={await getCrewAgenda()} />
+      </>
+    );
   }
   const data = await getCalendar(params);
   return (
