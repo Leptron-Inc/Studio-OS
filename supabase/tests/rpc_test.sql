@@ -1685,7 +1685,67 @@ begin
     else v_fail := v_fail + 1; v_out := v_out || E'FAIL 17m privileges: ' || l_txt || E'\n'; end if;
   end;
 
+  -- ---------- 18. slot rate edits (regression: the app's upsert was denied since day 7) ----
+  declare
+    s_p uuid; s_ev uuid; s_role uuid; s_a uuid; s_b uuid; s_txt text; s_n int;
+  begin
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    s_p := public.create_project(v_studio, '{"name":"Rate Edit Wedding"}', '{"name":"Rate Client"}',
+      jsonb_build_array(jsonb_build_object('name', 'Rate Event', 'date', date '2027-05-01')));
+    select id into s_ev from public.events where project_id = s_p;
+    select id into s_role from public.crew_roles where studio_id = v_studio order by sort_order limit 1;
+    s_a := public.add_crew_slot(s_ev, s_role, 'full', 500);
+    s_b := public.add_crew_slot(s_ev, s_role, 'full', 500);
+
+    -- 18a. a manager changes an existing slot's rate (UPDATE .. returning the row), and sets one that had none (INSERT)
+    s_txt := '';
+    update public.event_crew_private set rate = 600 where event_crew_id = s_a and studio_id = v_studio;
+    get diagnostics s_n = row_count;
+    if s_n <> 1 or (select rate from public.event_crew_private where event_crew_id = s_a) <> 600 then s_txt := s_txt || 'update-failed '; end if;
+    delete from public.event_crew_private where event_crew_id = s_b;                    -- "clear the rate"
+    update public.event_crew_private set rate = 700 where event_crew_id = s_b and studio_id = v_studio;
+    get diagnostics s_n = row_count;
+    if s_n <> 0 then s_txt := s_txt || 'update-hit-missing-row '; end if;
+    insert into public.event_crew_private (event_crew_id, studio_id, rate) values (s_b, v_studio, 700);
+    if (select rate from public.event_crew_private where event_crew_id = s_b) <> 700 then s_txt := s_txt || 'insert-failed '; end if;
+    begin update public.event_crew_private set rate = 1.5 where event_crew_id = s_a; s_txt := s_txt || 'fraction-accepted ';
+    exception when check_violation then null; end;
+    begin update public.event_crew_private set studio_id = studio_id where event_crew_id = s_a; s_txt := s_txt || 'studio_id-updatable ';
+    exception when insufficient_privilege then null; end;
+    if s_txt = '' then v_out := v_out || 'PASS 18a  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 18a manager rate edit: ' || s_txt || E'\n'; end if;
+
+    -- 18b. crew can't read or change a slot's rate (and the rate is unchanged afterwards)
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', v_crew, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    s_txt := '';
+    if (select count(*) from public.event_crew_private) <> 0 then s_txt := s_txt || 'crew-reads-rates '; end if;
+    update public.event_crew_private set rate = 1 where event_crew_id = s_a;
+    get diagnostics s_n = row_count;
+    if s_n <> 0 then s_txt := s_txt || 'crew-updated '; end if;
+    begin insert into public.event_crew_private (event_crew_id, studio_id, rate) values (s_a, v_studio, 1); s_txt := s_txt || 'crew-inserted ';
+    exception when others then null; end;
+    delete from public.event_crew_private where event_crew_id = s_a;
+    get diagnostics s_n = row_count;
+    if s_n <> 0 then s_txt := s_txt || 'crew-deleted '; end if;
+    reset role;
+    if (select rate from public.event_crew_private where event_crew_id = s_a) <> 600 then s_txt := s_txt || 'rate-changed '; end if;
+    if s_txt = '' then v_out := v_out || 'PASS 18b  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 18b crew rate access: ' || s_txt || E'\n'; end if;
+
+    -- 18c. tables the app UPSERTS (settings lists) must keep full UPDATE: ON CONFLICT DO UPDATE sets every
+    -- column, so a column-level grant would break the save the way it broke event_crew_private
+    select string_agg(t, ', ') into s_txt from unnest(array['crew_roles', 'services', 'deliverable_types']) t
+     where not has_table_privilege('authenticated', ('public.' || t)::regclass, 'UPDATE');
+    if s_txt is null then v_out := v_out || 'PASS 18c  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 18c upserted tables lost table-level UPDATE: ' || s_txt || E'\n'; end if;
+  end;
+
   -- summary first: long error messages can get cut off by the client
-  raise exception E'RESULTS (rolled back): %\n%',
-    case when v_fail = 0 then 'ALL PASSED' else v_fail || ' FAILED' end, v_out;
+  -- LAST = the final 150 characters, repeated up front so a truncating client still shows the newest checks
+  raise exception E'RESULTS (rolled back): %\nLAST: %\n%',
+    case when v_fail = 0 then 'ALL PASSED' else v_fail || ' FAILED' end, right(v_out, 150), v_out;
 end $$;

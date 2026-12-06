@@ -140,12 +140,27 @@ export async function updateSlot(slotId: string, input: Omit<SlotFormInput, "cre
   if (error) return { ok: false, error: "Couldn't save the slot." };
 
   if (v.rate === null) {
-    await supabase.from("event_crew_private").delete().eq("event_crew_id", v.slotId).eq("studio_id", studioId);
+    const { error: delError } = await supabase.from("event_crew_private").delete().eq("event_crew_id", v.slotId).eq("studio_id", studioId);
+    if (delError) return { ok: false, error: "Saved the slot, but couldn't clear the rate." };
   } else {
-    const { error: rateError } = await supabase
-      .from("event_crew_private")
-      .upsert({ event_crew_id: v.slotId, studio_id: studioId, rate: v.rate }, { onConflict: "event_crew_id" });
-    if (rateError) return { ok: false, error: "Saved the slot, but couldn't save the rate." };
+    // Not an upsert: ON CONFLICT DO UPDATE also "updates" event_crew_id and studio_id, and only
+    // `rate` is grantable for UPDATE on this table. So: update the rate, and insert it if the slot had none.
+    const setRate = () =>
+      supabase.from("event_crew_private").update({ rate: v.rate! }).eq("event_crew_id", v.slotId).eq("studio_id", studioId).select("event_crew_id");
+    let failed = false;
+    const first = await setRate();
+    if (first.error) failed = true;
+    else if (!first.data?.length) {
+      const ins = await supabase.from("event_crew_private").insert({ event_crew_id: v.slotId, studio_id: studioId, rate: v.rate });
+      if (ins.error?.code === "23505") {
+        // someone added the rate between our update and insert: update it instead
+        const again = await setRate();
+        failed = !!again.error || !again.data?.length;
+      } else {
+        failed = !!ins.error;
+      }
+    }
+    if (failed) return { ok: false, error: "Saved the slot, but couldn't save the rate." };
   }
   refresh(projectId);
   return { ok: true };
