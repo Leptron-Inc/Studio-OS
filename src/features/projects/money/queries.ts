@@ -5,6 +5,7 @@ import { upiLink } from "@/lib/upi";
 import { paymentReminder } from "@/lib/whatsapp";
 import { getCurrentStudio } from "@/features/studio/queries";
 import { getProject } from "@/features/projects/queries";
+import { payoutFlag, suggestPayouts, type PayoutFlag, type PayoutLite, type SlotLite } from "./payouts";
 import { balanceOf, isOverdue, type PaymentStatus } from "./schedule";
 
 export type ReceiptRow = {
@@ -126,3 +127,86 @@ export async function getPaymentsTab(projectId: string) {
   };
 }
 export type PaymentsTabData = NonNullable<Awaited<ReturnType<typeof getPaymentsTab>>>;
+
+// ---------- Expenses & payouts tab ----------
+export type ExpenseRowView = { id: string; category: string; description: string | null; amount: number; spent_on: string };
+export type PayoutRowView = {
+  id: string;
+  memberId: string | null;
+  memberName: string;
+  description: string | null;
+  amount: number;
+  status: "pending" | "paid";
+  paid_at: string | null;
+  flag: PayoutFlag | null;
+  /** name of whoever holds the slot now, for the "reassigned" flag */
+  nowMemberName: string | null;
+};
+
+const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? (v[0] ?? null) : (v ?? null));
+
+export async function getExpensesTab(projectId: string) {
+  const data = await getProject(projectId);
+  if (!data?.money) return null;
+  const { studio } = await getCurrentStudio();
+  const supabase = await createClient();
+
+  const [expenses, payouts, slotRows, members, finance] = await Promise.all([
+    supabase
+      .from("expenses")
+      .select("id, category, description, amount, spent_on")
+      .eq("studio_id", studio.id)
+      .eq("project_id", projectId)
+      .order("spent_on", { ascending: false })
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("crew_payouts")
+      .select("id, team_member_id, event_crew_id, amount, status, paid_at, description")
+      .eq("studio_id", studio.id)
+      .eq("project_id", projectId)
+      .order("created_at"),
+    supabase
+      .from("event_crew")
+      .select("id, slot_label, team_member_id, events!inner(project_id, name), event_crew_private(rate)")
+      .eq("studio_id", studio.id)
+      .eq("events.project_id", projectId),
+    supabase.from("team_members").select("id, name").eq("studio_id", studio.id),
+    getFinanceSummary(projectId),
+  ]);
+
+  const names = new Map((members.data ?? []).map((m) => [m.id, m.name]));
+  const slots: SlotLite[] = (slotRows.data ?? []).map((s) => {
+    const ev = one(s.events);
+    const rate = one(s.event_crew_private)?.rate;
+    return { id: s.id, team_member_id: s.team_member_id, rate: rate === undefined ? null : n(rate), label: `${s.slot_label}${ev ? ` - ${ev.name}` : ""}` };
+  });
+  const slotsById = new Map(slots.map((s) => [s.id, s]));
+
+  const payoutRows: PayoutRowView[] = (payouts.data ?? []).map((p) => {
+    const lite: PayoutLite = { id: p.id, team_member_id: p.team_member_id, event_crew_id: p.event_crew_id, amount: n(p.amount), status: p.status };
+    const flag = payoutFlag(lite, slotsById);
+    return {
+      id: p.id,
+      memberId: p.team_member_id,
+      memberName: (p.team_member_id && names.get(p.team_member_id)) || "Unassigned",
+      description: p.description,
+      amount: lite.amount,
+      status: p.status,
+      paid_at: p.paid_at,
+      flag,
+      nowMemberName: flag?.kind === "reassigned" ? ((flag.nowMemberId && names.get(flag.nowMemberId)) || null) : null,
+    };
+  });
+  const suggestions = suggestPayouts(slots, (payouts.data ?? []).map((p) => ({ id: p.id, team_member_id: p.team_member_id, event_crew_id: p.event_crew_id, amount: n(p.amount), status: p.status })))
+    .map((s) => ({ ...s, memberName: names.get(s.team_member_id) ?? "Crew member" }));
+
+  return {
+    projectId,
+    today: todayIST(),
+    expenses: (expenses.data ?? []).map((e) => ({ ...e, amount: n(e.amount) })) as ExpenseRowView[],
+    payouts: payoutRows,
+    suggestions,
+    finance,
+  };
+}
+export type ExpensesTabData = NonNullable<Awaited<ReturnType<typeof getExpensesTab>>>;

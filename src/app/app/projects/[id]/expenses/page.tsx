@@ -1,16 +1,12 @@
-import { Receipt } from "lucide-react";
 import { notFound } from "next/navigation";
-import { ComingSoon } from "@/features/projects/components/ComingSoon";
-import { getProject } from "@/features/projects/queries";
+import { z } from "zod";
+import { ExpensesPanel } from "@/features/projects/money/components/ExpensesPanel";
+import { getExpensesTab } from "@/features/projects/money/queries";
 
 export default async function ExpensesPage({ params }: PageProps<"/app/projects/[id]/expenses">) {
-  const data = await getProject((await params).id);
-  if (!data?.money) notFound(); // crew never see money
-  return (
-    <ComingSoon
-      icon={Receipt}
-      title="Expenses & payouts"
-      description="Travel and other costs for this wedding, crew payouts suggested from assigned slots, and your real profit."
-    />
-  );
+  const { id } = await params;
+  if (!z.uuid().safeParse(id).success) notFound();
+  const data = await getExpensesTab(id);
+  if (!data) notFound(); // crew never see money; unknown or other-studio projects 404
+  return <ExpensesPanel data={data} />;
 }

@@ -70,3 +70,28 @@ export const scheduleFormSchema = z.object({
   rows: z.array(scheduleRowSchema.extend({ paid: z.number(), has_receipts: z.boolean() })).min(1).max(20),
 });
 export type ScheduleFormValues = z.input<typeof scheduleFormSchema>;
+
+// ---------- expenses & payouts ----------
+export const EXPENSE_CATEGORIES = ["travel", "equipment", "food", "album", "software", "rent", "other"] as const;
+export const CATEGORY_LABELS: Record<string, string> = {
+  travel: "Travel",
+  equipment: "Equipment",
+  food: "Food",
+  album: "Album",
+  software: "Software",
+  rent: "Rent",
+  other: "Other",
+};
+
+export const expenseFormSchema = z.object({
+  category: z.enum(EXPENSE_CATEGORIES, { error: "Choose a category" }),
+  description: z.string().trim().max(200, "Keep it under 200 characters"),
+  amount: rupees.min(1, "Enter an amount above ₹0"),
+  spent_on: isoDate,
+});
+export type ExpenseFormValues = z.input<typeof expenseFormSchema>;
+export const expenseInputSchema = expenseFormSchema.extend({ project_id: z.uuid(), expense_id: z.uuid().nullable() });
+export type ExpenseInput = z.infer<typeof expenseInputSchema>;
+
+export const payoutAmountFormSchema = z.object({ amount: rupees.min(1, "Enter an amount above ₹0") });
+export type PayoutAmountValues = z.input<typeof payoutAmountFormSchema>;
