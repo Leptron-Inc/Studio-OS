@@ -12,7 +12,7 @@ function TableCard({ title, count, empty, children }: { title: string; count: st
           <span className="text-sm font-medium text-muted-foreground">{title}</span>
           <span className="text-sm">{count}</span>
         </div>
-        {empty ? <p className="subcard p-4 text-sm text-muted-foreground">{empty}</p> : <div className="subcard overflow-x-auto">{children}</div>}
+        {empty ? <p className="subcard p-4 text-sm text-muted-foreground">{empty}</p> : <div className="subcard relative overflow-x-auto">{children}</div>}
       </CardContent>
     </Card>
   );

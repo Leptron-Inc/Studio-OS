@@ -135,7 +135,7 @@ What exists is the stock shadcn / tw-animate-css fade and zoom on dialogs, sheet
 ## Phase log
 
 1. Tokens + app shell (sidebar, top bar, buttons, cards, pills, forms, dropdowns, dialogs, sheets, tables).
-2. Dashboard (read-only queries in `features/dashboard`, no schema change). 3. Finances + project money tabs. 4. Remaining pages.
+2. Dashboard (read-only queries in `features/dashboard`, no schema change). 3. Finances page (period toggle incl. Indian FY, ring chart, receipts table) + project Payments / Expenses & payouts tabs. Net on the Finances page is cash basis: received − expenses − payouts marked paid, for the period. By-project / company-expenses / all-transactions tabs and CSV export stay Day 11. 4. Remaining pages.
 
 ## Not matched on purpose (from the reference screenshots)
 

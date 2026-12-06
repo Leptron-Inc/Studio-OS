@@ -8,7 +8,10 @@ import { EmptyState } from "@/components/app/EmptyState";
 import { Money } from "@/components/app/Money";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { AmountChip } from "@/components/app/AmountChip";
+import { RingChart } from "@/features/finances/components/RingChart";
+import { categoryTotals, ringSegments } from "@/features/finances/ring";
 import { useCrewTransition } from "@/features/projects/crew/useCrewTransition";
 import { formatDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
@@ -42,8 +45,23 @@ export function ExpensesPanel({ data }: { data: ExpensesTabData }) {
     <div className="flex flex-col gap-4">
       <ProfitCard finance={finance} />
 
-      <Card className="gap-0 py-0">
-        <CardHeader className="border-b py-4">
+      <Card>
+        <CardContent className="gap-4">
+          <div className="flex flex-col gap-0.5">
+            <span className="text-sm font-medium text-muted-foreground">Expenses by category</span>
+            <span className="text-2xl font-medium tracking-tight tabular-nums">{formatMoney(totalAmount(expenses))}</span>
+          </div>
+          <RingChart
+            segments={ringSegments(categoryTotals(expenses.map((e) => ({ category: e.category, amount: e.amount }))))}
+            total={totalAmount(expenses)}
+            labelFor={(k) => (k === "everything_else" ? "Everything else" : (CATEGORY_LABELS[k] ?? k))}
+            emptyText="No expenses yet. The chart fills in as you add them."
+          />
+        </CardContent>
+      </Card>
+
+      <Card className="gap-3">
+        <CardHeader>
           <CardTitle>
             Expenses <span className="font-normal text-muted-foreground">· <Money value={totalAmount(expenses)} /></span>
           </CardTitle>
@@ -55,12 +73,13 @@ export function ExpensesPanel({ data }: { data: ExpensesTabData }) {
           </CardAction>
         </CardHeader>
         {expenses.length === 0 ? (
-          <div className="p-4">
+          <div>
             <EmptyState icon={Receipt} title="No expenses yet" description="Travel, food, albums… anything this wedding costs you.">
               <Button onClick={() => setSheet({ expense: null })}>Add expense</Button>
             </EmptyState>
           </div>
         ) : (
+          <div className="subcard overflow-hidden">
           <ul className="divide-y" aria-label="Expenses">
             {expenses.map((e) => (
               <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 p-4" data-testid="expense-row">
@@ -72,9 +91,7 @@ export function ExpensesPanel({ data }: { data: ExpensesTabData }) {
                   </p>
                 </div>
                 <div className="flex items-center gap-1">
-                  <span className="mr-2 font-semibold tabular-nums">
-                    <Money value={e.amount} />
-                  </span>
+                  <AmountChip value={e.amount} className="mr-2" />
                   <Button variant="ghost" size="icon" aria-label={`Edit expense ${e.description ?? CATEGORY_LABELS[e.category]}`} onClick={() => setSheet({ expense: e })}>
                     <Pencil />
                   </Button>
@@ -85,18 +102,19 @@ export function ExpensesPanel({ data }: { data: ExpensesTabData }) {
               </li>
             ))}
           </ul>
+          </div>
         )}
       </Card>
 
-      <Card className="gap-0 py-0">
-        <CardHeader className="border-b py-4">
+      <Card className="gap-3">
+        <CardHeader>
           <CardTitle>
             Crew payouts <span className="font-normal text-muted-foreground">· <Money value={totalAmount(payouts)} /></span>
           </CardTitle>
         </CardHeader>
 
         {suggestions.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-primary/5 px-4 py-3 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-subcard bg-primary/5 px-4 py-3 text-sm">
             <span className="flex items-center gap-2">
               <Sparkles className="size-4 shrink-0 text-primary" />
               {suggestions.length} assigned crew slot{suggestions.length === 1 ? "" : "s"} without a payout,{" "}
@@ -109,7 +127,7 @@ export function ExpensesPanel({ data }: { data: ExpensesTabData }) {
         )}
 
         {payouts.length === 0 ? (
-          <div className="p-4">
+          <div>
             <EmptyState icon={Users} title="No crew payouts yet" description="Assign crew with a rate on the Crew tab, then create payouts here.">
               {suggestions.length > 0 && (
                 <Button disabled={pending} onClick={() => act(() => createSuggestedPayouts({ project_id: projectId }), "Payouts created")}>
@@ -119,6 +137,7 @@ export function ExpensesPanel({ data }: { data: ExpensesTabData }) {
             </EmptyState>
           </div>
         ) : (
+          <div className="subcard overflow-hidden">
           <ul className="divide-y" aria-label="Crew payouts">
             {payouts.map((p) => (
               <li key={p.id} className="flex flex-col gap-2 p-4" data-testid="payout-row">
@@ -131,9 +150,7 @@ export function ExpensesPanel({ data }: { data: ExpensesTabData }) {
                     {p.description && <p className="text-sm text-muted-foreground">{p.description}</p>}
                     {p.paid_at && <p className="text-xs text-muted-foreground">Paid {formatDate(p.paid_at)}</p>}
                   </div>
-                  <span className="text-lg font-semibold tabular-nums">
-                    <Money value={p.amount} />
-                  </span>
+                  <AmountChip value={p.amount} />
                 </div>
                 <PayoutFlagNote p={p} />
                 <div className="flex flex-wrap gap-2">
@@ -159,6 +176,7 @@ export function ExpensesPanel({ data }: { data: ExpensesTabData }) {
               </li>
             ))}
           </ul>
+          </div>
         )}
       </Card>
 

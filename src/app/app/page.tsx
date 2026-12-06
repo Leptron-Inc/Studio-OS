@@ -9,7 +9,7 @@ import { DeltaPill } from "@/features/dashboard/components/DeltaPill";
 import { EventsHeatmap } from "@/features/dashboard/components/EventsHeatmap";
 import { RecentEnquiries } from "@/features/dashboard/components/RecentEnquiries";
 import { RevenueBars } from "@/features/dashboard/components/RevenueBars";
-import { StatTile } from "@/features/dashboard/components/StatTile";
+import { StatTile } from "@/components/app/StatTile";
 import { loadDashboard } from "@/features/dashboard/queries";
 import { deltaPercent } from "@/features/dashboard/stats";
 import { getCurrentStudio } from "@/features/studio/queries";

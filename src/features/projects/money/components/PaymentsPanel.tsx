@@ -1,17 +1,19 @@
 "use client";
 
-import { AlertTriangle, Pencil, Wallet } from "lucide-react";
+import { AlertTriangle, HandCoins, Pencil, Receipt, TriangleAlert, Wallet } from "lucide-react";
 import { useState } from "react";
 import { EmptyState } from "@/components/app/EmptyState";
 import { Money } from "@/components/app/Money";
+import { formatMoney } from "@/lib/money";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardHeader, CardTitle } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
+import { StatTile } from "@/components/app/StatTile";
 import type { PaymentsTabData, ReceiptRow } from "../queries";
 import { scheduleDifference } from "../schedule";
 import { EditScheduleSheet } from "./EditScheduleSheet";
 import { MarkReceivedDialog } from "./MarkReceivedDialog";
 import { PaymentRow } from "./PaymentRow";
+import { ReceiptsLedger } from "./ReceiptsLedger";
 import { ProfitCard } from "./ProfitCard";
 import { VoidReceiptDialog } from "./VoidReceiptDialog";
 
@@ -28,10 +30,10 @@ export function PaymentsPanel({ data }: { data: PaymentsTabData }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Tile label="Project amount" value={total} />
-        <Tile label="Received" value={finance.received} />
-        <Tile label="Balance due" value={finance.balance_due} />
-        <Tile label="Overdue" value={finance.overdue} danger={finance.overdue > 0} />
+        <StatTile icon={Receipt} label="Project amount" value={formatMoney(total)} />
+        <StatTile icon={Wallet} label="Received" value={formatMoney(finance.received)} />
+        <StatTile icon={HandCoins} label="Balance due" value={formatMoney(finance.balance_due)} />
+        <StatTile icon={TriangleAlert} label="Overdue" value={formatMoney(finance.overdue)} danger={finance.overdue > 0} />
       </div>
 
       {payments.length > 0 && off !== 0 && (
@@ -55,8 +57,8 @@ export function PaymentsPanel({ data }: { data: PaymentsTabData }) {
           {total > 0 && <Button onClick={() => setEditing(true)}>Set up schedule</Button>}
         </EmptyState>
       ) : (
-        <Card className="gap-0 py-0">
-          <CardHeader className="border-b py-4">
+        <Card className="gap-3">
+          <CardHeader>
             <CardTitle>
               Payment schedule <span className="font-normal text-muted-foreground">· {payments.length}</span>
             </CardTitle>
@@ -67,6 +69,7 @@ export function PaymentsPanel({ data }: { data: PaymentsTabData }) {
               </Button>
             </CardAction>
           </CardHeader>
+          <div className="subcard overflow-hidden">
           <ul className="divide-y" aria-label="Payment schedule">
             {payments.map((p) => (
               <PaymentRow
@@ -77,13 +80,16 @@ export function PaymentsPanel({ data }: { data: PaymentsTabData }) {
               />
             ))}
           </ul>
+          </div>
           {!hasUpi && (
-            <p className="border-t px-4 py-3 text-xs text-muted-foreground">
+            <p className="px-1 text-xs text-muted-foreground">
               Add your UPI ID in Settings → Studio so WhatsApp reminders include a pay link.
             </p>
           )}
         </Card>
       )}
+
+      <ReceiptsLedger payments={payments} onVoid={(receipt, paymentName) => setVoiding({ receipt, paymentName })} />
 
       <ProfitCard finance={finance} />
 
@@ -109,15 +115,3 @@ export function PaymentsPanel({ data }: { data: PaymentsTabData }) {
     </div>
   );
 }
-
-function Tile({ label, value, danger }: { label: string; value: number; danger?: boolean }) {
-  return (
-    <div className={cn("rounded-xl border px-4 py-3", danger && "border-transparent bg-status-red text-status-red-fg")}>
-      <p className={cn("text-xs", danger ? "text-status-red-fg" : "text-muted-foreground")}>{label}</p>
-      <p className="mt-0.5 text-lg font-semibold">
-        <Money value={value} />
-      </p>
-    </div>
-  );
-}
-
