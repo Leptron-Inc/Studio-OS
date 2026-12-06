@@ -48,22 +48,22 @@ export function sendQuote(client: Person, studio: StudioRef, quoteUrl: string) {
   );
 }
 
-/** Studio → couple: an instalment is due. */
+/** Studio → couple: an instalment is due. `balance` is what is still unpaid on it (not the full amount). */
 export function paymentReminder(
   client: Person,
-  payment: { name: string; amount: number; due_date: string | null },
+  payment: { name: string; balance: number; due_date: string | null },
   upiUrl: string | null,
-  portalUrl: string,
+  portalUrl: string | null,
 ) {
   return waLink(
     client.phone,
     lines(
       `Hi ${firstName(client.name)}, a gentle reminder 🙏`,
-      `${payment.name}: ${formatMoney(payment.amount)}${
+      `${payment.name}: ${formatMoney(payment.balance)} pending${
         payment.due_date ? `, due on ${formatDate(payment.due_date)}` : ""
       }.`,
       upiUrl && `Pay by UPI: ${upiUrl}`,
-      `All payments and details: ${portalUrl}`,
+      portalUrl && `All payments and details: ${portalUrl}`,
       "Please share the screenshot here once paid. Thank you!",
     ),
   );

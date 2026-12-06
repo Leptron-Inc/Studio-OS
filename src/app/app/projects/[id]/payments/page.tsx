@@ -1,16 +1,12 @@
-import { Wallet } from "lucide-react";
 import { notFound } from "next/navigation";
-import { ComingSoon } from "@/features/projects/components/ComingSoon";
-import { getProject } from "@/features/projects/queries";
+import { z } from "zod";
+import { PaymentsPanel } from "@/features/projects/money/components/PaymentsPanel";
+import { getPaymentsTab } from "@/features/projects/money/queries";
 
 export default async function PaymentsPage({ params }: PageProps<"/app/projects/[id]/payments">) {
-  const data = await getProject((await params).id);
-  if (!data?.money) notFound(); // crew never see money
-  return (
-    <ComingSoon
-      icon={Wallet}
-      title="Payments"
-      description="The payment schedule: mark money received (part payments too), overdue rows in red, and WhatsApp reminders with your UPI link."
-    />
-  );
+  const { id } = await params;
+  if (!z.uuid().safeParse(id).success) notFound();
+  const data = await getPaymentsTab(id);
+  if (!data) notFound(); // crew never see money; unknown or other-studio projects 404
+  return <PaymentsPanel data={data} />;
 }

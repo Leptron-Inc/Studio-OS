@@ -1,0 +1,128 @@
+import "server-only";
+import { createClient } from "@/lib/supabase/server";
+import { todayIST } from "@/lib/dates";
+import { upiLink } from "@/lib/upi";
+import { paymentReminder } from "@/lib/whatsapp";
+import { getCurrentStudio } from "@/features/studio/queries";
+import { getProject } from "@/features/projects/queries";
+import { balanceOf, isOverdue, type PaymentStatus } from "./schedule";
+
+export type ReceiptRow = {
+  id: string;
+  amount: number;
+  received_on: string;
+  method: string;
+  reference: string | null;
+  created_at: string;
+  voided_at: string | null;
+  void_reason: string | null;
+};
+
+export type PaymentRowView = {
+  id: string;
+  name: string;
+  amount: number;
+  paid_amount: number;
+  balance: number;
+  status: PaymentStatus;
+  due_date: string | null;
+  overdue: boolean;
+  receipts: ReceiptRow[];
+  /** wa.me link with the balance and UPI link, or null (no phone / nothing owed). */
+  reminderHref: string | null;
+  reminderDisabledReason: string;
+};
+
+/** What v_project_finance says (the database does the sums). */
+export type FinanceSummary = {
+  total: number;
+  received: number;
+  balance_due: number;
+  overdue: number;
+  expenses: number;
+  crew_payouts: number;
+  paid_out: number;
+  profit: number;
+};
+
+const n = (v: number | string | null | undefined) => Number(v ?? 0);
+
+export const EMPTY_FINANCE: FinanceSummary = {
+  total: 0, received: 0, balance_due: 0, overdue: 0, expenses: 0, crew_payouts: 0, paid_out: 0, profit: 0,
+};
+
+/** Finance numbers for the project: owner/manager only (the view returns nothing to anyone else). */
+export async function getFinanceSummary(projectId: string): Promise<FinanceSummary> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("v_project_finance").select("*").eq("project_id", projectId).maybeSingle();
+  if (!data) return EMPTY_FINANCE;
+  return {
+    total: n(data.total_amount),
+    received: n(data.received),
+    balance_due: n(data.balance_due),
+    overdue: n(data.overdue),
+    expenses: n(data.expenses),
+    crew_payouts: n(data.crew_payouts),
+    paid_out: n(data.paid_out),
+    profit: n(data.profit),
+  };
+}
+
+/** The Payments tab: instalments with their receipts, WhatsApp reminders, and the finance card. */
+export async function getPaymentsTab(projectId: string) {
+  const data = await getProject(projectId);
+  if (!data?.money || !data.finance) return null;
+  const { studio } = await getCurrentStudio();
+  const supabase = await createClient();
+  const today = todayIST();
+
+  const [{ data: rows }, finance] = await Promise.all([
+    supabase
+      .from("payments")
+      .select(
+        "id, name, amount, paid_amount, status, due_date, sort_order, payment_receipts(id, amount, received_on, method, reference, created_at, voided_at, void_reason)",
+      )
+      .eq("studio_id", studio.id)
+      .eq("project_id", projectId)
+      .order("sort_order")
+      .order("created_at", { referencedTable: "payment_receipts", ascending: true }),
+    getFinanceSummary(projectId),
+  ]);
+
+  const client = data.finance.client;
+  const payments: PaymentRowView[] = (rows ?? []).map((p) => {
+    const amount = n(p.amount);
+    const paid = n(p.paid_amount);
+    const balance = balanceOf(amount, paid);
+    const open = p.status === "due" || p.status === "partially_paid";
+    const upi = balance > 0 ? upiLink(studio, balance, `${data.project.name} ${p.name}`) : null;
+    const href =
+      open && balance > 0 && client
+        ? paymentReminder(client, { name: p.name, balance, due_date: p.due_date }, upi, null)
+        : null;
+    return {
+      id: p.id,
+      name: p.name,
+      amount,
+      paid_amount: paid,
+      balance,
+      status: p.status,
+      due_date: p.due_date,
+      overdue: isOverdue(p.due_date, p.status, today),
+      receipts: (p.payment_receipts ?? []).map((r) => ({ ...r, amount: n(r.amount) })),
+      reminderHref: href,
+      reminderDisabledReason: !client?.phone ? "No phone number for this client" : "Nothing to remind",
+    };
+  });
+
+  return {
+    projectId,
+    projectName: data.project.name,
+    total: data.finance.total,
+    payments,
+    finance,
+    today,
+    hasUpi: !!upiLink(studio, 1, "x"),
+  };
+}
+export type PaymentsTabData = NonNullable<Awaited<ReturnType<typeof getPaymentsTab>>>;

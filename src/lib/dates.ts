@@ -23,8 +23,8 @@ export function formatDate(value: string | Date | null | undefined): string {
 }
 
 /** Today's date as YYYY-MM-DD in Asia/Kolkata. */
-export function todayIST(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: STUDIO_TZ }).format(new Date());
+export function todayIST(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: STUDIO_TZ }).format(now);
 }
 
 /** "4 Dec 2026, 6:30 pm" in Asia/Kolkata, for activity logs. */
