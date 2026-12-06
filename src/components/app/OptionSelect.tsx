@@ -21,6 +21,7 @@ export function OptionSelect({
   className,
   invalid,
   disabled,
+  alignItemWithTrigger,
 }: {
   id?: string;
   value: string | null;
@@ -30,6 +31,8 @@ export function OptionSelect({
   className?: string;
   invalid?: boolean;
   disabled?: boolean;
+  /** false = popup opens below the trigger instead of covering it with the selected item. */
+  alignItemWithTrigger?: boolean;
 }) {
   return (
     <Select
@@ -43,7 +46,7 @@ export function OptionSelect({
       <SelectTrigger id={id} className={cn("w-full", className)} aria-invalid={invalid || undefined}>
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent alignItemWithTrigger={alignItemWithTrigger}>
         {options.map((o) => (
           <SelectItem key={o.value} value={o.value}>
             {o.label}

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { assignCrew } from "@/features/projects/crew/actions";
 import { UNASSIGNED } from "@/features/projects/crew/constants";
+import { resolveAssignChoice, resolveAssignOutcome } from "../assignChoice";
 import { useCrewTransition } from "@/features/projects/crew/useCrewTransition";
 import { eventDate, timeRange } from "@/features/public-quote/format";
 import { sortForAssignment } from "@/features/team/sort";
@@ -100,12 +101,10 @@ function SlotRow({ slot, members, names }: { slot: CalendarSlot; members: Calend
   /** The server decides: a clash comes back as `clash: true` with the message, and nothing is written until confirmed. */
   function assign(memberId: string | null, confirmClash: boolean) {
     run(async () => {
-      const res = await assignCrew({ slotId: slot.id, memberId, confirmClash });
-      if (!res.ok) {
-        if ("clash" in res && res.clash && memberId) return void setConfirm({ memberId, message: res.error });
-        return void toast.error(res.error);
-      }
-      toast.success(memberId ? `${names[memberId] ?? "Crew"} assigned` : "Slot cleared");
+      const out = resolveAssignOutcome(await assignCrew({ slotId: slot.id, memberId, confirmClash }), memberId, names);
+      if (out.kind === "confirm") return void setConfirm({ memberId: out.memberId, message: out.message });
+      if (out.kind === "error") return void toast.error(out.message);
+      toast.success(out.message);
     });
   }
 
@@ -120,9 +119,11 @@ function SlotRow({ slot, members, names }: { slot: CalendarSlot; members: Calend
       </div>
       <OptionSelect
         value={slot.team_member_id ?? UNASSIGNED}
+        alignItemWithTrigger={false}
         onChange={(v) => {
-          if (v === UNASSIGNED) return assign(null, false);
-          if (v !== slot.team_member_id) assign(v, false);
+          const choice = resolveAssignChoice(v, slot.team_member_id, members.map((m) => m.id));
+          if (choice.kind === "clear") assign(null, false);
+          else if (choice.kind === "assign") assign(choice.memberId, false);
         }}
         options={options}
         disabled={pending}

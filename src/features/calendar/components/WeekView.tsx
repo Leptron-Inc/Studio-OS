@@ -8,14 +8,14 @@ import { EventChip } from "./EventChip";
 export function WeekView({ days, today, events, onOpen }: { days: string[]; today: string; events: CalendarEvent[]; onOpen: (id: string) => void }) {
   const byDay = groupByDate(events);
   return (
-    <div className="grid gap-3 md:grid-cols-7 md:gap-2" aria-label="Week">
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-7 lg:gap-2" aria-label="Week">
       {days.map((day) => {
         const list = byDay.get(day) ?? [];
         return (
-          <section key={day} data-day={day} className={cn("flex min-w-0 flex-col gap-2 rounded-xl border p-3 md:p-2", day === today && "border-primary/50 bg-primary/5")}>
+          <section key={day} data-day={day} className={cn("flex min-w-0 flex-col gap-2 rounded-xl border p-3 lg:p-2", day === today && "border-primary/50 bg-primary/5")}>
             <h3 className="flex items-center gap-2 text-sm font-medium">
-              <span className="md:hidden">{shortDay(day)}</span>
-              <span className="hidden md:inline">
+              <span className="lg:hidden">{shortDay(day)}</span>
+              <span className="hidden lg:inline">
                 {shortDay(day).split(",")[0]} <span className="text-muted-foreground">{dayNumber(day)}</span>
               </span>
               {day === today && <span className="rounded-full bg-primary px-2 text-xs text-primary-foreground">Today</span>}
