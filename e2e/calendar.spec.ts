@@ -124,7 +124,7 @@ test("member filter shows only that person's events", async ({ page }, info) => 
 test("an empty month offers the next event", async ({ page }) => {
   await page.goto("/app/calendar?date=2029-01-10");
   await expect(page.getByText("No events this month")).toBeVisible();
-  await page.getByRole("link", { name: /Jump to/ }).click();
+  await page.getByRole("button", { name: /Jump to/ }).click();
   await expect(page).toHaveURL(new RegExp(`date=${FAR_EVENT}`));
   await expect(page.getByRole("heading", { name: "May 2029" })).toBeVisible();
 });

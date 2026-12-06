@@ -7,7 +7,14 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:unit": "node --test \"src/**/*.test.ts\""
+    "demo:start": "node scripts/demo.ts start",
+    "demo:reset": "node scripts/demo.ts reset",
+    "demo:stop": "node scripts/demo.ts stop",
+    "demo:seed": "node scripts/demo.ts seed",
+    "demo:dev": "node scripts/demo.ts dev",
+    "demo:login": "node scripts/demo.ts login",
+    "demo:shots": "node scripts/demo-shots.ts",
+    "test:unit": "node --test \"src/**/*.test.ts\" \"scripts/**/*.test.ts\""
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

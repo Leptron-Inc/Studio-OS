@@ -1,0 +1,109 @@
+import { spawn, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { LOGINS, DEMO_PORT, type DemoRole } from "./demoConfig.ts";
+import { assertLocalCliArgs, ENV_FILE, loadLocalEnv, parseEnv, validateLocalEnv } from "./localGuard.ts";
+import { printLogins, seedDemo } from "./seed-demo.ts";
+import { localSessionCookies } from "./session.ts";
+
+/**
+ * npm run demo:start | demo:reset | demo:seed | demo:stop | demo:dev | demo:login
+ * Everything here targets the LOCAL Supabase stack (Docker). The Supabase CLI is never called
+ * with --remote / --linked, and every database write goes through the 127.0.0.1 / localhost guard.
+ */
+const ROOT = path.join(import.meta.dirname, "..");
+
+function supabase(args: string[], capture = false): { status: number; out: string } {
+  assertLocalCliArgs(args);
+  const r = spawnSync(`npx supabase ${args.join(" ")}`, { cwd: ROOT, shell: true, encoding: "utf8", stdio: capture ? ["ignore", "pipe", "inherit"] : "inherit" });
+  return { status: r.status ?? 1, out: r.stdout ?? "" };
+}
+
+/** Writes .env.test from `supabase status` (the public local demo keys) unless it already exists. */
+function ensureEnvFile(): void {
+  if (fs.existsSync(ENV_FILE)) {
+    loadLocalEnv(); // validates: refuses a file that points anywhere but this machine
+    return;
+  }
+  const status = supabase(["status", "-o", "env"], true);
+  if (status.status !== 0) throw new Error("`supabase status` failed: is the local stack running? Try `npm run demo:start`.");
+  const v = parseEnv(status.out);
+  const text = [
+    "# LOCAL Supabase stack only (git-ignored). Public local defaults, never production values.",
+    `NEXT_PUBLIC_SUPABASE_URL=${v.API_URL}`,
+    `NEXT_PUBLIC_SUPABASE_ANON_KEY=${v.ANON_KEY}`,
+    `SUPABASE_SERVICE_ROLE_KEY=${v.SERVICE_ROLE_KEY}`,
+    "NEXT_PUBLIC_APP_URL=http://localhost:3100",
+    "RATE_LIMIT_SECRET=local-demo-only",
+    "",
+  ].join("\n");
+  validateLocalEnv(parseEnv(text)); // refuse to write anything non-local
+  fs.writeFileSync(ENV_FILE, text);
+  console.log("Wrote .env.test (local keys, git-ignored).");
+}
+
+async function seed(): Promise<void> {
+  ensureEnvFile();
+  const env = loadLocalEnv();
+  await seedDemo(env);
+  printLogins(console.log, `http://localhost:${DEMO_PORT}`);
+}
+
+function reset(): void {
+  ensureEnvFile();
+  if (supabase(["db", "reset"]).status !== 0) throw new Error("supabase db reset failed");
+}
+
+async function main(): Promise<void> {
+  const [cmd, arg] = process.argv.slice(2);
+  switch (cmd) {
+    case "start":
+      if (supabase(["start"]).status !== 0) throw new Error("supabase start failed (is Docker running?)");
+      reset();
+      await seed();
+      break;
+    case "reset":
+      reset();
+      await seed();
+      break;
+    case "seed":
+      await seed();
+      break;
+    case "stop":
+      process.exitCode = supabase(["stop"]).status;
+      break;
+    case "dev": {
+      const env = loadLocalEnv();
+      console.log(`Starting the app on http://localhost:${DEMO_PORT} against ${env.NEXT_PUBLIC_SUPABASE_URL} (local stack).`);
+      // process.env wins over .env.local in Next, so every production value is replaced.
+      const child = spawn(`npx next dev -p ${DEMO_PORT}`, {
+        cwd: ROOT, shell: true, stdio: "inherit", env: { ...process.env, ...env, NEXT_PUBLIC_APP_URL: `http://localhost:${DEMO_PORT}` },
+      });
+      child.on("exit", (code) => process.exit(code ?? 0));
+      break;
+    }
+    case "login": {
+      const role = (arg ?? "owner") as DemoRole;
+      if (!(role in LOGINS)) throw new Error(`Unknown role "${arg}". Use one of: ${Object.keys(LOGINS).join(", ")}`);
+      const env = loadLocalEnv();
+      const { chromium } = await import("@playwright/test");
+      const cookies = await localSessionCookies(env, LOGINS[role].email, LOGINS[role].password);
+      const browser = await chromium.launch({ headless: false });
+      const context = await browser.newContext({ viewport: null });
+      await context.addCookies(cookies);
+      const page = await context.newPage();
+      await page.goto(`http://localhost:${DEMO_PORT}/app`);
+      console.log(`Signed in as ${role} (${LOGINS[role].email}). Close the browser window to finish.`);
+      await new Promise<void>((resolve) => browser.on("disconnected", () => resolve()));
+      break;
+    }
+    default:
+      console.log("Usage: node scripts/demo.ts <start|reset|seed|stop|dev|login [owner|manager|crew1|crew2]>");
+      process.exitCode = 1;
+  }
+}
+
+main().catch((e: unknown) => {
+  console.error(e instanceof Error ? e.message : e);
+  process.exit(1);
+});

@@ -150,7 +150,7 @@ test("accept is refused when the studio changed the total after the couple opene
 
   // Studio adds 18% GST and saves: ₹85,000 -> ₹1,00,300
   await page.getByLabel("GST %").fill("18");
-  await page.getByRole("button", { name: /^Save/ }).click();
+  await page.getByRole("button", { name: /^Save( draft)?$/ }).click();
   await expect(page.getByText("Quote saved")).toBeVisible();
 
   // The couple accepts the old price: refused, page reloads with the new total
@@ -161,7 +161,8 @@ test("accept is refused when the studio changed the total after the couple opene
   await expect(guest.getByText("₹1,00,300").first()).toBeVisible();
   await shot(guest, info, "quote-changed");
 
-  // Accepting the new total works
+  // Accepting the new total works (wait for the sheet's exit animation so only one "Accept & book" remains)
+  await expect(guest.getByRole("dialog")).toBeHidden();
   await guest.getByRole("button", { name: "Accept & book" }).click();
   await guest.getByLabel("Type your full name to accept").fill("Neha Shah");
   await guest.getByRole("dialog").getByRole("button", { name: "Accept & book" }).click();
