@@ -157,6 +157,7 @@ export type Database = {
         Row: {
           amount: number
           created_at: string
+          description: string | null
           event_crew_id: string | null
           id: string
           notes: string | null
@@ -170,6 +171,7 @@ export type Database = {
         Insert: {
           amount: number
           created_at?: string
+          description?: string | null
           event_crew_id?: string | null
           id?: string
           notes?: string | null
@@ -182,6 +184,7 @@ export type Database = {
         Update: {
           amount?: number
           created_at?: string
+          description?: string | null
           event_crew_id?: string | null
           id?: string
           notes?: string | null
@@ -193,52 +196,52 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "crew_payouts_event_crew_id_fkey"
-            columns: ["event_crew_id"]
+            foreignKeyName: "crew_payouts_member_studio_fkey"
+            columns: ["team_member_id", "studio_id"]
             isOneToOne: false
-            referencedRelation: "event_crew"
-            referencedColumns: ["id"]
+            referencedRelation: "team_members"
+            referencedColumns: ["id", "studio_id"]
           },
           {
-            foreignKeyName: "crew_payouts_event_crew_id_fkey"
-            columns: ["event_crew_id"]
-            isOneToOne: false
-            referencedRelation: "v_crew_clashes"
-            referencedColumns: ["clashing_event_crew_id"]
-          },
-          {
-            foreignKeyName: "crew_payouts_event_crew_id_fkey"
-            columns: ["event_crew_id"]
-            isOneToOne: false
-            referencedRelation: "v_crew_clashes"
-            referencedColumns: ["event_crew_id"]
-          },
-          {
-            foreignKeyName: "crew_payouts_project_id_fkey"
-            columns: ["project_id"]
+            foreignKeyName: "crew_payouts_project_studio_fkey"
+            columns: ["project_id", "studio_id"]
             isOneToOne: false
             referencedRelation: "projects"
-            referencedColumns: ["id"]
+            referencedColumns: ["id", "studio_id"]
           },
           {
-            foreignKeyName: "crew_payouts_project_id_fkey"
-            columns: ["project_id"]
+            foreignKeyName: "crew_payouts_project_studio_fkey"
+            columns: ["project_id", "studio_id"]
             isOneToOne: false
             referencedRelation: "v_project_finance"
-            referencedColumns: ["project_id"]
+            referencedColumns: ["project_id", "studio_id"]
+          },
+          {
+            foreignKeyName: "crew_payouts_slot_studio_fkey"
+            columns: ["event_crew_id", "studio_id"]
+            isOneToOne: false
+            referencedRelation: "event_crew"
+            referencedColumns: ["id", "studio_id"]
+          },
+          {
+            foreignKeyName: "crew_payouts_slot_studio_fkey"
+            columns: ["event_crew_id", "studio_id"]
+            isOneToOne: false
+            referencedRelation: "v_crew_clashes"
+            referencedColumns: ["clashing_event_crew_id", "studio_id"]
+          },
+          {
+            foreignKeyName: "crew_payouts_slot_studio_fkey"
+            columns: ["event_crew_id", "studio_id"]
+            isOneToOne: false
+            referencedRelation: "v_crew_clashes"
+            referencedColumns: ["event_crew_id", "studio_id"]
           },
           {
             foreignKeyName: "crew_payouts_studio_id_fkey"
             columns: ["studio_id"]
             isOneToOne: false
             referencedRelation: "studios"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "crew_payouts_team_member_id_fkey"
-            columns: ["team_member_id"]
-            isOneToOne: false
-            referencedRelation: "team_members"
             referencedColumns: ["id"]
           },
         ]
@@ -658,18 +661,18 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "expenses_project_id_fkey"
-            columns: ["project_id"]
+            foreignKeyName: "expenses_project_studio_fkey"
+            columns: ["project_id", "studio_id"]
             isOneToOne: false
             referencedRelation: "projects"
-            referencedColumns: ["id"]
+            referencedColumns: ["id", "studio_id"]
           },
           {
-            foreignKeyName: "expenses_project_id_fkey"
-            columns: ["project_id"]
+            foreignKeyName: "expenses_project_studio_fkey"
+            columns: ["project_id", "studio_id"]
             isOneToOne: false
             referencedRelation: "v_project_finance"
-            referencedColumns: ["project_id"]
+            referencedColumns: ["project_id", "studio_id"]
           },
           {
             foreignKeyName: "expenses_studio_id_fkey"
@@ -919,6 +922,70 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "packages_studio_id_fkey"
+            columns: ["studio_id"]
+            isOneToOne: false
+            referencedRelation: "studios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_receipts: {
+        Row: {
+          amount: number
+          created_at: string
+          created_by: string | null
+          id: string
+          idempotency_key: string
+          method: string
+          payment_id: string
+          received_on: string
+          reference: string | null
+          studio_id: string
+          void_reason: string | null
+          voided_at: string | null
+          voided_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          idempotency_key: string
+          method: string
+          payment_id: string
+          received_on: string
+          reference?: string | null
+          studio_id: string
+          void_reason?: string | null
+          voided_at?: string | null
+          voided_by?: string | null
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          idempotency_key?: string
+          method?: string
+          payment_id?: string
+          received_on?: string
+          reference?: string | null
+          studio_id?: string
+          void_reason?: string | null
+          voided_at?: string | null
+          voided_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_receipts_payment_studio_fkey"
+            columns: ["payment_id", "studio_id"]
+            isOneToOne: false
+            referencedRelation: "payments"
+            referencedColumns: ["id", "studio_id"]
+          },
+          {
+            foreignKeyName: "payment_receipts_studio_id_fkey"
             columns: ["studio_id"]
             isOneToOne: false
             referencedRelation: "studios"
@@ -1651,6 +1718,7 @@ export type Database = {
           name: string | null
           next_due_date: string | null
           overdue: number | null
+          paid_out: number | null
           profit: number | null
           project_id: string | null
           received: number | null
@@ -1707,6 +1775,10 @@ export type Database = {
           p_whatsapp?: string
         }
         Returns: string
+      }
+      create_suggested_payouts: {
+        Args: { p_project_id: string }
+        Returns: number
       }
       crew_conflicts: {
         Args: { p_event_id: string }
@@ -1769,6 +1841,17 @@ export type Database = {
       mark_quote_viewed: { Args: { p_token: string }; Returns: undefined }
       new_token: { Args: Record<PropertyKey, never>; Returns: string }
       normalize_phone: { Args: { p_phone: string }; Returns: string }
+      record_receipt: {
+        Args: {
+          p_amount: number
+          p_idempotency_key: string
+          p_method: string
+          p_payment_id: string
+          p_received_on: string
+          p_reference: string
+        }
+        Returns: Json
+      }
       reorder_freelancers: {
         Args: { p_crew_role_id: string; p_ids: string[] }
         Returns: undefined
@@ -1776,6 +1859,10 @@ export type Database = {
       request_quote_changes: {
         Args: { p_message: string; p_token: string }
         Returns: boolean
+      }
+      save_payment_schedule: {
+        Args: { p_project_id: string; p_rows: Json }
+        Returns: undefined
       }
       save_payment_split: {
         Args: { p_items: Json; p_studio_id: string }
@@ -1819,6 +1906,10 @@ export type Database = {
         Returns: boolean
       }
       today_ist: { Args: Record<PropertyKey, never>; Returns: string }
+      void_receipt: {
+        Args: { p_reason: string; p_receipt_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       deliverable_status: "not_started" | "in_progress" | "review" | "done"

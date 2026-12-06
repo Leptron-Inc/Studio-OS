@@ -211,8 +211,10 @@ begin
   begin
     insert into public.leads (studio_id, name) values (v_studio, 'RPC Lead') returning id into v_lead;
     v_project := public.create_project(v_studio, '{"name":"RPC Wedding","total_amount":200000}', '{"name":"RPC Client"}');
-    insert into public.payments (studio_id, project_id, name, amount, paid_amount, status)
-      values (v_studio, v_project, 'Advance', 100000, 100000, 'paid');
+    -- payments are written only through RPCs now (day 8): schedule, then a receipt
+    perform public.save_payment_schedule(v_project, '[{"name":"Advance","amount":100000},{"name":"Balance","amount":100000}]'::jsonb);
+    perform public.record_receipt((select id from public.payments where project_id = v_project and name = 'Advance'),
+                                  100000, public.today_ist(), 'upi', null, 'rpc-test-advance-1');
     insert into public.expenses (studio_id, project_id, description, amount)
       values (v_studio, v_project, 'Travel', 5000);
     select count(*) into v_n from public.v_project_finance where project_id = v_project and received = 100000;
@@ -1047,11 +1049,13 @@ begin
     v_txt := '';
     begin perform public.delete_project(v_p4, 'rpc wedding'); v_txt := v_txt || 'wrong-name ';
     exception when others then null; end;
-    update public.payments set paid_amount = 1, status = 'partially_paid'
-     where id = (select id from public.payments where project_id = v_p4 order by sort_order limit 1);
+    perform public.record_receipt((select id from public.payments where project_id = v_p4 order by sort_order limit 1),
+                                  1, public.today_ist(), 'cash', null, 'rpc-test-delete-1');
     begin perform public.delete_project(v_p4, 'RPC Wedding'); v_txt := v_txt || 'money ';
     exception when others then if sqlerrm !~ 'archive it instead' then v_txt := v_txt || 'msg:' || sqlerrm || ' '; end if; end;
-    update public.payments set paid_amount = 0, status = 'due' where project_id = v_p4;
+    -- a voided receipt no longer blocks the delete (and goes away with the project)
+    perform public.void_receipt((select r.id from public.payment_receipts r join public.payments p on p.id = r.payment_id
+                                  where p.project_id = v_p4 and r.voided_at is null limit 1), 'rpc test');
     perform public.delete_project(v_p4, '  RPC Wedding ');  -- surrounding spaces are fine
     select v_txt || format('%s|%s|%s|%s|%s',
       (select count(*) from public.projects where id = v_p4) + (select count(*) from public.project_private where project_id = v_p4)
@@ -1393,6 +1397,292 @@ begin
     ) y;
     if t_txt is null then v_out := v_out || 'PASS 16i  ';
     else v_fail := v_fail + 1; v_out := v_out || E'FAIL 16i privileges: ' || t_txt || E'\n'; end if;
+  end;
+
+  -- ---------- 17. day 8: receipts ledger, schedule, expenses, payouts ------
+  declare
+    l_p uuid; l_p2 uuid; l_adv uuid; l_bal uuid; l_ev uuid; l_role uuid; l_slot uuid; l_m1 uuid; l_m2 uuid;
+    l_j jsonb; l_j2 jsonb; l_id1 uuid; l_id2 uuid; l_txt text; l_n int; l_today date := public.today_ist();
+  begin
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+
+    l_p := public.create_project(v_studio, '{"name":"Ledger Wedding","total_amount":100000}', '{"name":"Ledger Client"}',
+      jsonb_build_array(jsonb_build_object('name', 'Ledger Event', 'date', date '2027-04-01')));
+
+    -- 17a. schedule must total the project amount, whole rupees only
+    l_txt := '';
+    begin perform public.save_payment_schedule(l_p, '[{"name":"A","amount":40000},{"name":"B","amount":50000}]'::jsonb);
+      l_txt := l_txt || 'short-accepted ';
+    exception when others then if sqlerrm !~ 'schedule total mismatch: expected 100000 got 90000' then l_txt := l_txt || 'msg1:' || sqlerrm || ' '; end if; end;
+    begin perform public.save_payment_schedule(l_p, '[{"name":"A","amount":40000},{"name":"B","amount":60000},{"name":"C","amount":5}]'::jsonb);
+      l_txt := l_txt || 'over-accepted ';
+    exception when others then if sqlerrm !~ 'got 100005' then l_txt := l_txt || 'msg2:' || sqlerrm || ' '; end if; end;
+    begin perform public.save_payment_schedule(l_p, '[{"name":"A","amount":40000.5},{"name":"B","amount":59999.5}]'::jsonb);
+      l_txt := l_txt || 'fraction-accepted ';
+    exception when others then if sqlerrm !~ 'whole rupees' then l_txt := l_txt || 'msg3:' || sqlerrm || ' '; end if; end;
+    perform public.save_payment_schedule(l_p, jsonb_build_array(
+      jsonb_build_object('name', 'Advance', 'amount', 40000, 'due_date', l_today - 5),
+      jsonb_build_object('name', 'Balance', 'amount', 60000, 'due_date', l_today - 1)));
+    select id into l_adv from public.payments where project_id = l_p and name = 'Advance';
+    select id into l_bal from public.payments where project_id = l_p and name = 'Balance';
+    if (select count(*) from public.payments where project_id = l_p) <> 2 or l_adv is null or l_bal is null then l_txt := l_txt || 'rows '; end if;
+    if l_txt = '' then v_out := v_out || 'PASS 17a  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 17a schedule: ' || l_txt || E'\n'; end if;
+
+    -- 17b. a partial receipt moves paid_amount, status and the finance view
+    l_j := public.record_receipt(l_adv, 25000, l_today, 'upi', ' UTR123 ', 'rpc-test-ledger-1');
+    select format('%s|%s|%s|%s|%s', p.paid_amount::bigint, p.status, p.method, p.reference,
+                  (select f.received::bigint from public.v_project_finance f where f.project_id = l_p))
+      into l_txt from public.payments p where p.id = l_adv;
+    if l_txt = '25000|partially_paid|upi|UTR123|25000' and (l_j ->> 'replayed') = 'false' then v_out := v_out || 'PASS 17b  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 17b partial receipt: ' || l_txt || ' ' || l_j::text || E'\n'; end if;
+
+    -- 17c. same idempotency key twice = one receipt; same key with other details is refused
+    l_txt := '';
+    l_j2 := public.record_receipt(l_adv, 25000, l_today, 'upi', 'UTR123', 'rpc-test-ledger-1');
+    if (l_j2 ->> 'replayed') <> 'true' or (l_j2 ->> 'receipt_id') <> (l_j ->> 'receipt_id') then l_txt := l_txt || 'not-replayed '; end if;
+    select count(*) into l_n from public.payment_receipts where payment_id = l_adv;
+    if l_n <> 1 or (select paid_amount from public.payments where id = l_adv) <> 25000 then l_txt := l_txt || 'duplicate-row(' || l_n || ') '; end if;
+    begin perform public.record_receipt(l_adv, 20000, l_today, 'upi', null, 'rpc-test-ledger-1');
+      l_txt := l_txt || 'key-reuse-accepted ';
+    exception when others then if sqlerrm !~ 'different receipt' then l_txt := l_txt || 'msg:' || sqlerrm || ' '; end if; end;
+    if l_txt = '' then v_out := v_out || 'PASS 17c  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 17c idempotency: ' || l_txt || E'\n'; end if;
+
+    -- 17d. overpay refused. Balance is 15000. Two 10000 receipts in a row: the second sees the first.
+    -- (One rolled-back block can't open parallel sessions, so the lock itself is checked by
+    -- confirming both RPCs lock the payment row with FOR UPDATE.)
+    l_txt := '';
+    begin perform public.record_receipt(l_adv, 15001, l_today, 'cash', null, 'rpc-test-ledger-2');
+      l_txt := l_txt || 'overpay-accepted ';
+    exception when others then if sqlerrm !~ 'over balance: 15000' then l_txt := l_txt || 'msg1:' || sqlerrm || ' '; end if; end;
+    l_j := public.record_receipt(l_adv, 10000, l_today, 'cash', null, 'rpc-test-ledger-3');
+    l_id1 := (l_j ->> 'receipt_id')::uuid;
+    begin perform public.record_receipt(l_adv, 10000, l_today, 'cash', null, 'rpc-test-ledger-4');
+      l_txt := l_txt || 'second-overpay-accepted ';
+    exception when others then if sqlerrm !~ 'over balance: 5000' then l_txt := l_txt || 'msg2:' || sqlerrm || ' '; end if; end;
+    begin perform public.record_receipt(l_adv, 1, l_today + 1, 'cash', null, 'rpc-test-ledger-5');
+      l_txt := l_txt || 'future-date-accepted ';
+    exception when others then if sqlerrm !~ 'future' then l_txt := l_txt || 'msg3:' || sqlerrm || ' '; end if; end;
+    begin perform public.record_receipt(l_adv, 0, l_today, 'cash', null, 'rpc-test-ledger-6');
+      l_txt := l_txt || 'zero-accepted ';
+    exception when others then null; end;
+    if (select paid_amount from public.payments where id = l_adv) <> 35000 then l_txt := l_txt || 'paid<>35000 '; end if;
+    if (select count(*) from pg_proc
+         where oid in ('public.record_receipt(uuid,numeric,date,text,text,text)'::regprocedure, 'public.void_receipt(uuid,text)'::regprocedure)
+           and prosrc ~* 'for update') <> 2 then l_txt := l_txt || 'no-row-lock '; end if;
+    if l_txt = '' then v_out := v_out || 'PASS 17d  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 17d overpay: ' || l_txt || E'\n'; end if;
+
+    -- 17e. a void restores the balance and keeps the row; the freed balance can be received again
+    l_txt := '';
+    begin perform public.void_receipt(l_id1, ' ');
+      l_txt := l_txt || 'void-without-reason ';
+    exception when others then if sqlerrm !~ 'give a reason' then l_txt := l_txt || 'msg1:' || sqlerrm || ' '; end if; end;
+    perform public.void_receipt(l_id1, 'entered twice by mistake');
+    perform public.void_receipt(l_id1, 'again');   -- second void is a no-op
+    if (select paid_amount::bigint || '|' || status from public.payments where id = l_adv) <> '25000|partially_paid' then l_txt := l_txt || 'not-restored '; end if;
+    if (select amount - paid_amount from public.payments where id = l_adv) <> 15000 then l_txt := l_txt || 'balance<>15000 '; end if;
+    if (select void_reason from public.payment_receipts where id = l_id1) <> 'entered twice by mistake' then l_txt := l_txt || 'reason-overwritten '; end if;
+    perform public.record_receipt(l_adv, 15000, l_today, 'bank', null, 'rpc-test-ledger-7');
+    if (select paid_amount::bigint || '|' || status || '|' || (paid_at is not null)::text from public.payments where id = l_adv) <> '40000|paid|true' then l_txt := l_txt || 'not-paid '; end if;
+    select count(*) into l_n from public.payment_receipts where payment_id = l_adv;
+    if l_n <> 3 then l_txt := l_txt || 'rows=' || l_n || ' '; end if;
+    begin perform public.record_receipt(l_adv, 1, l_today, 'cash', null, 'rpc-test-ledger-8');
+      l_txt := l_txt || 'paid-instalment-accepted ';
+    exception when others then if sqlerrm !~ 'over balance: 0' then l_txt := l_txt || 'msg2:' || sqlerrm || ' '; end if; end;
+    if l_txt = '' then v_out := v_out || 'PASS 17e  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 17e void: ' || l_txt || E'\n'; end if;
+
+    -- 17f. receipts are append-only; paid_amount can't be written; the schedule protects received money
+    l_txt := '';
+    begin update public.payment_receipts set amount = 1 where id = l_id1; l_txt := l_txt || 'owner-update-receipt ';
+    exception when insufficient_privilege then null; end;
+    begin delete from public.payment_receipts where id = l_id1; l_txt := l_txt || 'owner-delete-receipt ';
+    exception when insufficient_privilege then null; end;
+    begin update public.payments set paid_amount = 1 where id = l_bal; l_txt := l_txt || 'owner-set-paid_amount ';
+    exception when insufficient_privilege then null; end;
+    begin update public.payments set status = 'paid' where id = l_bal; l_txt := l_txt || 'owner-set-status ';
+    exception when insufficient_privilege then null; end;
+    begin insert into public.payments (studio_id, project_id, name, amount) values (v_studio, l_p, 'Direct', 1);
+      l_txt := l_txt || 'owner-insert-payment ';
+    exception when insufficient_privilege then null; end;
+    begin delete from public.payments where id = l_adv; l_txt := l_txt || 'owner-delete-payment ';
+    exception when insufficient_privilege then null; end;
+    begin perform public.save_payment_schedule(l_p, jsonb_build_array(jsonb_build_object('name', 'Only', 'amount', 100000)));
+      l_txt := l_txt || 'dropped-paid-instalment ';
+    exception when others then if sqlerrm !~ 'instalment has receipts' then l_txt := l_txt || 'msg1:' || sqlerrm || ' '; end if; end;
+    begin perform public.save_payment_schedule(l_p, jsonb_build_array(
+        jsonb_build_object('id', l_adv, 'name', 'Advance', 'amount', 30000), jsonb_build_object('id', l_bal, 'name', 'Balance', 'amount', 70000)));
+      l_txt := l_txt || 'cut-below-received ';
+    exception when others then if sqlerrm !~ 'below received' then l_txt := l_txt || 'msg2:' || sqlerrm || ' '; end if; end;
+    -- as the database owner (service role / console): the triggers still hold
+    reset role;
+    begin update public.payment_receipts set amount = 1 where id = l_id1; l_txt := l_txt || 'su-update-receipt ';
+    exception when others then if sqlerrm !~ 'only be voided' then l_txt := l_txt || 'msg3:' || sqlerrm || ' '; end if; end;
+    begin delete from public.payment_receipts where id = l_id1; l_txt := l_txt || 'su-delete-receipt ';
+    exception when others then if sqlerrm !~ 'void them instead' then l_txt := l_txt || 'msg4:' || sqlerrm || ' '; end if; end;
+    begin update public.payments set paid_amount = 1 where id = l_bal; l_txt := l_txt || 'su-set-paid_amount ';
+    exception when others then if sqlerrm !~ 'comes from receipts' then l_txt := l_txt || 'msg5:' || sqlerrm || ' '; end if; end;
+    begin update public.payments set amount = 39999 where id = l_adv; l_txt := l_txt || 'su-amount-below-paid ';
+    exception when check_violation then null; end;
+    begin delete from public.payments where id = l_adv; l_txt := l_txt || 'su-delete-payment ';
+    exception when others then if sqlerrm !~ 'instalment has receipts' then l_txt := l_txt || 'msg6:' || sqlerrm || ' '; end if; end;
+    perform set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    if l_txt = '' then v_out := v_out || 'PASS 17f  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 17f append-only: ' || l_txt || E'\n'; end if;
+
+    -- 17g. overdue is judged in IST: unpaid and due before today. Due today is not overdue.
+    l_txt := '';
+    select overdue::bigint::text into l_txt from public.v_project_finance where project_id = l_p;   -- Balance due yesterday
+    if l_txt <> '60000' then l_txt := 'yesterday=' || l_txt || ' '; else l_txt := ''; end if;
+    perform public.save_payment_schedule(l_p, jsonb_build_array(
+      jsonb_build_object('id', l_adv, 'name', 'Advance', 'amount', 40000, 'due_date', l_today - 5),
+      jsonb_build_object('id', l_bal, 'name', 'Balance', 'amount', 60000, 'due_date', l_today)));
+    if (select overdue from public.v_project_finance where project_id = l_p) <> 0 then l_txt := l_txt || 'due-today-is-overdue '; end if;
+    perform public.save_payment_schedule(l_p, jsonb_build_array(
+      jsonb_build_object('id', l_adv, 'name', 'Advance', 'amount', 40000, 'due_date', l_today - 5),
+      jsonb_build_object('id', l_bal, 'name', 'Balance', 'amount', 60000, 'due_date', l_today - 1)));
+    if (select overdue from public.v_project_finance where project_id = l_p) <> 60000 then l_txt := l_txt || 'yesterday-not-overdue '; end if;
+    if l_txt = '' then v_out := v_out || 'PASS 17g  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 17g overdue: ' || l_txt || E'\n'; end if;
+
+    -- 17h. crew can't read or write any of it
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', v_crew, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    l_txt := '';
+    if (select count(*) from public.payment_receipts) <> 0 then l_txt := l_txt || 'sees-receipts '; end if;
+    begin perform public.record_receipt(l_bal, 1, l_today, 'cash', null, 'rpc-test-crew-1'); l_txt := l_txt || 'crew-recorded '; exception when others then
+      if sqlerrm !~ 'payment not found' then l_txt := l_txt || 'msg1:' || sqlerrm || ' '; end if; end;
+    begin perform public.void_receipt(l_id1, 'crew void'); l_txt := l_txt || 'crew-voided '; exception when others then
+      if sqlerrm !~ 'receipt not found' then l_txt := l_txt || 'msg2:' || sqlerrm || ' '; end if; end;
+    begin perform public.save_payment_schedule(l_p, '[{"name":"X","amount":100000}]'::jsonb); l_txt := l_txt || 'crew-saved-schedule '; exception when others then
+      if sqlerrm !~ 'project not found' then l_txt := l_txt || 'msg3:' || sqlerrm || ' '; end if; end;
+    begin perform public.create_suggested_payouts(l_p); l_txt := l_txt || 'crew-suggested '; exception when others then
+      if sqlerrm !~ 'project not found' then l_txt := l_txt || 'msg4:' || sqlerrm || ' '; end if; end;
+    begin insert into public.payment_receipts (studio_id, payment_id, amount, received_on, method, idempotency_key)
+      values (v_studio, l_bal, 1, l_today, 'cash', 'rpc-test-crew-2'); l_txt := l_txt || 'crew-inserted-receipt ';
+    exception when insufficient_privilege then null; end;
+    begin insert into public.expenses (studio_id, project_id, amount) values (v_studio, l_p, 1); l_txt := l_txt || 'crew-inserted-expense ';
+    exception when insufficient_privilege then null; end;
+    begin insert into public.crew_payouts (studio_id, project_id, amount) values (v_studio, l_p, 1); l_txt := l_txt || 'crew-inserted-payout ';
+    exception when insufficient_privilege then null; end;
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    if l_txt = '' then v_out := v_out || 'PASS 17h  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 17h crew: ' || l_txt || E'\n'; end if;
+
+    -- 17i. expenses: whole rupees, known categories, project can't be moved
+    l_txt := '';
+    insert into public.expenses (studio_id, project_id, category, description, amount) values (v_studio, l_p, 'travel', 'Cab', 3000);
+    begin insert into public.expenses (studio_id, project_id, amount) values (v_studio, l_p, 10.5); l_txt := l_txt || 'fraction-accepted ';
+    exception when check_violation then null; end;
+    begin insert into public.expenses (studio_id, project_id, category, amount) values (v_studio, l_p, 'yacht', 10); l_txt := l_txt || 'bad-category ';
+    exception when check_violation then null; end;
+    begin update public.expenses set project_id = null where project_id = l_p; l_txt := l_txt || 'moved-project ';
+    exception when insufficient_privilege then null; end;
+    update public.expenses set amount = 3500 where project_id = l_p and description = 'Cab';
+    if l_txt = '' then v_out := v_out || 'PASS 17i  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 17i expenses: ' || l_txt || E'\n'; end if;
+
+    -- 17j. payouts: suggested from slot x rate, snapshotted, idempotent, survive reassign / slot delete
+    l_txt := '';
+    select id into l_role from public.crew_roles where studio_id = v_studio order by sort_order limit 1;
+    insert into public.team_members (studio_id, name, member_type) values (v_studio, 'L Mem1', 'in_house') returning id into l_m1;
+    insert into public.team_members (studio_id, name, member_type) values (v_studio, 'L Mem2', 'in_house') returning id into l_m2;
+    select id into l_ev from public.events where project_id = l_p;
+    l_slot := public.add_crew_slot(l_ev, l_role, 'full', 7000);
+    if public.create_suggested_payouts(l_p) <> 0 then l_txt := l_txt || 'unassigned-suggested '; end if;
+    update public.event_crew set team_member_id = l_m1 where id = l_slot;
+    if public.create_suggested_payouts(l_p) <> 1 then l_txt := l_txt || 'not-created '; end if;
+    if public.create_suggested_payouts(l_p) <> 0 then l_txt := l_txt || 'duplicated '; end if;
+    update public.event_crew_private set rate = 9000 where event_crew_id = l_slot;      -- rate change after the fact
+    if (select amount from public.crew_payouts where event_crew_id = l_slot and team_member_id = l_m1) <> 7000 then l_txt := l_txt || 'rate-change-altered-payout '; end if;
+    update public.event_crew set team_member_id = l_m2 where id = l_slot;               -- reassigned
+    if public.create_suggested_payouts(l_p) <> 1 then l_txt := l_txt || 'new-member-not-suggested '; end if;
+    if (select count(*) from public.crew_payouts where project_id = l_p and status = 'pending') <> 2
+       or (select amount from public.crew_payouts where team_member_id = l_m1 and project_id = l_p) <> 7000
+       or (select amount from public.crew_payouts where team_member_id = l_m2 and project_id = l_p) <> 9000 then
+      l_txt := l_txt || 'reassign-state '; end if;
+    delete from public.event_crew where id = l_slot;                                    -- slot deleted
+    if (select count(*) from public.crew_payouts where project_id = l_p and event_crew_id is null and amount in (7000, 9000)) <> 2
+       or (select description from public.crew_payouts where team_member_id = l_m1 and project_id = l_p) is null then
+      l_txt := l_txt || 'slot-delete-lost-payout '; end if;
+    update public.crew_payouts set status = 'paid' where team_member_id = l_m1 and project_id = l_p;
+    if (select paid_at is null from public.crew_payouts where team_member_id = l_m1 and project_id = l_p) then l_txt := l_txt || 'no-paid_at '; end if;
+    begin update public.crew_payouts set amount = 1 where team_member_id = l_m1 and project_id = l_p; l_txt := l_txt || 'paid-payout-edited ';
+    exception when others then if sqlerrm !~ 'mark it unpaid first' then l_txt := l_txt || 'msg1:' || sqlerrm || ' '; end if; end;
+    begin delete from public.crew_payouts where team_member_id = l_m1 and project_id = l_p; l_txt := l_txt || 'paid-payout-deleted ';
+    exception when others then if sqlerrm !~ 'mark it unpaid first' then l_txt := l_txt || 'msg2:' || sqlerrm || ' '; end if; end;
+    begin update public.crew_payouts set paid_at = now() where team_member_id = l_m2 and project_id = l_p; l_txt := l_txt || 'paid_at-writable ';
+    exception when insufficient_privilege then null; end;
+    begin insert into public.crew_payouts (studio_id, project_id, amount, team_member_id) values (v_studio, l_p, 1.5, l_m2);
+      l_txt := l_txt || 'fraction-payout ';
+    exception when check_violation then null; end;
+    if l_txt = '' then v_out := v_out || 'PASS 17j  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 17j payouts: ' || l_txt || E'\n'; end if;
+
+    -- 17k. v_project_finance: received 40000, expenses 3500, payouts 7000 + 9000 (7000 paid out)
+    -- profit = received - expenses - ALL payouts = 40000 - 3500 - 16000 = 20500
+    select format('%s|%s|%s|%s|%s|%s|%s', received::bigint, expenses::bigint, crew_payouts::bigint, paid_out::bigint,
+                  profit::bigint, balance_due::bigint, overdue::bigint)
+      into l_txt from public.v_project_finance where project_id = l_p;
+    if l_txt = '40000|3500|16000|7000|20500|60000|60000' then v_out := v_out || 'PASS 17k  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 17k finance view: ' || l_txt || E'\n'; end if;
+
+    -- 17l. project delete: blocked only while non-voided receipts exist (no expenses/payouts here)
+    l_txt := '';
+    l_p2 := public.create_project(v_studio, '{"name":"Ledger Two","total_amount":10000}', '{"name":"Ledger Client"}');
+    perform public.save_payment_schedule(l_p2, '[{"name":"All","amount":10000}]'::jsonb);
+    l_j := public.record_receipt((select id from public.payments where project_id = l_p2), 500, l_today, 'cash', null, 'rpc-test-ledger-9');
+    begin perform public.delete_project(l_p2, 'Ledger Two'); l_txt := l_txt || 'deleted-with-receipt ';
+    exception when others then if sqlerrm !~ 'archive it instead' then l_txt := l_txt || 'msg1:' || sqlerrm || ' '; end if; end;
+    perform public.void_receipt((l_j ->> 'receipt_id')::uuid, 'wrong project');
+    perform public.delete_project(l_p2, 'Ledger Two');
+    reset role;
+    select count(*) into l_n from public.payments where project_id = l_p2;
+    if l_n <> 0 or exists (select 1 from public.payment_receipts where idempotency_key = 'rpc-test-ledger-9') then l_txt := l_txt || 'leftovers '; end if;
+    perform set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    -- the first project still has expenses and payouts, so it stays protected
+    begin perform public.delete_project(l_p, 'Ledger Wedding'); l_txt := l_txt || 'deleted-with-money ';
+    exception when others then if sqlerrm !~ 'archive it instead' then l_txt := l_txt || 'msg2:' || sqlerrm || ' '; end if; end;
+    if l_txt = '' then v_out := v_out || 'PASS 17l  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 17l delete_project: ' || l_txt || E'\n'; end if;
+
+    -- 17m. privileges and structure
+    reset role;
+    select string_agg(x, ', ') into l_txt from (
+      select 'auth ' || p || ' payment_receipts' x from unnest(array['INSERT','UPDATE','DELETE','TRUNCATE']) p
+       where has_table_privilege('authenticated', 'public.payment_receipts', p)
+      union all select 'anon ' || p || ' payment_receipts' from unnest(array['SELECT','INSERT','UPDATE','DELETE']) p
+       where has_table_privilege('anon', 'public.payment_receipts', p)
+      union all select 'auth ' || p || ' payments' from unnest(array['INSERT','UPDATE','DELETE','TRUNCATE']) p
+       where has_table_privilege('authenticated', 'public.payments', p)
+      union all select 'auth update payments.' || c from unnest(array['paid_amount','status','paid_at','method','reference','amount']) c
+       where has_column_privilege('authenticated', 'public.payments', c, 'UPDATE')
+      union all select 'auth update crew_payouts.' || c from unnest(array['paid_at','project_id','event_crew_id','studio_id']) c
+       where has_column_privilege('authenticated', 'public.crew_payouts', c, 'UPDATE')
+      union all select 'auth update expenses.' || c from unnest(array['project_id','studio_id']) c
+       where has_column_privilege('authenticated', 'public.expenses', c, 'UPDATE')
+      union all select 'anon exec ' || f from unnest(array['public.record_receipt(uuid,numeric,date,text,text,text)',
+        'public.void_receipt(uuid,text)', 'public.save_payment_schedule(uuid,jsonb)', 'public.create_suggested_payouts(uuid)']) f
+       where has_function_privilege('anon', f, 'EXECUTE')
+      union all select 'auth exec ' || f from unnest(array['public.payment_receipts_guard()', 'public.payment_receipts_sync()',
+        'public.payments_derive()', 'public.payments_guard_delete()', 'public.crew_payouts_guard()']) f
+       where has_function_privilege('authenticated', f, 'EXECUTE')
+      union all select 'no rls payment_receipts'
+       where not (select relrowsecurity from pg_class where oid = 'public.payment_receipts'::regclass)
+      union all select 'service_role lacks payment_receipts'
+       where not has_table_privilege('service_role', 'public.payment_receipts', 'INSERT')
+    ) y;
+    if l_txt is null then v_out := v_out || 'PASS 17m  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 17m privileges: ' || l_txt || E'\n'; end if;
   end;
 
   -- summary first: long error messages can get cut off by the client
