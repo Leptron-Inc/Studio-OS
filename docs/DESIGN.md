@@ -102,10 +102,40 @@ White rows inside the grey card, ~46px row height, 14px text, header row in 14px
 - Client- and crew-facing pages stay mobile-first at 375px; the studio app must work at 375, 1024 and 1440.
 - Calendar column rules stay: 7 week columns from 1280px, 2–3 between 640px and 1280px.
 
+## Reference screenshots → our screens
+
+| Reference screen | Our screen |
+|---|---|
+| Home | Dashboard: recent enquiries as the people cards; monthly revenue capsule bars; events-per-day heatmap; stat tiles; overdue payments and upcoming events tables |
+| Finance | Finances page and the project Payments, Expenses and Payouts tabs |
+| Project board (kanban) | Enquiries pipeline now; Post-production board on Day 10 |
+| Calendar | Our Calendar: grey out-of-month cells, coloured chips, "+N more", header month switcher. Keep the clash red / amber / green / grey chip rules and the 1280 / 1024 / 640 week rules |
+| Medical profile | Table styling only (avatar, status pill, inline dropdown, action icons) for Projects, Team and other tables |
+| Profile | Studio profile in Settings (cover image, logo, a few real stats); later the team member page |
+| Settings modal + Team sidebar tab | Our Settings: modal with left nav and toggle rows. Hide Billing and Integrations until they exist |
+| Marketing, Chat sidebar tab | No matching page. Do not build |
+
+## Chart palette (tokens in globals.css)
+
+One palette for every chart. No chart library: charts are plain SVG / CSS.
+
+| Token | Value | Use |
+|---|---|---|
+| `--chart-lime` | `#9BE20E` | Capsule bars (fill) |
+| `--chart-track` | `#E9E9E9` | Capsule track behind the bar |
+| `--chart-ring-1` … `-4` | amber `#F5B800`, pink `#F25CC1`, purple `#9B5CF6`, green `#84CC16` | Concentric ring segments (expense categories) |
+| `--chart-heat-0` … `-4` | `#EAF0FD`, `#C3D6FB`, `#8FB2F8`, `#5B8EF4`, `#2F6BFF` | Heatmap, least to most |
+
+## Motion
+
+Seen in the reference: nothing. The screenshots are static, so there is no motion to copy.
+Guessed: nothing. We add no motion of our own. Charts render without entry animations.
+What exists is the stock shadcn / tw-animate-css fade and zoom on dialogs, sheets and popups, plus colour transitions on hover. Do not add more without a design decision.
+
 ## Phase log
 
 1. Tokens + app shell (sidebar, top bar, buttons, cards, pills, forms, dropdowns, dialogs, sheets, tables).
-2. Dashboard. 3. Finances + project money tabs. 4. Remaining pages.
+2. Dashboard (read-only queries in `features/dashboard`, no schema change). 3. Finances + project money tabs. 4. Remaining pages.
 
 ## Not matched on purpose (from the reference screenshots)
 

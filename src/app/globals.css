@@ -62,6 +62,17 @@
   --radius-subcard: var(--radius-subcard);
   --radius-pill: var(--radius-pill);
   --radius-sidebar: var(--radius-sidebar);
+  --color-chart-lime: var(--chart-lime);
+  --color-chart-track: var(--chart-track);
+  --color-chart-ring-1: var(--chart-ring-1);
+  --color-chart-ring-2: var(--chart-ring-2);
+  --color-chart-ring-3: var(--chart-ring-3);
+  --color-chart-ring-4: var(--chart-ring-4);
+  --color-chart-heat-0: var(--chart-heat-0);
+  --color-chart-heat-1: var(--chart-heat-1);
+  --color-chart-heat-2: var(--chart-heat-2);
+  --color-chart-heat-3: var(--chart-heat-3);
+  --color-chart-heat-4: var(--chart-heat-4);
   --color-status-purple: var(--status-purple);
   --color-status-purple-fg: var(--status-purple-fg);
   --shadow-sidebar: var(--shadow-sidebar);
@@ -120,6 +131,10 @@
   --status-green: #E3F6B4;  --status-green-fg: #2E5A0B;
   --status-red: #FFE0DD;    --status-red-fg: #A3261B;
   --status-purple: #EADFFF; --status-purple-fg: #5B2BB3;
+  /* Chart palette (DESIGN.md) */
+  --chart-lime: #9BE20E;    --chart-track: #E9E9E9;
+  --chart-ring-1: #F5B800;  --chart-ring-2: #F25CC1;  --chart-ring-3: #9B5CF6;  --chart-ring-4: #84CC16;
+  --chart-heat-0: #EAF0FD;  --chart-heat-1: #C3D6FB;  --chart-heat-2: #8FB2F8;  --chart-heat-3: #5B8EF4;  --chart-heat-4: #2F6BFF;
 }
 
 .dark {
