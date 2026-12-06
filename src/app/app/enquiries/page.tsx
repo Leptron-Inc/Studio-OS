@@ -5,6 +5,7 @@ import { z } from "zod";
 import { CopyButton } from "@/components/app/CopyButton";
 import { EmptyState } from "@/components/app/EmptyState";
 import { PageHeader } from "@/components/app/PageHeader";
+import { SegmentedLinks } from "@/components/app/SegmentedLinks";
 import { Skeleton } from "@/components/ui/skeleton";
 import { enquiryFormUrl } from "@/lib/slug";
 import { requireRole } from "@/features/studio/queries";
@@ -13,6 +14,7 @@ import { ExportCsvButton } from "@/features/leads/components/ExportCsvButton";
 import { LeadDetailSheet } from "@/features/leads/components/LeadDetailSheet";
 import { LeadsFilters } from "@/features/leads/components/LeadsFilters";
 import { LeadsPagination } from "@/features/leads/components/LeadsPagination";
+import { LeadsBoard } from "@/features/leads/components/LeadsBoard";
 import { LeadsTable } from "@/features/leads/components/LeadsTable";
 import { getLead, hasAnyLeads, listLeads } from "@/features/leads/queries";
 import { parseLeadFilters } from "@/features/leads/schemas";
@@ -48,9 +50,24 @@ async function LeadsList({ searchParams }: { searchParams: SearchParams }) {
   const flat = Object.fromEntries(
     Object.entries(raw).flatMap(([k, v]) => (typeof v === "string" ? [[k, v]] : Array.isArray(v) && v[0] ? [[k, v[0]]] : [])),
   );
+  const board = flat.view === "board";
+  const base = Object.fromEntries(Object.entries(flat).filter(([k]) => k !== "view" && k !== "lead"));
+  const hrefFor = (extra: Record<string, string>) => {
+    const q = new URLSearchParams({ ...base, ...extra }).toString();
+    return q ? `/app/enquiries?${q}` : "/app/enquiries";
+  };
   return (
     <>
-      <LeadsTable rows={rows} />
+      <div className="mb-3 flex justify-end">
+        <SegmentedLinks
+          label="Enquiries view"
+          items={[
+            { label: "List", href: hrefFor({}), active: !board },
+            { label: "Board", href: hrefFor({ view: "board" }), active: board },
+          ]}
+        />
+      </div>
+      {board ? <LeadsBoard rows={rows} params={{ ...base, view: "board" }} /> : <LeadsTable rows={rows} />}
       <LeadsPagination page={filters.page} total={total} params={flat} />
     </>
   );

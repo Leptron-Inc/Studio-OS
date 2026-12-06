@@ -52,7 +52,7 @@ export function PackageDeliverablesCard({ deliverables }: { deliverables: Catalo
               variant="ghost"
               size="icon"
               aria-label="Remove deliverable"
-              className="col-start-2 row-start-1 text-muted-foreground hover:text-destructive sm:col-start-auto"
+              className="col-start-2 row-start-1 text-muted-foreground hover:text-destructive sm:col-start-auto sm:row-start-auto"
               onClick={() => remove(i)}
             >
               <X />

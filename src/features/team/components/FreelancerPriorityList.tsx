@@ -109,7 +109,7 @@ export function FreelancerPriorityList({ benches }: { benches: { role: { id: str
       <p className="mt-1 mb-4 text-sm text-muted-foreground">
         Who to call first for each crew role. The crew dropdown on a project lists freelancers in this order.
       </p>
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
         {benches.map((b) => (
           <Bench key={b.role.id} role={b.role} people={b.members} />
         ))}

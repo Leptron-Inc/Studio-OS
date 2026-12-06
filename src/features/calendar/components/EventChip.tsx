@@ -21,24 +21,20 @@ export function EventChip({ event, compact, onOpen }: { event: CalendarEvent; co
       className={cn(
         "relative z-10 flex w-full min-w-0 items-start gap-1.5 rounded-lg border text-left transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
         CHIP_CLASS[event.state],
-        compact ? "px-1.5 py-1 text-xs" : "min-h-11 px-3 py-2 text-sm",
+        compact ? "px-1.5 py-1 text-xs" : "min-h-11 px-2.5 py-2 text-sm",
       )}
     >
       <span className="min-w-0 flex-1">
-        {/* Name first, wrapping to two lines, so a narrow cell still reads. Time and project follow. */}
-        <span className="line-clamp-2 block break-words font-medium leading-tight">{event.name}</span>
-        {(time || !compact) && (
-          <span className="block truncate text-xs opacity-80">
-            {time}
-            {!compact && time && " · "}
-            {!compact && event.project.name}
+        {/* Names wrap on spaces and hyphens only, never inside a word (no break-all / break-words). */}
+        <span className="line-clamp-2 block font-medium leading-tight [overflow-wrap:normal] [word-break:normal]">{event.name}</span>
+        <span className="mt-0.5 flex items-center justify-between gap-1.5 text-xs opacity-80">
+          <span className="truncate">{time}</span>
+          <span className="flex shrink-0 items-center gap-1 tabular-nums">
+            {!compact && <Users className="size-3" aria-hidden />}
+            {crew}
           </span>
-        )}
-        {compact && <span className="sr-only">{event.project.name}</span>}
-      </span>
-      <span className="flex shrink-0 items-center gap-1 self-start text-xs tabular-nums">
-        <Users className="hidden size-3 lg:block" aria-hidden />
-        {crew}
+        </span>
+        {compact ? <span className="sr-only">{event.project.name}</span> : <span className="block truncate text-xs opacity-80">{event.project.name}</span>}
       </span>
     </button>
   );

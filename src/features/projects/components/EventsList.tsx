@@ -1,6 +1,8 @@
 import { CalendarPlus, Clock, MapPin, UserRound } from "lucide-react";
 import { EmptyState } from "@/components/app/EmptyState";
 import { eventDate, timeRange } from "@/features/public-quote/format";
+import { Avatar } from "@/components/app/Avatar";
+import { cn } from "@/lib/utils";
 import type { ProjectData } from "../queries";
 import { sortEvents } from "../status";
 import { AddEventButton } from "./AddEventButton";
@@ -81,15 +83,23 @@ export function EventsList({ projectId, events, canEdit }: { projectId: string; 
                 {slots.length === 0 ? (
                   <p className="text-sm text-muted-foreground">No crew slots for this event.</p>
                 ) : (
-                  <ul className="grid gap-1.5 sm:grid-cols-2">
-                    {slots.map((s) => (
-                      <li key={s.id} className="flex min-w-0 items-center gap-2 text-sm">
-                        <UserRound className="size-4 shrink-0 text-muted-foreground" />
-                        <span className="truncate">{s.slot_label}</span>
-                        <span className="ml-auto shrink-0 truncate text-muted-foreground">{s.member?.name ?? "Unassigned"}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  <ul className="grid gap-2 sm:grid-cols-2">
+              {slots.map((s) => (
+                <li key={s.id} className="subcard flex min-w-0 items-center gap-2.5 px-3 py-2 text-sm">
+                  {s.member ? (
+                    <Avatar name={s.member.name} className="size-7" />
+                  ) : (
+                    <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full border border-dashed text-muted-foreground">
+                      <UserRound className="size-3.5" />
+                    </span>
+                  )}
+                  <span className="min-w-0">
+                    <span className={cn("block truncate font-medium", !s.member && "text-status-amber-fg")}>{s.member?.name ?? "Unassigned"}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{s.slot_label}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
                 )}
               </div>
             </li>

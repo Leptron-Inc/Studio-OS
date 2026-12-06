@@ -1,30 +1,24 @@
 "use client";
 
-import { ChevronDown, HandCoins } from "lucide-react";
-import { useState } from "react";
+import { HandCoins } from "lucide-react";
 import { Money } from "@/components/app/Money";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { WhatsAppButton } from "@/components/app/WhatsAppButton";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/dates";
 import { cn } from "@/lib/utils";
-import type { PaymentRowView, ReceiptRow } from "../queries";
-import { METHOD_LABELS } from "../schemas";
+import type { PaymentRowView } from "../queries";
 
-/** One instalment: amount, status, due date (red when overdue), actions, and its receipts. */
+/** One instalment: amount, status, due date (red when overdue), actions, (receipts are listed in the Receipts table below). */
 export function PaymentRow({
   payment: p,
   onMarkReceived,
-  onVoid,
 }: {
   payment: PaymentRowView;
   onMarkReceived: () => void;
-  onVoid: (receipt: ReceiptRow) => void;
 }) {
-  const [open, setOpen] = useState(false);
   const canReceive = p.balance > 0 && p.status !== "waived";
   const pct = p.amount > 0 ? Math.min(100, Math.round((p.paid_amount / p.amount) * 100)) : 0;
-  const live = p.receipts.filter((r) => !r.voided_at).length;
 
   return (
     <li className={cn("flex flex-col gap-3 p-4", p.overdue && "bg-status-red/40")} data-testid="payment-row">
@@ -65,36 +59,7 @@ export function PaymentRow({
             Remind on WhatsApp
           </WhatsAppButton>
         )}
-        {p.receipts.length > 0 && (
-          <Button variant="ghost" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-            Receipts ({live})
-            <ChevronDown className={cn("transition-transform", open && "rotate-180")} />
-          </Button>
-        )}
       </div>
-
-      {open && (
-        <ul className="flex flex-col divide-y rounded-lg border text-sm">
-          {p.receipts.map((r) => (
-            <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
-              <div className={cn("min-w-0", r.voided_at && "text-muted-foreground line-through")}>
-                <span className="font-medium tabular-nums">
-                  <Money value={r.amount} />
-                </span>{" "}
-                · {formatDate(r.received_on)} · {METHOD_LABELS[r.method] ?? r.method}
-                {r.reference ? ` · ${r.reference}` : ""}
-              </div>
-              {r.voided_at ? (
-                <span className="text-xs text-muted-foreground">Void: {r.void_reason}</span>
-              ) : (
-                <Button variant="ghost" size="sm" onClick={() => onVoid(r)}>
-                  Void
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
     </li>
   );
 }

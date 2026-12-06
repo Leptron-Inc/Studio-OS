@@ -25,6 +25,12 @@ async function targets(): Promise<{ money: Target[]; other: Target[]; projectId:
   const { data } = await db.from("projects").select("id, name").eq("name", "Lata & Nikhil Example Wedding").single();
   if (!data) throw new Error("Demo project not found: run npm run demo:seed first");
   const pid = data.id;
+  const lead = await db.from("leads").select("id").eq("name", "Kavya Example").single();
+  const wonLead = await db.from("leads").select("id").eq("name", "Asha Sample").single();
+  const quote = await db.from("quotes").select("id").eq("title", "Kavya Example & Lakshay Example - wedding coverage").single();
+  const pkg = await db.from("packages").select("id").eq("name", "Gold").single();
+  const demoIds = { lead: lead.data?.id, wonLead: wonLead.data?.id, quote: quote.data?.id, pkg: pkg.data?.id };
+  if (!demoIds.lead || !demoIds.quote || !demoIds.pkg || !demoIds.wonLead) throw new Error("Demo rows missing: run npm run demo:reset");
   const money: Target[] = [
     { name: "finances-month", url: "/app/finances" },
     { name: "finances-quarter", url: "/app/finances?range=quarter" },
@@ -33,6 +39,10 @@ async function targets(): Promise<{ money: Target[]; other: Target[]; projectId:
     { name: "project-payments", url: `/app/projects/${pid}/payments` },
     { name: "project-expenses", url: `/app/projects/${pid}/expenses` },
     { name: "enquiries", url: "/app/enquiries" },
+    { name: "enquiry-detail", url: `/app/enquiries/${demoIds.lead}` },
+    { name: "enquiry-detail-won", url: `/app/enquiries/${demoIds.wonLead}` },
+    { name: "quote-editor", url: `/app/quotes/${demoIds.quote}` },
+    { name: "project-payouts", url: `/app/projects/${pid}/expenses` },
   ];
   const other: Target[] = [
     { name: "dashboard", url: "/app" },
@@ -46,6 +56,17 @@ async function targets(): Promise<{ money: Target[]; other: Target[]; projectId:
     { name: "project-requests", url: `/app/projects/${pid}/requests` },
     { name: "team", url: "/app/team" },
     { name: "settings", url: "/app/settings" },
+    { name: "project-footage", url: `/app/projects/${pid}/footage` },
+    { name: "project-notes", url: `/app/projects/${pid}/notes` },
+    { name: "project-new", url: "/app/projects/new" },
+    { name: "settings-team", url: "/app/settings/team" },
+    { name: "settings-services", url: "/app/settings/services" },
+    { name: "settings-deliverables", url: "/app/settings/deliverables" },
+    { name: "settings-packages", url: "/app/settings/packages" },
+    { name: "settings-package-detail", url: `/app/settings/packages/${demoIds.pkg}` },
+    { name: "settings-payments", url: "/app/settings/payments" },
+    { name: "post-production", url: "/app/post-production" },
+    { name: "client-requests", url: "/app/requests" },
   ];
   return { money, other, projectId: pid };
 }
@@ -70,10 +91,12 @@ async function run(browser: Browser, role: DemoRole, list: Target[], width: numb
     } catch (e) {
       pageErrors.push(`navigation: ${e instanceof Error ? e.message.slice(0, 160) : e}`);
     }
-    const shot = `${role}-${width}-${t.name}.png`;
-    await page.screenshot({ path: path.join(OUT, shot), fullPage: true });
     const text = await page.locator("body").innerText().catch(() => "");
-    rows.push({ role, name: t.name, url: t.url, status, finalUrl: page.url().replace(BASE, ""), showsMoney: MONEY.test(text), notFoundPage: /This page could not be found/.test(text), pageErrors, consoleErrors, shot });
+    const redirected = page.url().replace(BASE, "") !== t.url && !t.url.startsWith("/app/settings");
+    const gone = /This page could not be found|Page not found/.test(text);
+    const shot = role.startsWith("crew") && (redirected || gone) ? "(not saved: redirect or 404)" : `${role}-${width}-${t.name}.png`;
+    if (!shot.startsWith("(")) await page.screenshot({ path: path.join(OUT, shot), fullPage: true });
+    rows.push({ role, name: t.name, url: t.url, status, finalUrl: page.url().replace(BASE, ""), showsMoney: MONEY.test(text), notFoundPage: /This page could not be found|Page not found/.test(text), pageErrors, consoleErrors, shot });
     await page.close();
   }
   await context.close();
@@ -85,11 +108,22 @@ async function main(): Promise<void> {
   const all = [...other, ...money];
   const rows: Row[] = [];
   const browser = await chromium.launch();
+  const key = ["/app", "/app/enquiries", "/app/projects", "/app/calendar", "/app/team", "/app/finances", "/app/settings/studio"];
+  const pick = (urls: string[]) => all.filter((t) => urls.includes(t.url));
   await run(browser, "owner", all, 1440, rows);
-  await run(browser, "owner", [other[0], other[1], other[3]], 390, rows);
-  await run(browser, "manager", [other[0], money[0], other[3]], 1440, rows);
+  await run(browser, "owner", all.filter((t) => !t.name.startsWith("project-") || ["project-overview", "project-payments", "project-crew"].includes(t.name)), 390, rows);
+  await run(browser, "owner", pick(key), 1024, rows);
+  await run(browser, "manager", pick(["/app", "/app/finances", "/app/projects", "/app/team"]), 1440, rows);
   await run(browser, "crew1", all, 1440, rows);
-  await run(browser, "crew2", [other[0], other[1], money[0]], 1440, rows);
+  await run(browser, "crew1", pick(["/app", "/app/calendar", "/app/projects"]), 390, rows);
+  await run(browser, "crew2", pick(["/app", "/app/calendar", "/app/finances"]), 1440, rows);
+  for (const [w, label] of [[1440, "login-1440"], [390, "login-390"]] as const) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: 900 } });
+    const page = await ctx.newPage();
+    await page.goto(`${BASE}/login`, { waitUntil: "networkidle", timeout: 120_000 });
+    await page.screenshot({ path: path.join(OUT, `anon-${label}.png`), fullPage: true });
+    await ctx.close();
+  }
   await browser.close();
   fs.writeFileSync(path.join(OUT, "report.json"), JSON.stringify(rows, null, 2));
   for (const r of rows) {

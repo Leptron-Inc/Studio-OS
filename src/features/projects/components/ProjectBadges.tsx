@@ -8,7 +8,7 @@ export function CrewBadge({ assigned, total }: { assigned: number; total: number
     total === 0 ? "bg-status-grey text-status-grey-fg" : assigned >= total ? "bg-status-green text-status-green-fg" : "bg-status-amber text-status-amber-fg";
   return (
     <span
-      className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums", tone)}
+      className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-pill px-1.5 py-0.5 text-sm font-medium tabular-nums", tone)}
       title={total === 0 ? "No crew slots yet" : `${assigned} of ${total} crew slots assigned`}
     >
       <Users className="size-3" />

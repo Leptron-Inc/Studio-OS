@@ -65,7 +65,7 @@ export function EventCrewLines({ eventIndex, roleOptions }: { eventIndex: number
               variant="ghost"
               size="icon"
               aria-label="Remove crew line"
-              className="col-start-3 row-start-1 text-muted-foreground hover:text-destructive sm:col-start-auto"
+              className="col-start-3 row-start-1 text-muted-foreground hover:text-destructive sm:col-start-auto sm:row-start-auto"
               onClick={() => remove(i)}
             >
               <X />

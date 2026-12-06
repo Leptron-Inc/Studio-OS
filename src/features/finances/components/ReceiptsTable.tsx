@@ -33,17 +33,17 @@ export function ReceiptsTable({ rows }: { rows: ReceiptTx[] }) {
           {rows.map((r) => (
             <tr key={r.id} data-testid="receipt-row">
               <td className={td}>
-                <Link href={`/app/projects/${r.project_id}/payments`} className="block max-w-64 truncate font-medium hover:underline">
+                <Link href={`/app/projects/${r.project_id}/payments`} className="block font-medium sm:max-w-64 sm:truncate hover:underline">
                   {r.project_name}
                 </Link>
-                <span className="block truncate text-muted-foreground">{r.payment_name}</span>
+                <span className="block text-muted-foreground sm:truncate">{r.payment_name}</span>
               </td>
               <td className={`${td} hidden text-muted-foreground md:table-cell`}>
                 {METHOD_LABELS[r.method] ?? r.method}
                 {r.reference ? ` · ${r.reference}` : ""}
               </td>
-              <td className={`${td} sm:whitespace-nowrap`}>{formatDate(r.received_on)}</td>
-              <td className={`${td} text-right`}>
+              <td className={`${td} whitespace-nowrap`}>{formatDate(r.received_on)}</td>
+              <td className={`${td} whitespace-nowrap text-right`}>
                 <AmountChip value={r.amount} tone="in" />
               </td>
             </tr>

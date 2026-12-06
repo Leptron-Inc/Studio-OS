@@ -2,7 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import { PageHeader } from "@/components/app/PageHeader";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireRole } from "@/features/studio/queries";
-import { SettingsTabs } from "@/features/settings/components/SettingsTabs";
+import { SettingsSideNav, SettingsTabs } from "@/features/settings/components/SettingsTabs";
 
 /** Owner/manager only. Crew are sent back to the dashboard. */
 async function Guard({ children }: { children: ReactNode }) {
@@ -15,9 +15,14 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
     <>
       <PageHeader title="Settings" description="Your studio, prices and defaults for quotes." />
       <SettingsTabs />
-      <Suspense fallback={<SettingsSkeleton />}>
-        <Guard>{children}</Guard>
-      </Suspense>
+      <div className="lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
+        <SettingsSideNav />
+        <div className="min-w-0">
+          <Suspense fallback={<SettingsSkeleton />}>
+            <Guard>{children}</Guard>
+          </Suspense>
+        </div>
+      </div>
     </>
   );
 }

@@ -34,7 +34,7 @@ export function RecentEnquiries({ leads }: { leads: DashboardData["recentLeads"]
             New enquiries from your form or a pasted chat will show up here.
           </div>
         ) : (
-          <ul className="grid gap-2 sm:grid-cols-2">
+          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
             {leads.map((l) => (
               <li key={l.id}>
                 <Link href={`/app/enquiries?lead=${l.id}`} className={cn("subcard flex h-full flex-col gap-2 p-3 transition-colors hover:bg-white/60")}>

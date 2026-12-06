@@ -45,3 +45,14 @@ Supabase Studio (database browser): http://127.0.0.1:54323. Local email inbox: h
 
 - `supabase start` fails to pull `postgrest:v17.1`: the file `supabase/.temp/rest-version` (git-ignored, written by `supabase link`) holds a tag that is not published. Put a real tag in it, e.g. `v14.8`. This only affects which image the local stack uses.
 - Port 3200 busy or Next says another dev server is running: stop the old one. Playwright starts its own server on :3100, so stop `demo:dev` before running the e2e tests.
+
+
+## After `supabase link`: keep `supabase/.temp/rest-version` valid
+
+`supabase link` (and `supabase start` after it) writes the hosted project's component versions into `supabase/.temp/` (git-ignored). The file `rest-version` has held `v17.1`, which is **not a published PostgREST image tag**, so `supabase start` fails with "failed to pull docker image ... postgrest:v17.1". If a later link rewrites it, put a real tag back:
+
+```
+printf 'v14.8' > supabase/.temp/rest-version
+```
+
+Check which tags exist with `docker manifest inspect public.ecr.aws/supabase/postgrest:v14.8`. This changes only the local Docker image, never production.

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Avatar } from "@/components/app/Avatar";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { formatDate } from "@/lib/dates";
 import { projectTypeLabel } from "../constants";
@@ -40,7 +41,7 @@ export function ProjectsTable({ rows, money }: { rows: ProjectListRow[]; money: 
           <thead className="border-b text-left text-sm text-muted-foreground">
             <tr>
               <th className="px-4 py-2.5 font-medium">Project</th>
-              {money && <th className="px-4 py-2.5 font-medium">Client</th>}
+              {money && <th className="hidden px-4 py-2.5 font-medium xl:table-cell">Client</th>}
               <th className="px-4 py-2.5 font-medium">First event</th>
               <th className="px-4 py-2.5 font-medium">Status</th>
               {money && <th className="px-4 py-2.5 font-medium">Payment</th>}
@@ -57,7 +58,18 @@ export function ProjectsTable({ rows, money }: { rows: ProjectListRow[]; money: 
                   </Link>
                   <span className="text-xs text-muted-foreground">{projectTypeLabel(r.type)}</span>
                 </td>
-                {money && <td className="max-w-56 truncate px-4 py-3">{couple(r.client) ?? "—"}</td>}
+                {money && (
+                  <td className="hidden max-w-64 px-4 py-3 xl:table-cell">
+                    {r.client ? (
+                      <span className="flex items-center gap-2.5">
+                        <Avatar name={r.client.name} className="size-7" />
+                        <span className="truncate">{couple(r.client)}</span>
+                      </span>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                )}
                 <td className="px-4 py-3 whitespace-nowrap">{r.first_event ? formatDate(r.first_event) : <span className="text-muted-foreground">No dates</span>}</td>
                 <td className="px-4 py-3">
                   <StatusBadge status={r.status} />

@@ -135,9 +135,14 @@ What exists is the stock shadcn / tw-animate-css fade and zoom on dialogs, sheet
 ## Phase log
 
 1. Tokens + app shell (sidebar, top bar, buttons, cards, pills, forms, dropdowns, dialogs, sheets, tables).
-2. Dashboard (read-only queries in `features/dashboard`, no schema change). 3. Finances page (period toggle incl. Indian FY, ring chart, receipts table) + project Payments / Expenses & payouts tabs. Net on the Finances page is cash basis: received − expenses − payouts marked paid, for the period. By-project / company-expenses / all-transactions tabs and CSV export stay Day 11. 4. Remaining pages.
+2. Dashboard (read-only queries in `features/dashboard`, no schema change). 3. Finances page (period toggle incl. Indian FY, ring chart, receipts table) + project Payments / Expenses & payouts tabs. Net on the Finances page is cash basis: received − expenses − payouts marked paid, for the period. By-project / company-expenses / all-transactions tabs and CSV export stay Day 11. 4. Remaining pages: Enquiries (list + board toggle), Projects, project tabs, Calendar chips, Team, Settings (left nav + studio profile header), sign-in card, in-app 404. Avatars (`components/app/Avatar.tsx`) on Enquiries, Projects, Team and project crew rows.
 
 ## Not matched on purpose (from the reference screenshots)
 
 - View switcher row, Quick Search field, Support link, notification bell and the Filters button in the shell: they would be dead UI because the features do not exist yet.
 - Count badges on nav items: no real counts are available without new queries.
+- Settings is a left-nav panel on lg+ (tabs on phones), not a modal: the routes cannot change. Billing and Integrations do not exist, so nothing is hidden.
+- Studio profile cover is a token gradient: no image upload exists. Stats are real counts (projects, clients, team).
+- Enquiries board shows the current page only (50 rows, same filters) and has no drag and drop: status changes stay in the drawer.
+- Post-production board and Client requests pages are not built (Day 10); the nav links lead to the 404 page.
+- Team rows switch to the single-line layout from 1280px; between 768 and 1280 they wrap.

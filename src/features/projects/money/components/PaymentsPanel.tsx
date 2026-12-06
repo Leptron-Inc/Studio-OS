@@ -76,7 +76,6 @@ export function PaymentsPanel({ data }: { data: PaymentsTabData }) {
                 key={p.id}
                 payment={p}
                 onMarkReceived={() => setReceiving(p.id)}
-                onVoid={(receipt) => setVoiding({ receipt, paymentName: p.name })}
               />
             ))}
           </ul>

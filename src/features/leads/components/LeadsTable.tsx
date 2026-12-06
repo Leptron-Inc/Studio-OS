@@ -3,6 +3,7 @@
 import { MessageCircle } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Avatar } from "@/components/app/Avatar";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { formatDate } from "@/lib/dates";
 import { formatPhone } from "@/lib/phone";
@@ -102,16 +103,19 @@ export function LeadsTable({ rows }: { rows: LeadRow[] }) {
             {rows.map((r) => (
               <tr key={r.id} onClick={() => open(r.id)} className="cursor-pointer hover:bg-card">
                 <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">{formatDate(r.created_at)}</td>
-                <td className="max-w-56 px-4 py-3">
-                  <Link
-                    href={hrefFor(r.id)}
-                    scroll={false}
-                    onClick={(e) => e.stopPropagation()}
-                    className="block truncate font-medium hover:underline"
-                  >
-                    {r.name}
-                    {r.partner_name && <span className="font-normal text-muted-foreground"> &amp; {r.partner_name}</span>}
-                  </Link>
+                <td className="max-w-64 px-4 py-3">
+                  <span className="flex items-center gap-2.5">
+                    <Avatar name={r.name} className="size-7" />
+                    <Link
+                      href={hrefFor(r.id)}
+                      scroll={false}
+                      onClick={(e) => e.stopPropagation()}
+                      className="block min-w-0 truncate font-medium hover:underline"
+                    >
+                      {r.name}
+                      {r.partner_name && <span className="font-normal text-muted-foreground"> &amp; {r.partner_name}</span>}
+                    </Link>
+                  </span>
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap">
                   <span className="inline-flex items-center gap-1 tabular-nums">
