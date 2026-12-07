@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { fraunces } from "@/lib/fonts";
 
 /**
  * Quote links are private: never indexed, and the token in the URL is never sent
@@ -11,5 +12,5 @@ export const metadata: Metadata = {
 };
 
 export default function PublicQuoteLayout({ children }: LayoutProps<"/q">) {
-  return <div className="flex min-h-svh flex-col bg-background">{children}</div>;
+  return <div className={`${fraunces.variable} flex min-h-svh flex-col bg-background`}>{children}</div>;
 }

@@ -11,20 +11,21 @@ import { OptionSelect } from "@/components/app/OptionSelect";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { saveCompanyExpense } from "@/features/finances/actions";
 import { saveExpense } from "../expenseActions";
 import type { ExpenseRowView } from "../queries";
 import { CATEGORY_LABELS, EXPENSE_CATEGORIES, expenseFormSchema, type ExpenseFormValues } from "../schemas";
 
 const OPTIONS = EXPENSE_CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c] }));
 
-/** Add (expense null) or edit an expense. Mount only while open. */
+/** Add (expense null) or edit an expense. projectId null = a company expense. Mount only while open. */
 export function ExpenseSheet({
   projectId,
   expense,
   today,
   onClose,
 }: {
-  projectId: string;
+  projectId: string | null;
   expense: ExpenseRowView | null;
   today: string;
   onClose: () => void;
@@ -41,7 +42,8 @@ export function ExpenseSheet({
     if (inFlight.current) return;
     inFlight.current = true;
     try {
-      const res = await saveExpense({ ...v, description: v.description ?? "", project_id: projectId, expense_id: expense?.id ?? null });
+      const body = { ...v, description: v.description ?? "", expense_id: expense?.id ?? null };
+      const res = projectId ? await saveExpense({ ...body, project_id: projectId }) : await saveCompanyExpense(body);
       if (!res.ok) {
         toast.error(res.error);
         return;
@@ -59,7 +61,7 @@ export function ExpenseSheet({
       <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-md">
         <SheetHeader className="border-b p-4">
           <SheetTitle>{expense ? "Edit expense" : "Add expense"}</SheetTitle>
-          <SheetDescription>A cost for this wedding. It comes off your profit.</SheetDescription>
+          <SheetDescription>{projectId ? "A cost for this wedding. It comes off your profit." : "A cost of running the studio (rent, software, equipment). It comes off your net."}</SheetDescription>
         </SheetHeader>
         <form id="expense-form" onSubmit={(e) => void handleSubmit(onSubmit)(e)} noValidate className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
           <FormField label="Category" htmlFor="ex-cat" error={formState.errors.category?.message}>

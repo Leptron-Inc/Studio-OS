@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isMoneyPath } from "@/lib/moneyPaths";
 import { updateSession } from "@/lib/supabase/middleware";
 
 /**
@@ -29,14 +30,21 @@ export async function proxy(request: NextRequest) {
 
   const { data: membership } = await supabase
     .from("studio_members")
-    .select("id")
+    .select("id, role")
     .eq("user_id", user.id)
+    .order("created_at", { ascending: true })  // same studio getCurrentStudio() picks
     .limit(1)
     .maybeSingle();
   const hasStudio = !!membership;
 
   if (isLogin) return redirect(hasStudio ? "/app" : "/onboarding");
   if (isApp && !hasStudio) return redirect("/onboarding");
+  // Crew never see money pages: answer with a real 404 before the page starts streaming.
+  if (isApp && membership?.role === "crew" && isMoneyPath(pathname)) {
+    const res = NextResponse.rewrite(new URL("/app/not-found-for-crew", request.url), { status: 404 });
+    response().cookies.getAll().forEach((c) => res.cookies.set(c));
+    return res;
+  }
   // /onboarding with a studio is allowed: step 2 (survey) runs after create_studio().
   return response();
 }

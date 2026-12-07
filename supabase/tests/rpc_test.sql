@@ -60,7 +60,7 @@ begin
   select string_agg(c.relname, ', ') into v_txt
   from pg_class c join pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public' and c.relkind in ('r','v') and not has_any_column_privilege('authenticated', c.oid, 'SELECT')  -- team_members is column-level since day 7
-    and c.relname <> all (array['enquiry_rate_limits']);  -- internal: only security-definer RPCs touch it
+    and c.relname <> all (array['enquiry_rate_limits', 'portal_rate_limits']);  -- internal: only security-definer RPCs touch them
   if v_txt is null then v_out := v_out || 'PASS 0c  ';
   else v_fail := v_fail + 1; v_out := v_out || E'FAIL 0c authenticated lacks SELECT on: ' || v_txt || E'\n'; end if;
 
@@ -1013,7 +1013,7 @@ begin
        where p.pronamespace = 'public'::regnamespace and p.prosrc ilike '%portal_token%'
          and has_function_privilege('authenticated', p.oid, 'EXECUTE'));
     v_txt := v_txt || format(' | quotes=%s private=%s', (select count(*) from public.quotes), (select count(*) from public.project_private));
-    if v_txt = 'project_private.portal_token | rpcs=accept_quote,get_portal,get_public_quote,submit_portal_request | quotes=0 private=0' then
+    if v_txt = 'project_private.portal_enabled,project_private.portal_token_rotated_at,project_private.portal_token | rpcs=accept_quote,get_public_quote,rotate_portal_token | quotes=0 private=0' then
       v_out := v_out || 'PASS 15e  ';
     else v_fail := v_fail + 1; v_out := v_out || E'FAIL 15e crew portal_token: ' || v_txt || E'\n'; end if;
   exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 15e crew portal_token: ' || sqlerrm || E'\n';
@@ -1028,18 +1028,40 @@ begin
   begin
     v_js := public.get_public_quote(v_tok);
     v_txt := format('quote_token_ok=%s', (v_js ->> 'portal_token') = v_tok2);
-    v_js := public.get_portal(v_tok2);
+    reset role;
+    set local role service_role;  -- the portal RPCs are server-only since Day 11
+    v_js := public.get_portal(v_tok2, 'k15f');
     v_txt := v_txt || format(' portal_total=%s portal_name=%s', v_js #>> '{project,total_amount}', v_js #>> '{project,name}');
-    v_txt := v_txt || ' request=' || public.submit_portal_request(v_tok2, 'photos', 'Please share the album')::text;
-    v_txt := v_txt || ' bad=' || coalesce(public.get_portal(repeat('0', 32))::text, 'null');
+    v_txt := v_txt || ' request=' || public.submit_portal_request(v_tok2, 'photos', 'Please share the album', 'k15f');
+    v_txt := v_txt || ' bad=' || coalesce(public.get_portal(repeat('0', 32), 'k15f')::text, 'null');
     reset role;
     v_txt := v_txt || format(' total=%s', (select total_amount from public.project_private where project_id = v_p4));
-    if v_txt = format('quote_token_ok=t portal_total=%1$s portal_name=RPC Wedding request=true bad=null total=%1$s',
+    if v_txt = format('quote_token_ok=t portal_total=%1$s portal_name=RPC Wedding request=sent bad=null total=%1$s',
                       (select total_amount from public.project_private where project_id = v_p4)) then
       v_out := v_out || 'PASS 15f  ';
     else v_fail := v_fail + 1; v_out := v_out || E'FAIL 15f moved functions: ' || v_txt || E'\n'; end if;
   exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 15f moved functions: ' || sqlerrm || E'\n';
   end;
+  reset role;
+
+  -- 15f2. the quote page hands out the portal link only while the portal is on
+  v_txt := '';
+  if v_p4 is not null and exists (select 1 from public.project_private where project_id = v_p4) then
+    select portal_token into v_tok3 from public.project_private where project_id = v_p4;
+    perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+    set local role anon;
+    if (public.get_public_quote(v_tok) ->> 'portal_token') is distinct from v_tok3 then v_txt := v_txt || 'link-missing '; end if;
+    reset role;
+    update public.project_private set portal_enabled = false where project_id = v_p4;
+    set local role anon;
+    if (public.get_public_quote(v_tok) ->> 'portal_token') is not null then v_txt := v_txt || 'link-shown-when-disabled '; end if;
+    reset role;
+    update public.project_private set portal_enabled = true where project_id = v_p4;
+  else
+    v_txt := v_txt || 'fixture-missing ';
+  end if;
+  if v_txt = '' then v_out := v_out || 'PASS 15f2  ';
+  else v_fail := v_fail + 1; v_out := v_out || E'FAIL 15f2 quote link: ' || v_txt || E'\n'; end if;
   reset role;
 
   -- 15g. delete_project: typed name, money block, quote-made booking undone
@@ -2022,26 +2044,24 @@ begin
     if d_txt = '' then v_out := v_out || 'PASS 20f  ';
     else v_fail := v_fail + 1; v_out := v_out || E'FAIL 20f reopen and overdue stats: ' || d_txt || E'\n'; end if;
 
-    -- 20g. the portal: submit_portal_request (replaced) and the hidden-deliverable rule in get_portal
+    -- 20g. the portal (server-only since Day 11): submit_portal_request outcomes and the hidden-deliverable rule in get_portal
     d_txt := '';
     select portal_token into d_tok from public.project_private where project_id = d_pa;
     select count(*) into d_n from public.client_requests where project_id = d_pa;
     reset role;
-    set local role anon;
+    set local role service_role;
     perform set_config('request.jwt.claims', '', true);
-    if not public.submit_portal_request(d_tok, 'photos', 'Please add the haldi photos') then d_txt := d_txt || 'valid-token '; end if;
-    perform public.submit_portal_request(d_tok, 'banana', 'Unknown category');
-    begin perform public.submit_portal_request(repeat('0', 32), 'photos', 'x'); d_txt := d_txt || 'bad-token-accepted ';
-    exception when others then if sqlerrm <> 'project not found' then d_txt := d_txt || 'badtok(' || sqlerrm || ') '; end if; end;
-    begin perform public.submit_portal_request(d_tok, 'photos', '   '); d_txt := d_txt || 'blank-accepted ';
-    exception when others then if sqlerrm <> 'please describe your request' then d_txt := d_txt || 'blank(' || sqlerrm || ') '; end if; end;
-    d_js := public.get_portal(d_tok);
+    if public.submit_portal_request(d_tok, 'photos', 'Please add the haldi photos', 'k20g') <> 'sent' then d_txt := d_txt || 'valid-token '; end if;
+    perform public.submit_portal_request(d_tok, 'banana', 'Unknown category', 'k20g');
+    if public.submit_portal_request(repeat('0', 32), 'photos', 'x', 'k20g') <> 'not_found' then d_txt := d_txt || 'bad-token-accepted '; end if;
+    if public.submit_portal_request(d_tok, 'photos', '   ', 'k20g') <> 'invalid' then d_txt := d_txt || 'blank-accepted '; end if;
+    d_js := public.get_portal(d_tok, 'k20g');
     if d_js is null then d_txt := d_txt || 'portal-null '; end if;
     if not exists (select 1 from jsonb_array_elements(d_js -> 'deliverables') x where x ->> 'name' = 'D one') then d_txt := d_txt || 'visible-missing '; end if;
     reset role;
     update public.deliverables set visible_to_client = false where id = d_del1;
-    set local role anon;
-    d_js := public.get_portal(d_tok);
+    set local role service_role;
+    d_js := public.get_portal(d_tok, 'k20g');
     if exists (select 1 from jsonb_array_elements(d_js -> 'deliverables') x where x ->> 'name' = 'D one') then d_txt := d_txt || 'hidden-shown '; end if;
     if exists (select 1 from jsonb_array_elements(d_js -> 'deliverables') x where x ->> 'name' = 'D three') then d_txt := d_txt || 'hidden-three-shown '; end if;  -- D three was hidden in 20b
     reset role;
@@ -2049,8 +2069,6 @@ begin
     if d_n2 <> d_n + 2 then d_txt := d_txt || 'rows(' || d_n || '->' || d_n2 || ') '; end if;
     if (select count(*) from public.client_requests where project_id = d_pa and source = 'portal' and category = 'photos' and description = 'Please add the haldi photos') <> 1 then d_txt := d_txt || 'photos-row '; end if;
     if (select count(*) from public.client_requests where project_id = d_pa and source = 'portal' and category = 'other' and description = 'Unknown category') <> 1 then d_txt := d_txt || 'unknown-not-other '; end if;
-    if not has_function_privilege('anon', 'public.submit_portal_request(text,text,text)', 'execute') then d_txt := d_txt || 'anon-lost-execute '; end if;
-    if not has_function_privilege('anon', 'public.get_portal(text)', 'execute') then d_txt := d_txt || 'anon-lost-get_portal '; end if;
     if d_txt = '' then v_out := v_out || 'PASS 20g  ';
     else v_fail := v_fail + 1; v_out := v_out || E'FAIL 20g portal: ' || d_txt || E'\n'; end if;
 
@@ -2081,6 +2099,194 @@ begin
     if d_txt_fn is not null then d_txt := d_txt || 'members_all-left-on: ' || d_txt_fn; end if;
     if d_txt = '' then v_out := v_out || 'PASS 20i  ';
     else v_fail := v_fail + 1; v_out := v_out || E'FAIL 20i policies: ' || d_txt || E'\n'; end if;
+    reset role;
+  end;
+
+  -- ---------- 21. day 11: client portal (server-only RPCs) -------------
+  declare
+    p_a uuid; p_b uuid; p_c uuid; p_ev uuid; p_tok text; p_tokb text; p_tokc text; p_new text;
+    p_pay1 uuid; p_pay2 uuid; p_pay3 uuid; p_rc uuid;
+    p_txt text; p_js jsonb; p_s text; p_i int; p_n int; p_cnt int;
+  begin
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    p_a := public.create_project(v_studio, '{"name":"Portal A"}', '{"name":"Portal Client"}',
+             jsonb_build_array(jsonb_build_object('name','Portal Event','date',date '2027-08-01','venue','Hall 1')));
+    p_b := public.create_project(v_studio, '{"name":"Portal B"}', '{"name":"Portal Client B"}', '[]'::jsonb);
+    p_c := public.create_project(v_studio, '{"name":"Portal C"}', '{"name":"Portal Client C"}', '[]'::jsonb);
+    update public.project_private set total_amount = 100000 where project_id = p_a;
+    insert into public.deliverables (studio_id, project_id, name, gallery_url, visible_to_client) values (v_studio, p_a, 'Vis album', 'https://example.com/g', true);
+    insert into public.deliverables (studio_id, project_id, name, visible_to_client) values (v_studio, p_a, 'Hidden cut', false);
+    insert into public.client_requests (studio_id, project_id, category, description) values (v_studio, p_a, 'other', 'studio-only note');
+    reset role;
+    insert into public.payments (studio_id, project_id, name, amount, due_date, sort_order) values (v_studio, p_a, 'Advance', 50000, date '2027-01-01', 1) returning id into p_pay1;
+    insert into public.payments (studio_id, project_id, name, amount, due_date, sort_order) values (v_studio, p_a, 'Middle', 30000, date '2027-06-01', 2) returning id into p_pay2;
+    insert into public.payments (studio_id, project_id, name, amount, due_date, sort_order, status) values (v_studio, p_a, 'Waived one', 9999, date '2027-06-02', 3, 'waived') returning id into p_pay3;
+    select portal_token into p_tok from public.project_private where project_id = p_a;
+    select portal_token into p_tokb from public.project_private where project_id = p_b;
+    select portal_token into p_tokc from public.project_private where project_id = p_c;
+    perform set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    perform public.record_receipt(p_pay1, 20000, public.today_ist(), 'upi', 'r1', 'rpc-test-portal-1');
+    perform public.record_receipt(p_pay2, 10000, public.today_ist(), 'cash', null, 'rpc-test-portal-2');
+    select id into p_rc from public.payment_receipts where payment_id = p_pay2 and voided_at is null;
+    perform public.void_receipt(p_rc, 'wrong entry');
+    reset role;
+    set local role service_role;
+
+    -- 21a. exact shape: no crew, no project status, no studio ids; payments ignore voided and waived
+    p_txt := '';
+    p_js := public.get_portal(p_tok, 'k21a');
+    if (select string_agg(k, ',' order by k) from jsonb_object_keys(p_js) k) <> 'client_name,deliverables,events,payments,project,requests,studio,today' then p_txt := p_txt || 'top-keys:' || (select string_agg(k, ',' order by k) from jsonb_object_keys(p_js) k) || ' '; end if;
+    if (select string_agg(k, ',' order by k) from jsonb_object_keys(p_js -> 'project') k) <> 'balance,name,total_amount' then p_txt := p_txt || 'project-keys '; end if;
+    if (select string_agg(k, ',' order by k) from jsonb_object_keys(p_js -> 'studio') k) <> 'email,logo_url,name,upi_id,upi_payee_name,whatsapp' then p_txt := p_txt || 'studio-keys '; end if;
+    if (select string_agg(k, ',' order by k) from jsonb_object_keys(p_js -> 'events' -> 0) k) <> 'city,date,end_time,name,start_time,venue' then p_txt := p_txt || 'event-keys '; end if;
+    if p_js::text ~* '"crew"|"phone"|"rate"|team_member|studio_id|project_id|"notes"|expense|payout|profit|void|reference|"method"' then p_txt := p_txt || 'leak:' || substr(p_js::text, 1, 80) || ' '; end if;
+    if (p_js #>> '{project,balance}')::numeric <> 60000 then p_txt := p_txt || 'balance=' || (p_js #>> '{project,balance}') || ' '; end if;
+    if jsonb_array_length(p_js -> 'payments') <> 2 then p_txt := p_txt || 'payments-count '; end if;
+    if (p_js #>> '{payments,0,paid_amount}')::numeric <> 20000 or (p_js #>> '{payments,1,paid_amount}')::numeric <> 0 then p_txt := p_txt || 'paid-amounts '; end if;
+    if p_js ->> 'today' <> public.today_ist()::text then p_txt := p_txt || 'today '; end if;
+    if p_txt = '' then v_out := v_out || 'PASS 21a  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 21a portal shape: ' || p_txt || E'\n'; end if;
+
+    -- 21b. deliverables: hidden never shown, gallery link kept (http only)
+    p_txt := '';
+    if jsonb_array_length(p_js -> 'deliverables') <> 1 or p_js #>> '{deliverables,0,name}' <> 'Vis album' then p_txt := p_txt || 'deliverables '; end if;
+    if p_js #>> '{deliverables,0,gallery_url}' <> 'https://example.com/g' then p_txt := p_txt || 'gallery '; end if;
+    if p_js::text like '%Hidden cut%' then p_txt := p_txt || 'hidden-leak '; end if;
+    if p_txt = '' then v_out := v_out || 'PASS 21b  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 21b deliverables: ' || p_txt || E'\n'; end if;
+
+    -- 21c. requests: only portal-sourced rows (studio-logged notes stay private)
+    p_txt := '';
+    if jsonb_array_length(p_js -> 'requests') <> 0 or p_js::text like '%studio-only note%' then p_txt := p_txt || 'studio-request-shown '; end if;
+    if public.submit_portal_request(p_tok, 'photos', 'More haldi please', 'k21c') <> 'sent' then p_txt := p_txt || 'not-sent '; end if;
+    if jsonb_array_length(public.get_portal(p_tok, 'k21c') -> 'requests') <> 1 then p_txt := p_txt || 'request-missing '; end if;
+    if p_txt = '' then v_out := v_out || 'PASS 21c  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 21c requests: ' || p_txt || E'\n'; end if;
+
+    -- 21d. unknown, malformed, empty, null, disabled, rotated and cancelled tokens are all the same null
+    p_txt := '';
+    if public.get_portal(repeat('0', 32), 'k21d') is not null then p_txt := p_txt || 'unknown '; end if;
+    if public.get_portal('nope', 'k21d') is not null then p_txt := p_txt || 'malformed '; end if;
+    if public.get_portal('', 'k21d') is not null then p_txt := p_txt || 'empty '; end if;
+    if public.get_portal(null, 'k21d') is not null then p_txt := p_txt || 'null '; end if;
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    update public.project_private set portal_enabled = false where project_id = p_a;
+    reset role; set local role service_role;
+    if public.get_portal(p_tok, 'k21d') is not null then p_txt := p_txt || 'disabled-open '; end if;
+    if public.submit_portal_request(p_tok, 'photos', 'x', 'k21d') <> 'not_found' then p_txt := p_txt || 'disabled-submit '; end if;
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    update public.project_private set portal_enabled = true where project_id = p_a;
+    p_new := public.rotate_portal_token(p_a);
+    reset role; set local role service_role;
+    if p_new !~ '^[0-9a-f]{32}$' or p_new = p_tok then p_txt := p_txt || 'new-token-shape '; end if;
+    if public.get_portal(p_tok, 'k21d') is not null then p_txt := p_txt || 'old-token-works '; end if;
+    if public.get_portal(p_new, 'k21d') is null then p_txt := p_txt || 'new-token-dead '; end if;
+    reset role;
+    update public.projects set status = 'cancelled' where id = p_a;
+    set local role service_role;
+    if public.get_portal(p_new, 'k21d') is not null then p_txt := p_txt || 'cancelled-open '; end if;
+    reset role;
+    update public.projects set status = 'active' where id = p_a;
+    p_tok := p_new;
+    if p_txt = '' then v_out := v_out || 'PASS 21d  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 21d bad tokens: ' || p_txt || E'\n'; end if;
+
+    -- 21e. rotate and the enabled switch: owner/manager only
+    p_txt := '';
+    perform set_config('request.jwt.claims', json_build_object('sub', v_crew, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    begin perform public.rotate_portal_token(p_a); p_txt := p_txt || 'crew-rotated ';
+    exception when others then if sqlerrm <> 'project not found' then p_txt := p_txt || 'crew(' || sqlerrm || ') '; end if; end;
+    update public.project_private set portal_enabled = false where project_id = p_a;
+    reset role;
+    if not (select portal_enabled from public.project_private where project_id = p_a) then p_txt := p_txt || 'crew-disabled '; end if;
+    set local role anon;
+    perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+    begin perform public.rotate_portal_token(p_a); p_txt := p_txt || 'anon-rotated ';
+    exception when insufficient_privilege then null; when others then p_txt := p_txt || 'anon(' || sqlerrm || ') '; end;
+    reset role;
+    if p_txt = '' then v_out := v_out || 'PASS 21e  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 21e rotate/enable access: ' || p_txt || E'\n'; end if;
+
+    -- 21f. server-only: anon and authenticated cannot run either function; anon reads no table directly
+    p_txt := '';
+    foreach p_s in array array['public.get_portal(text,text)', 'public.submit_portal_request(text,text,text,text)', 'public._portal_allow(text,text,text)'] loop
+      if has_function_privilege('anon', p_s, 'execute') then p_txt := p_txt || 'anon-exec:' || p_s || ' '; end if;
+      if has_function_privilege('authenticated', p_s, 'execute') then p_txt := p_txt || 'auth-exec:' || p_s || ' '; end if;
+      if not has_function_privilege('service_role', p_s, 'execute') then p_txt := p_txt || 'service-lost:' || p_s || ' '; end if;
+      if exists (select 1 from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+                  where p.oid = p_s::regprocedure and a.grantee = 0) then p_txt := p_txt || 'public-exec:' || p_s || ' '; end if;
+    end loop;
+    foreach p_s in array array['public.project_private', 'public.projects', 'public.payments', 'public.payment_receipts', 'public.deliverables', 'public.client_requests', 'public.portal_rate_limits', 'public.studios', 'public.events'] loop
+      if has_table_privilege('anon', p_s, 'select') then p_txt := p_txt || 'anon-select:' || p_s || ' '; end if;
+    end loop;
+    if has_table_privilege('authenticated', 'public.portal_rate_limits', 'select') or has_table_privilege('authenticated', 'public.portal_rate_limits', 'insert') then p_txt := p_txt || 'auth-limits-table '; end if;
+    set local role anon;
+    begin perform public.get_portal(p_tok, 'x'); p_txt := p_txt || 'anon-called '; exception when insufficient_privilege then null; when others then p_txt := p_txt || 'anon-err(' || sqlerrm || ') '; end;
+    begin perform public.submit_portal_request(p_tok, 'photos', 'x', 'x'); p_txt := p_txt || 'anon-submitted '; exception when insufficient_privilege then null; when others then p_txt := p_txt || 'anon-err2(' || sqlerrm || ') '; end;
+    reset role;
+    if p_txt = '' then v_out := v_out || 'PASS 21f  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 21f server-only: ' || p_txt || E'\n'; end if;
+
+    -- 21g. submit outcomes
+    p_txt := '';
+    set local role service_role;
+    if public.submit_portal_request(p_tokb, 'banana', 'Unknown category', 'k21g') <> 'sent' then p_txt := p_txt || 'sent '; end if;
+    if public.submit_portal_request(repeat('0', 32), 'photos', 'x', 'k21g') <> 'not_found' then p_txt := p_txt || 'bad-token '; end if;
+    if public.submit_portal_request(p_tokb, 'photos', '   ', 'k21g') <> 'invalid' then p_txt := p_txt || 'blank '; end if;
+    if public.submit_portal_request(p_tokb, 'photos', repeat('a', 1001), 'k21g') <> 'invalid' then p_txt := p_txt || 'too-long '; end if;
+    if public.submit_portal_request(p_tokb, 'photos', repeat('a', 1000), 'k21g') <> 'sent' then p_txt := p_txt || 'exactly-1000 '; end if;
+    reset role;
+    if (select count(*) from public.client_requests where project_id = p_b and source = 'portal' and category = 'other' and description = 'Unknown category') <> 1 then p_txt := p_txt || 'not-other '; end if;
+    insert into public.client_requests (studio_id, project_id, category, description, source)
+      select v_studio, p_c, 'other', 'open ' || g, 'portal' from generate_series(1, 20) g;
+    set local role service_role;
+    if public.submit_portal_request(p_tokc, 'other', 'one too many', 'k21g') <> 'too_many_open' then p_txt := p_txt || 'open-cap '; end if;
+    reset role;
+    if p_txt = '' then v_out := v_out || 'PASS 21g  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 21g submit outcomes: ' || p_txt || E'\n'; end if;
+
+    -- 21h. rate limits: per key (read 120, submit 10) and per token (submit 10 a day); raw tokens never stored
+    p_txt := '';
+    set local role service_role;
+    for p_i in 1..120 loop perform public.get_portal(repeat('1', 32), 'k21h'); end loop;
+    if public.get_portal(repeat('1', 32), 'k21h') ->> 'rate_limited' is distinct from 'true' then p_txt := p_txt || 'read-121st '; end if;
+    if public.get_portal(repeat('1', 32), 'k21h-other') is not null then p_txt := p_txt || 'other-key-blocked '; end if;
+    for p_i in 1..10 loop
+      if public.submit_portal_request(repeat('2', 32), 'photos', 'x', 'k21s') <> 'not_found' then p_txt := p_txt || 'submit-early(' || p_i || ') '; exit; end if;
+    end loop;
+    if public.submit_portal_request(repeat('2', 32), 'photos', 'x', 'k21s') <> 'rate_limited' then p_txt := p_txt || 'submit-11th '; end if;
+    p_n := 0;
+    for p_i in 1..12 loop
+      if public.submit_portal_request(p_tokb, 'other', 'token limit ' || p_i, null) = 'rate_limited' then p_n := p_n + 1; end if;
+    end loop;
+    if p_n < 1 then p_txt := p_txt || 'token-limit-off '; end if;
+    reset role;
+    if exists (select 1 from public.portal_rate_limits where token_hash = p_tok or token_hash = p_tokb or key_hash like '%.%.%') then p_txt := p_txt || 'raw-token-stored '; end if;
+    if p_txt = '' then v_out := v_out || 'PASS 21h  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 21h rate limits: ' || p_txt || E'\n'; end if;
+
+    -- 21i. old log rows are purged on about 1% of calls (not every call)
+    p_txt := '';
+    insert into public.portal_rate_limits (kind, key_hash, token_hash, created_at) values ('read', 'old-key', 'old-hash', now() - interval '3 days');
+    set local role service_role;
+    perform public.get_portal(repeat('3', 32), 'k21i');
+    reset role;
+    if not exists (select 1 from public.portal_rate_limits where token_hash = 'old-hash') and random() < 0.5 then null; end if;
+    set local role service_role;
+    for p_i in 1..1200 loop perform public.get_portal(repeat('1', 32), 'k21h'); end loop;   -- key is over its limit: no rows added
+    reset role;
+    if exists (select 1 from public.portal_rate_limits where token_hash = 'old-hash') then p_txt := p_txt || 'old-row-kept-after-1200-calls '; end if;
+    if p_txt = '' then v_out := v_out || 'PASS 21i  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 21i purge: ' || p_txt || E'\n'; end if;
+
     reset role;
   end;
 

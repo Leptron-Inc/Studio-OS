@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CLIENT_REQUESTS, LEADS, MEMBERS, PROJECTS, ROLE_RATES, slotRate, splitInstalments } from "./demoData.ts";
+import { CLIENT_REQUESTS, LEADS, MEMBERS, PORTAL_NOTES, PORTAL_OFF, PROJECTS, ROLE_RATES, slotRate, splitInstalments } from "./demoData.ts";
 
 test("instalments are whole rupees and add up to the price", () => {
   for (const p of PROJECTS) {
@@ -86,4 +86,10 @@ test("demo deliverables and requests cover what Day 10 screens need", () => {
   assert.ok(CLIENT_REQUESTS.some((r) => r.status === "done" && r.source === "studio"));
   assert.ok(CLIENT_REQUESTS.some((r) => r.assignee === "Kiran Demo" && r.status === "pending"));
   assert.ok(CLIENT_REQUESTS.some((r) => r.assignee === null), "an unassigned request");
+});
+
+test("every demo client page note points at a real project, and the switched-off one is among them", () => {
+  for (const key of Object.keys(PORTAL_NOTES)) assert.ok(PROJECTS.some((p) => p.key === key), key);
+  assert.ok(PORTAL_OFF in PORTAL_NOTES);
+  assert.ok(PROJECTS.some((p) => p.status === "cancelled" && p.key in PORTAL_NOTES));
 });

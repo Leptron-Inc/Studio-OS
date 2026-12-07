@@ -19,3 +19,9 @@ export function quoteUrl(token: string): string | null {
   const base = appUrl();
   return base ? `${base}/q/${encodeURIComponent(token)}` : null;
 }
+
+/** /p/<token> (the client portal), or null if NEXT_PUBLIC_APP_URL isn't configured. */
+export function portalUrl(token: string): string | null {
+  const base = appUrl();
+  return base ? `${base}/p/${encodeURIComponent(token)}` : null;
+}

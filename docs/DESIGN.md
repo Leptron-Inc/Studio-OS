@@ -147,3 +147,4 @@ What exists is the stock shadcn / tw-animate-css fade and zoom on dialogs, sheet
 - Post-production board and Client requests pages are not built (Day 10); the nav links lead to the 404 page.
 - Team rows switch to the single-line layout from 1280px; between 768 and 1280 they wrap.
 - Day 10: Post-production is a table only (no board view yet). Cards below 1280px, a table row from 1280px. Deliverable status labels follow the PRD (Not started, Editing, Review, Ready) and map to the enum values in the database.
+- Day 11: the client portal (/p) uses the Fraunces serif for headings (loaded by the /p, /q and /e layouts only), soft grey cards with white subcards, a lime capsule progress bar and one primary action (Pay with UPI). One column up to 576px, centred beyond that. Finances has three tabs (By project, Company expenses, All transactions) under the stat tiles, with a segmented period bar that scrolls sideways on phones.

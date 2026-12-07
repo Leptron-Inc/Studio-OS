@@ -1,4 +1,6 @@
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Heart } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { firstName } from "../format";
@@ -7,8 +9,9 @@ import { PayAdvance } from "./PayAdvance";
 
 /**
  * After acceptance (right away, and on every later visit). Says the studio will
- * confirm once they receive the advance; never says "paid". The client portal
- * link is hidden until /p exists (Day 11).
+ * confirm once they receive the advance; never says "paid". "Your wedding page"
+ * links to the client portal, only while the studio has it switched on (the quote
+ * RPC returns no portal_token otherwise).
  */
 export function BookedView({
   data,
@@ -25,6 +28,7 @@ export function BookedView({
   const due = advance ? Math.max(0, advance.amount - advance.paid_amount) : 0;
   const settled = !advance || advance.status === "paid" || advance.status === "waived" || due === 0;
   const name = firstName(data.client);
+  const portalHref = data.portal_token && /^[0-9a-f]{32}$/.test(data.portal_token) ? `/p/${data.portal_token}` : null;
 
   return (
     <section className="flex flex-col gap-6">
@@ -53,6 +57,14 @@ export function BookedView({
             {studio.name} will confirm your booking once they receive the advance of {formatMoney(due)}.
           </p>
         </>
+      )}
+      {portalHref && (
+        <div className="flex flex-col items-center gap-2 text-center">
+          <a href={portalHref} className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-12 text-base")}>
+            <Heart /> Your wedding page
+          </a>
+          <p className="text-sm text-muted-foreground">Your schedule, payments and photos will all be here. Save this link.</p>
+        </div>
       )}
       {advance && settled && (
         <p className="rounded-2xl bg-status-green px-5 py-4 text-center text-sm text-status-green-fg">

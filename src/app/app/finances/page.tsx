@@ -1,69 +1,114 @@
 import type { Metadata } from "next";
-import { HandCoins, Receipt, Scale, TriangleAlert, Wallet } from "lucide-react";
+import Link from "next/link";
+import { Download, HandCoins, Receipt, Scale, TriangleAlert, Wallet } from "lucide-react";
 import { PageHeader } from "@/components/app/PageHeader";
 import { NumberedPagination } from "@/components/app/NumberedPagination";
 import { SegmentedLinks } from "@/components/app/SegmentedLinks";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatTile } from "@/components/app/StatTile";
-import { ReceiptsTable } from "@/features/finances/components/ReceiptsTable";
+import { ByProjectTable } from "@/features/finances/components/ByProjectTable";
+import { CompanyExpensesPanel } from "@/features/finances/components/CompanyExpensesPanel";
+import { PeriodBar } from "@/features/finances/components/PeriodBar";
 import { RingChart } from "@/features/finances/components/RingChart";
-import { loadFinances, PAGE_SIZE } from "@/features/finances/queries";
-import { parseRange, RANGE_LABELS, RANGES } from "@/features/finances/ranges";
+import { TransactionsTable } from "@/features/finances/components/TransactionsTable";
+import { loadByProject, loadCompanyExpenses, loadSummary, loadTransactions, PAGE_SIZE } from "@/features/finances/queries";
+import { parseCustom, parseRange } from "@/features/finances/ranges";
+import { financeHref, parseTab, TAB_LABELS, TABS } from "@/features/finances/url";
 import { CATEGORY_LABELS } from "@/features/projects/money/schemas";
+import { todayIST } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Finances" };
 
 export default async function FinancesPage({ searchParams }: PageProps<"/app/finances">) {
   const sp = await searchParams;
+  const tab = parseTab(sp.tab);
+  const custom = parseCustom(sp.from, sp.to);
+  // "custom" without a valid pair of dates shows the date form and the numbers for this month
   const range = parseRange(sp.range);
   const pageRaw = Number(Array.isArray(sp.page) ? sp.page[0] : sp.page);
   const page = Number.isInteger(pageRaw) && pageRaw > 0 ? pageRaw : 1;
-  const d = await loadFinances(range, page);
-  const spend = d.expenses;
+  const filter = { range, custom };
+  const today = todayIST();
+
+  const summary = await loadSummary(filter);
+  const pageParams: Record<string, string> = {};
+  if (tab !== "projects") pageParams.tab = tab;
+  if (range !== "month") pageParams.range = range;
+  if (range === "custom" && custom) Object.assign(pageParams, { from: custom.from, to: custom.to });
+
+  const [projects, company, tx] = await Promise.all([
+    tab === "projects" ? loadByProject(filter) : null,
+    tab === "company" ? loadCompanyExpenses(filter, page) : null,
+    tab === "transactions" ? loadTransactions(filter, page) : null,
+  ]);
 
   return (
     <>
-      <PageHeader title="Finances" description={d.bounds.label} />
+      <PageHeader
+        title="Finances"
+        description={summary.bounds.label}
+        actions={
+          <Link href={financeHref("/app/finances/export", { tab, range, custom })} prefetch={false} className={cn(buttonVariants({ variant: "outline" }))} data-testid="export-csv">
+            <Download />
+            Export CSV
+          </Link>
+        }
+      />
       <div className="mb-3">
-        <SegmentedLinks
-          label="Period"
-          items={RANGES.map((r) => ({ label: r === "fy" ? "This FY" : RANGE_LABELS[r], href: r === "month" ? "/app/finances" : `/app/finances?range=${r}`, active: r === range }))}
-        />
+        <PeriodBar tab={tab} range={range} custom={custom} today={today} />
       </div>
       <div className="flex flex-col gap-3">
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-          <StatTile icon={Wallet} label="Received" value={formatMoney(d.received)} />
-          <StatTile icon={HandCoins} label="Balance due" value={formatMoney(d.balanceDue)} />
-          <StatTile icon={TriangleAlert} label="Overdue" value={formatMoney(d.overdue)} />
-          <StatTile icon={Receipt} label="Expenses" value={formatMoney(d.expenses)} />
-          <StatTile icon={Scale} label="Net (cash)" value={formatMoney(d.net)} />
+          <StatTile icon={Wallet} label="Received" value={formatMoney(summary.received)} />
+          <StatTile icon={HandCoins} label="Balance due" value={formatMoney(summary.balanceDue)} />
+          <StatTile icon={TriangleAlert} label="Overdue" value={formatMoney(summary.overdue)} />
+          <StatTile icon={Receipt} label="Expenses" value={formatMoney(summary.expenses)} />
+          <StatTile icon={Scale} label="Net (cash)" value={formatMoney(summary.net)} />
         </div>
         <p className="px-1 text-xs text-muted-foreground">
-          Net = received − expenses − crew payouts marked paid, for the period. Balance due and overdue are as of today, for active projects.
+          Net = received − expenses (project and company) − crew payouts marked paid, for the period. Balance due and overdue are as of today, for active projects.
+          A project&apos;s own Profit card covers that project&apos;s whole life, so it will differ.
         </p>
         <Card>
           <CardContent className="gap-4">
             <div className="flex flex-col gap-0.5">
               <span className="text-sm font-medium text-muted-foreground">Expenses by category</span>
-              <span className="text-2xl font-medium tracking-tight tabular-nums">{formatMoney(spend)}</span>
+              <span className="text-2xl font-medium tracking-tight tabular-nums">{formatMoney(summary.expenses)}</span>
             </div>
             <RingChart
-              segments={d.ring}
-              total={spend}
+              segments={summary.ring}
+              total={summary.expenses}
               labelFor={(k) => (k === "everything_else" ? "Everything else" : (CATEGORY_LABELS[k] ?? k))}
               emptyText="No expenses in this period."
             />
           </CardContent>
         </Card>
+        <SegmentedLinks
+          label="Finance tabs"
+          items={TABS.map((t) => ({ label: TAB_LABELS[t], href: financeHref("/app/finances", { tab: t, range, custom }), active: t === tab }))}
+        />
         <Card>
           <CardContent className="gap-3">
-            <div className="flex flex-col gap-0.5">
-              <span className="text-sm font-medium text-muted-foreground">Money received</span>
-              <span className="text-sm">{d.receiptCount} {d.receiptCount === 1 ? "transaction" : "transactions"}</span>
-            </div>
-            <ReceiptsTable rows={d.receipts} />
-            <NumberedPagination basePath="/app/finances" page={d.page} total={d.receiptCount} pageSize={PAGE_SIZE} params={range === "month" ? {} : { range }} />
+            {projects && <ByProjectTable rows={projects} />}
+            {company && (
+              <>
+                <p className="text-sm text-muted-foreground">
+                  {company.count} {company.count === 1 ? "expense" : "expenses"} · {formatMoney(company.total)} in this period
+                </p>
+                <CompanyExpensesPanel rows={company.rows} today={today} />
+                <NumberedPagination basePath="/app/finances" page={page} total={company.count} pageSize={PAGE_SIZE} params={pageParams} />
+              </>
+            )}
+            {tx && (
+              <>
+                <p className="text-sm text-muted-foreground">{tx.count} {tx.count === 1 ? "transaction" : "transactions"}</p>
+                <TransactionsTable rows={tx.rows} />
+                <NumberedPagination basePath="/app/finances" page={page} total={tx.count} pageSize={PAGE_SIZE} params={pageParams} />
+              </>
+            )}
           </CardContent>
         </Card>
       </div>

@@ -182,3 +182,28 @@ export function paymentScreenshotToStudio(
     ),
   );
 }
+
+/** Couple → studio, from the client portal: the screenshot of an instalment they paid (or ask how to pay). */
+export function portalPaymentToStudio(
+  studio: StudioRef & { whatsapp: Phone },
+  p: { project: string; client_name?: string | null; instalment: string; amount: number },
+  hasUpi: boolean,
+) {
+  return waLink(
+    studio.whatsapp,
+    lines(
+      `Hi ${studio.name}${p.client_name ? `, this is ${p.client_name.trim()}` : ""}.`,
+      hasUpi
+        ? `Sharing the screenshot of the ${p.instalment} payment of ${formatMoney(p.amount)} for "${p.project}".`
+        : `How can we pay the ${p.instalment} of ${formatMoney(p.amount)} for "${p.project}"?`,
+    ),
+  );
+}
+
+/** Couple → studio, from the client portal footer. */
+export function portalHelloToStudio(studio: StudioRef & { whatsapp: Phone }, p: { project: string; client_name?: string | null }) {
+  return waLink(
+    studio.whatsapp,
+    lines(`Hi ${studio.name}${p.client_name ? `, this is ${p.client_name.trim()}` : ""}.`, `A question about "${p.project}":`),
+  );
+}

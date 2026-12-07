@@ -1,7 +1,10 @@
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { createClient } from "@supabase/supabase-js";
+import type { Database } from "../src/lib/database.types.ts";
 import { LOGINS, DEMO_PORT, type DemoRole } from "./demoConfig.ts";
+import { PORTAL_NOTES, PROJECTS } from "./demoData.ts";
 import { assertLocalCliArgs, ENV_FILE, loadLocalEnv, parseEnv, validateLocalEnv } from "./localGuard.ts";
 import { printLogins, seedDemo } from "./seed-demo.ts";
 import { demoLinkFor } from "./demoLink.ts";
@@ -104,8 +107,27 @@ async function main(): Promise<void> {
       console.log("One-time link: open it once in any browser on this machine. Needs `npm run demo:dev` running.");
       break;
     }
+    case "portal": {
+      // Client page links for the demo weddings. Open them signed out (a private window).
+      const env = loadLocalEnv();
+      const db = createClient<Database>(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+      const { data: projects, error } = await db.from("projects").select("id, name");
+      if (error) throw new Error(error.message);
+      const { data: priv } = await db.from("project_private").select("project_id, portal_token, portal_enabled");
+      const byId = new Map((priv ?? []).map((p) => [p.project_id, p]));
+      for (const [key, note] of Object.entries(PORTAL_NOTES)) {
+        const spec = PROJECTS.find((p) => p.key === key);
+        const proj = (projects ?? []).find((p) => p.name === spec?.name);
+        const pp = proj ? byId.get(proj.id) : undefined;
+        if (pp) console.log(`${spec?.name}
+  http://localhost:${DEMO_PORT}/p/${pp.portal_token}${pp.portal_enabled ? "" : "  (switched off)"}
+  ${note}`);
+      }
+      console.log("Open these in a private window, signed out. Bad link: http://localhost:" + DEMO_PORT + "/p/" + "0".repeat(32));
+      break;
+    }
     default:
-      console.log("Usage: node scripts/demo.ts <start|reset|seed|stop|dev|login|link [owner|manager|crew1|crew2]>");
+      console.log("Usage: node scripts/demo.ts <start|reset|seed|stop|dev|login|portal|link [owner|manager|crew1|crew2]>");
       process.exitCode = 1;
   }
 }

@@ -9,11 +9,19 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/app/quotes/[id]/pdf": ["./src/features/quotes/pdf/fonts/*.ttf"],
   },
-  // Quote links carry a secret token: never index them, never leak it as a referrer.
+  // Quote and portal links carry a secret token: never index them, never leak it as a referrer.
   async headers() {
     return [
       {
         source: "/q/:path*",
+        headers: [
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          { key: "Cache-Control", value: "private, no-store" },
+        ],
+      },
+      {
+        source: "/p/:path*",
         headers: [
           { key: "Referrer-Policy", value: "no-referrer" },
           { key: "X-Robots-Tag", value: "noindex, nofollow" },

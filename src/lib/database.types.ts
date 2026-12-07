@@ -575,6 +575,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"portal_rate_limits": {
+                  Row: {
+                    "created_at": string,"id": number,"key_hash": string | null,"kind": string,"token_hash": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: never,"key_hash"?: string | null,"kind": string,"token_hash": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: never,"key_hash"?: string | null,"kind"?: string,"token_hash"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"profiles": {
                   Row: {
                     "avatar_url": string | null,"created_at": string,"email": string | null,"full_name": string | null,"id": string,"phone": string | null
@@ -591,14 +605,14 @@ isOneToOne: false
                   ]
                 },"project_private": {
                   Row: {
-                    "notes": string | null,"portal_token": string,"project_id": string,"studio_id": string,"total_amount": number
+                    "notes": string | null,"portal_enabled": boolean,"portal_token": string,"portal_token_rotated_at": string | null,"project_id": string,"studio_id": string,"total_amount": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "notes"?: string | null,"portal_token"?: string,"project_id": string,"studio_id": string,"total_amount"?: number
+                    "notes"?: string | null,"portal_enabled"?: boolean,"portal_token"?: string,"portal_token_rotated_at"?: string | null,"project_id": string,"studio_id": string,"total_amount"?: number
                   }
                   Update: {
-                    "notes"?: string | null,"portal_token"?: string,"project_id"?: string,"studio_id"?: string,"total_amount"?: number
+                    "notes"?: string | null,"portal_enabled"?: boolean,"portal_token"?: string,"portal_token_rotated_at"?: string | null,"project_id"?: string,"studio_id"?: string,"total_amount"?: number
                   }
                   Relationships: [
                     {
@@ -872,6 +886,9 @@ isOneToOne: false
             "_convert_quote":
 { Args: { "p_quote_id": string }; Returns: string
                            },
+"_portal_allow":
+{ Args: { "p_key": string,"p_kind": string,"p_token": string }; Returns: boolean
+                           },
 "accept_quote":
 { Args: { "p_expected_total": number,"p_name": string,"p_token": string }; Returns: Json
                            },
@@ -910,7 +927,7 @@ isOneToOne: false
 { Args: { "a_end": string,"a_project": string,"a_start": string,"b_end": string,"b_project": string,"b_start": string }; Returns: boolean
                            },
 "get_portal":
-{ Args: { "p_token": string }; Returns: Json
+{ Args: { "p_client_key"?: string,"p_token": string }; Returns: Json
                            },
 "get_public_quote":
 { Args: { "p_token": string }; Returns: Json
@@ -956,6 +973,9 @@ isOneToOne: false
 "resolve_client_request":
 { Args: { "p_done": boolean,"p_id": string }; Returns: boolean
                            },
+"rotate_portal_token":
+{ Args: { "p_project": string }; Returns: string
+                           },
 "save_payment_schedule":
 { Args: { "p_project_id": string,"p_rows": Json }; Returns: undefined
                            },
@@ -978,7 +998,7 @@ isOneToOne: false
 { Args: { "p_city"?: string,"p_client_key"?: string,"p_email"?: string,"p_message"?: string,"p_name": string,"p_phone": string,"p_slug": string,"p_wedding_date"?: string }; Returns: string
                            },
 "submit_portal_request":
-{ Args: { "p_category": string,"p_description": string,"p_token": string }; Returns: boolean
+{ Args: { "p_category": string,"p_client_key"?: string,"p_description": string,"p_token": string }; Returns: string
                            },
 "today_ist":
 { Args: Record<PropertyKey, never>; Returns: string

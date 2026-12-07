@@ -57,3 +57,7 @@ printf 'v14.8' > supabase/.temp/rest-version
 ```
 
 Check which tags exist with `docker manifest inspect public.ecr.aws/supabase/postgrest:v14.8`. This changes only the local Docker image, never production.
+
+## Client portal links
+
+`npm run demo:portal` prints the client page link of the demo weddings (open them in a private window, signed out), with a note on what each shows: part-paid, overdue, fully paid, a switched-off page and a cancelled project. Needs `npm run demo:dev` running. Run `npm run demo:reset` once after pulling Day 11 so the seed switches one page off.

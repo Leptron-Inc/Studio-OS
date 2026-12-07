@@ -4,6 +4,7 @@ import { chromium, type Browser } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../src/lib/database.types.ts";
 import { DEMO_PORT, LOGINS, type DemoRole } from "./demoConfig.ts";
+import { PROJECTS } from "./demoData.ts";
 import { loadLocalEnv } from "./localGuard.ts";
 import { localSessionCookies } from "./session.ts";
 
@@ -36,6 +37,10 @@ async function targets(): Promise<{ money: Target[]; other: Target[]; projectId:
     { name: "finances-quarter", url: "/app/finances?range=quarter" },
     { name: "finances-fy", url: "/app/finances?range=fy" },
     { name: "finances-all", url: "/app/finances?range=all" },
+    { name: "finances-company", url: "/app/finances?tab=company&range=all" },
+    { name: "finances-transactions", url: "/app/finances?tab=transactions&range=fy" },
+    { name: "finances-last-fy", url: "/app/finances?range=last_fy" },
+    { name: "finances-custom", url: "/app/finances?range=custom" },
     { name: "project-payments", url: `/app/projects/${pid}/payments` },
     { name: "project-expenses", url: `/app/projects/${pid}/expenses` },
     { name: "enquiries", url: "/app/enquiries" },
@@ -102,13 +107,45 @@ async function run(browser: Browser, role: DemoRole, list: Target[], width: numb
   await context.close();
 }
 
+/** Signed-out visits to the client portal (a fresh context, no cookies) at three widths, plus the not-found cases. */
+async function portalShots(browser: Browser, rows: Row[]): Promise<void> {
+  const env = loadLocalEnv();
+  const db = createClient<Database>(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+  const { data: projects } = await db.from("projects").select("id, name");
+  const { data: priv } = await db.from("project_private").select("project_id, portal_token");
+  const token = (key: string): string | undefined => {
+    const name = PROJECTS.find((p) => p.key === key)?.name;
+    const id = projects?.find((p) => p.name === name)?.id;
+    return priv?.find((x) => x.project_id === id)?.portal_token;
+  };
+  const list: Target[] = [
+    ...(["p1", "p5", "p6", "p7", "p8", "p9", "p11"] as const).flatMap((k) => (token(k) ? [{ name: `portal-${k}`, url: `/p/${token(k)}` }] : [])),
+    { name: "portal-bad", url: `/p/${"0".repeat(32)}` },
+  ];
+  for (const width of [390, 1024, 1440]) {
+    const context = await browser.newContext({ viewport: { width, height: 900 }, isMobile: width < 500, hasTouch: width < 500 });
+    for (const t of list) {
+      const page = await context.newPage();
+      const pageErrors: string[] = [];
+      page.on("pageerror", (e) => pageErrors.push(e.message.slice(0, 200)));
+      const res = await page.goto(BASE + t.url, { waitUntil: "networkidle", timeout: 120_000 });
+      const text = await page.locator("body").innerText().catch(() => "");
+      const shot = `anon-${width}-${t.name}.png`;
+      await page.screenshot({ path: path.join(OUT, shot), fullPage: true });
+      rows.push({ role: "anon", name: t.name, url: t.name.startsWith("portal-bad") ? "/p/<bad>" : "/p/<token>", status: res?.status() ?? null, finalUrl: "", showsMoney: MONEY.test(text), notFoundPage: /doesn.t work/.test(text), pageErrors, consoleErrors: [], shot });
+      await page.close();
+    }
+    await context.close();
+  }
+}
+
 async function main(): Promise<void> {
   fs.mkdirSync(OUT, { recursive: true });
   const { money, other } = await targets();
   const all = [...other, ...money];
   const rows: Row[] = [];
   const browser = await chromium.launch();
-  const key = ["/app", "/app/enquiries", "/app/projects", "/app/calendar", "/app/team", "/app/finances", "/app/settings/studio"];
+  const key = ["/app", "/app/enquiries", "/app/projects", "/app/calendar", "/app/team", "/app/finances", "/app/finances?tab=company&range=all", "/app/finances?tab=transactions&range=fy", "/app/settings/studio"];
   const pick = (urls: string[]) => all.filter((t) => urls.includes(t.url));
   await run(browser, "owner", all, 1440, rows);
   await run(browser, "owner", all.filter((t) => !t.name.startsWith("project-") || ["project-overview", "project-payments", "project-crew", "project-deliverables", "project-footage", "project-requests"].includes(t.name)), 390, rows);
@@ -117,6 +154,7 @@ async function main(): Promise<void> {
   await run(browser, "crew1", all, 1440, rows);
   await run(browser, "crew1", pick(["/app", "/app/calendar", "/app/projects", "/app/post-production", "/app/requests"]), 390, rows);
   await run(browser, "crew2", pick(["/app", "/app/calendar", "/app/finances", "/app/post-production", "/app/requests"]), 1440, rows);
+  await portalShots(browser, rows);
   for (const [w, label] of [[1440, "login-1440"], [390, "login-390"]] as const) {
     const ctx = await browser.newContext({ viewport: { width: w, height: 900 } });
     const page = await ctx.newPage();

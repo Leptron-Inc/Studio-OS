@@ -199,3 +199,17 @@ export function slotRate(role: string, day: DayType): number {
   if (!r) throw new Error(`unknown role ${role}`);
   return r[day];
 }
+
+/** Which demo project has its client page switched off (the "this link doesn't work" case). */
+export const PORTAL_OFF = "p9";
+
+/** What each demo client page shows, for `npm run demo:portal`. */
+export const PORTAL_NOTES: Record<string, string> = {
+  p1: "adv + middle paid, one receipt voided, next instalment to pay",
+  p5: "advance part-paid: UPI amount is the part still owing",
+  p6: "nothing paid, advance overdue (red)",
+  p7: "partial middle payment, hidden deliverable, portal requests",
+  p8: "everything paid, completed",
+  p9: "client page switched OFF: friendly not-found",
+  p11: "cancelled project: friendly not-found",
+};

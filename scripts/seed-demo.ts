@@ -8,7 +8,7 @@ import type { Database } from "../src/lib/database.types.ts";
 import { addDays, istStamp, minusMinutes, todayIST } from "./dates.ts";
 import { DEMO_SLUG, DEMO_STUDIO_NAME, LOGINS, type DemoRole } from "./demoConfig.ts";
 import {
-  CLIENT_REQUESTS, DELIVERABLE_PRICES, LEADS, MEMBERS, PACKAGES, PROJECTS, ROLE_RATES, SERVICE_PRICES,
+  CLIENT_REQUESTS, DELIVERABLE_PRICES, PORTAL_OFF, LEADS, MEMBERS, PACKAGES, PROJECTS, ROLE_RATES, SERVICE_PRICES,
   slotRate, splitInstalments, type Ev, type PayState, type ProjectSpec,
 } from "./demoData.ts";
 import { assertLocalCliArgs, assertLocalSupabase, loadLocalEnv, type LocalEnv } from "./localGuard.ts";
@@ -279,6 +279,9 @@ export async function seedDemo(env: LocalEnv, log: Log = console.log): Promise<{
     if (p.key === "p5") await pay(p, pays[0].id, "demo-p5-adv-2", recent, 50000);
   }
   log("Payment schedules and receipts created (including voided ones).");
+
+  // The client page of one finished wedding is switched off, to show the "doesn't work" state
+  await upd(db, "project_private", { portal_enabled: false }, { project_id: projectId[PORTAL_OFF] });
 
   // ---------- 8. expenses -------------------------------------------------
   const expenseRows: object[] = [];
