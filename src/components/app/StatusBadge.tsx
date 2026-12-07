@@ -52,7 +52,7 @@ function humanize(s: string) {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
-export function StatusBadge({ status, className }: { status: string; className?: string }) {
+export function StatusBadge({ status, className, label }: { status: string; className?: string; label?: string }) {
   const def = TONES[status] ?? { tone: "grey" as Tone };
   return (
     <span
@@ -62,7 +62,7 @@ export function StatusBadge({ status, className }: { status: string; className?:
         className,
       )}
     >
-      {def.label ?? humanize(status)}
+      {label ?? def.label ?? humanize(status)}
     </span>
   );
 }

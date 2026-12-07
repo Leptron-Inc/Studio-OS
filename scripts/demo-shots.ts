@@ -111,12 +111,12 @@ async function main(): Promise<void> {
   const key = ["/app", "/app/enquiries", "/app/projects", "/app/calendar", "/app/team", "/app/finances", "/app/settings/studio"];
   const pick = (urls: string[]) => all.filter((t) => urls.includes(t.url));
   await run(browser, "owner", all, 1440, rows);
-  await run(browser, "owner", all.filter((t) => !t.name.startsWith("project-") || ["project-overview", "project-payments", "project-crew"].includes(t.name)), 390, rows);
+  await run(browser, "owner", all.filter((t) => !t.name.startsWith("project-") || ["project-overview", "project-payments", "project-crew", "project-deliverables", "project-footage", "project-requests"].includes(t.name)), 390, rows);
   await run(browser, "owner", pick(key), 1024, rows);
-  await run(browser, "manager", pick(["/app", "/app/finances", "/app/projects", "/app/team"]), 1440, rows);
+  await run(browser, "manager", pick(["/app", "/app/finances", "/app/projects", "/app/team", "/app/post-production", "/app/requests"]), 1440, rows);
   await run(browser, "crew1", all, 1440, rows);
-  await run(browser, "crew1", pick(["/app", "/app/calendar", "/app/projects"]), 390, rows);
-  await run(browser, "crew2", pick(["/app", "/app/calendar", "/app/finances"]), 1440, rows);
+  await run(browser, "crew1", pick(["/app", "/app/calendar", "/app/projects", "/app/post-production", "/app/requests"]), 390, rows);
+  await run(browser, "crew2", pick(["/app", "/app/calendar", "/app/finances", "/app/post-production", "/app/requests"]), 1440, rows);
   for (const [w, label] of [[1440, "login-1440"], [390, "login-390"]] as const) {
     const ctx = await browser.newContext({ viewport: { width: w, height: 900 } });
     const page = await ctx.newPage();

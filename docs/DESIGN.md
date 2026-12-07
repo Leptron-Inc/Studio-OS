@@ -146,3 +146,4 @@ What exists is the stock shadcn / tw-animate-css fade and zoom on dialogs, sheet
 - Enquiries board shows the current page only (50 rows, same filters) and has no drag and drop: status changes stay in the drawer.
 - Post-production board and Client requests pages are not built (Day 10); the nav links lead to the 404 page.
 - Team rows switch to the single-line layout from 1280px; between 768 and 1280 they wrap.
+- Day 10: Post-production is a table only (no board view yet). Cards below 1280px, a table row from 1280px. Deliverable status labels follow the PRD (Not started, Editing, Review, Ready) and map to the enum values in the database.

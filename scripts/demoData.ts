@@ -80,6 +80,9 @@ export type ProjectSpec = {
   payouts: "none" | "pending" | "paid" | "mixed";
   dels: string[];                 // deliverable type names
   delStatus?: Record<string, DelStatus>;
+  delDue?: Record<string, number>;      // due date as days from today (overrides the type's turnaround)
+  delAssign?: Record<string, string>;   // team member name (default: the two editors, alternating)
+  delHidden?: string[];                 // not visible to the client
   unpaidAdvanceDue?: boolean;
 };
 
@@ -89,7 +92,8 @@ const GARDEN = "Sample Garden Lawns";
 export const PROJECTS: ProjectSpec[] = [
   { key: "p1", name: "Asha & Ravi Sample Wedding", client: "Asha Sample", partner: "Ravi Sample", city: "Jaipur", type: "wedding", status: "active", price: 480000, booked: -40, quote: true, pay: "adv+mid", voidDemo: true,
     events: [ev("Mehendi", 0, "mehendi", GARDEN, "Jaipur"), ev("Haldi", 1, "haldi", GARDEN, "Jaipur"), ev("Sangeet", 2, "sangeet", PALACE, "Jaipur"), ev("Wedding", 3, "wedding", PALACE, "Jaipur"), ev("Reception", 3, "reception", PALACE, "Jaipur")],
-    expenses: [], payouts: "none", dels: ["Edited Photos", "Highlight Film", "Teaser / Reel", "Album"] },
+    expenses: [], payouts: "none", dels: ["Edited Photos", "Highlight Film", "Teaser / Reel", "Album"],
+    delStatus: { "Teaser / Reel": "in_progress" }, delDue: { "Teaser / Reel": 12, "Edited Photos": 30 }, delAssign: { "Teaser / Reel": "Mohan Sample" } },
   { key: "p2", name: "Meera & Karan Example Wedding", client: "Meera Example", partner: "Karan Example", city: "Udaipur", type: "wedding", status: "active", price: 390000, booked: -30, pay: "adv",
     events: [ev("Haldi", 2, "haldi", "Demo Lake View Hotel", "Udaipur"), ev("Wedding", 41, "wedding", "Demo Lake View Hotel", "Udaipur"), ev("Reception", 41, "reception", "Demo Lake View Hotel", "Udaipur")],
     expenses: [], payouts: "none", dels: ["Edited Photos", "Highlight Film", "Album"] },
@@ -109,7 +113,9 @@ export const PROJECTS: ProjectSpec[] = [
     events: [ev("Pre-wedding Shoot", -26, "prewedding", "Demo Fort Grounds", "Jaipur"), ev("Haldi", -20, "haldi", GARDEN, "Jaipur"), ev("Wedding", -19, "wedding", PALACE, "Jaipur"), ev("Reception", -19, "reception", PALACE, "Jaipur")],
     expenses: [["travel", 14500, -26, "Cab and fuel (demo)"], ["food", 6200, -19, "Crew meals (demo)"], ["equipment", 9800, -21, "Battery rental (demo)"]],
     payouts: "pending", dels: ["Edited Photos", "Highlight Film", "Teaser / Reel", "Album"],
-    delStatus: { "Teaser / Reel": "in_progress", "Edited Photos": "in_progress", "Highlight Film": "not_started", Album: "not_started" } },
+    delStatus: { "Teaser / Reel": "in_progress", "Edited Photos": "in_progress", "Highlight Film": "review", Album: "not_started" },
+    delDue: { "Edited Photos": -3, "Teaser / Reel": 0, "Highlight Film": 5, Album: 40 },
+    delAssign: { "Edited Photos": "Kiran Demo", "Teaser / Reel": "Mohan Sample" }, delHidden: ["Album"] },
   { key: "p8", name: "Sana & Imran Testcase Wedding", client: "Sana Testcase", partner: "Imran Testcase", city: "Mumbai", type: "wedding", status: "completed", price: 510000, booked: -150, quote: true, pay: "all", voidDemo: true,
     events: [ev("Pre-wedding Shoot", -76, "prewedding", "Demo Marine Drive", "Mumbai"), ev("Mehendi", -71, "mehendi", "Sample Banquet Hall", "Mumbai"), ev("Sangeet", -70, "sangeet", "Sample Banquet Hall", "Mumbai"), ev("Wedding", -69, "wedding", "Sample Banquet Hall", "Mumbai"), ev("Reception", -69, "reception", "Sample Banquet Hall", "Mumbai")],
     expenses: [["travel", 12000, -76, "Locations scouting (demo)"], ["album", 22000, -30, "Album printing (demo)"], ["food", 8400, -69, "Crew meals (demo)"]],
@@ -129,13 +135,14 @@ export const PROJECTS: ProjectSpec[] = [
   { key: "p13", name: "Rohit & Sneha Demo Engagement", client: "Sneha Demo", partner: "Rohit Demo", city: "Pune", type: "engagement", status: "active", price: 85000, booked: -30, pay: "adv",
     events: [ev("Engagement", -8, "engagement", "Example Rooftop Lounge", "Pune")],
     expenses: [["food", 2500, -8, "Crew meals (demo)"]], payouts: "pending", dels: ["Edited Photos", "Teaser / Reel"],
-    delStatus: { "Teaser / Reel": "in_progress", "Edited Photos": "not_started" } },
+    delStatus: { "Teaser / Reel": "in_progress", "Edited Photos": "not_started" },
+    delDue: { "Edited Photos": -2, "Teaser / Reel": 4 }, delAssign: { "Edited Photos": "Kiran Demo" } },
   { key: "p14", name: "Nisha & Sunil Placeholder Wedding", client: "Nisha Placeholder", partner: "Sunil Placeholder", city: "Delhi", type: "wedding", status: "completed", price: 310000, booked: -330, pay: "all",
     events: [ev("Wedding", -215, "wedding", GARDEN, "Delhi"), ev("Reception", -214, "reception", GARDEN, "Delhi")],
     expenses: [["equipment", 15000, -216, "Lighting rental (demo)"], ["food", 5200, -215, "Crew meals (demo)"]], payouts: "paid", dels: ["Edited Photos", "Highlight Film"] },
   { key: "p15", name: "Priya Example Baby Shoot Series", client: "Priya Example", partner: "", city: "Mumbai", type: "other", status: "active", price: 60000, booked: -70, pay: "adv+mid",
     events: [ev("Session 1", -63, "session", "Demo Studio Floor", "Mumbai"), ev("Session 2", -56, "session", "Demo Studio Floor", "Mumbai"), ev("Session 3", -33, "session", "Demo Studio Floor", "Mumbai"), ev("Session 4", -27, "session", "Demo Studio Floor", "Mumbai"), ev("Session 5", -14, "session", "Demo Studio Floor", "Mumbai"), ev("Session 6", -5, "session", "Demo Studio Floor", "Mumbai")],
-    expenses: [["other", 3500, -33, "Props (demo)"]], payouts: "mixed", dels: ["Edited Photos", "Album"], delStatus: { "Edited Photos": "in_progress", Album: "not_started" } },
+    expenses: [["other", 3500, -33, "Props (demo)"]], payouts: "mixed", dels: ["Edited Photos", "Album"], delStatus: { "Edited Photos": "in_progress", Album: "not_started" }, delDue: { "Edited Photos": -6, Album: 20 } },
 ];
 
 export type LeadStatus = "new" | "contacted" | "quoted" | "won" | "lost";
@@ -165,11 +172,14 @@ export const LEADS: LeadSpec[] = [
   { name: "Tanvi Demo", partner: "Uday Demo", city: "Kochi", ageDays: 160, status: "lost", source: "other", weddingOff: -10, budget: 150000, eventsNote: "Wedding", phone: "+12025550141", email: "tanvi.demo@example.com", lostReason: "Budget too low (demo)" },
 ];
 
-export const CLIENT_REQUESTS: { project: string; category: "photos" | "video" | "album" | "other"; text: string; status: "pending" | "done"; source: "studio" | "portal"; ageDays: number }[] = [
-  { project: "p7", category: "album", text: "Please add the grandparents' family photo to the album (demo request).", status: "pending", source: "portal", ageDays: 3 },
-  { project: "p7", category: "photos", text: "Could we get the haldi photos first? (demo request)", status: "done", source: "portal", ageDays: 9 },
-  { project: "p1", category: "video", text: "Add our song to the teaser, link to follow (demo request).", status: "pending", source: "studio", ageDays: 1 },
-  { project: "p8", category: "photos", text: "Need 20 extra edited photos for the in-laws (demo request).", status: "done", source: "portal", ageDays: 48 },
+export const CLIENT_REQUESTS: { project: string; category: "photos" | "video" | "album" | "other"; text: string; status: "pending" | "done"; source: "studio" | "portal"; ageDays: number; assignee: string | null }[] = [
+  { project: "p7", category: "album", text: "Please add the grandparents' family photo to the album (demo request).", status: "pending", source: "portal", ageDays: 3, assignee: "Kiran Demo" },
+  { project: "p7", category: "photos", text: "Could we get the haldi photos first? (demo request)", status: "done", source: "portal", ageDays: 9, assignee: "Kiran Demo" },
+  { project: "p1", category: "video", text: "Add our song to the teaser, link to follow (demo request).", status: "pending", source: "studio", ageDays: 1, assignee: "Mohan Sample" },
+  { project: "p8", category: "photos", text: "Need 20 extra edited photos for the in-laws (demo request).", status: "done", source: "portal", ageDays: 48, assignee: "Leela Testcase" },
+  { project: "p13", category: "album", text: "Can the album cover be blue instead of green? (demo request)", status: "pending", source: "portal", ageDays: 2, assignee: null },
+  { project: "p15", category: "other", text: "Please send the print sizes for the wall frames (demo request).", status: "pending", source: "studio", ageDays: 5, assignee: "Leela Testcase" },
+  { project: "p12", category: "video", text: "Trim the highlight film to three minutes (demo request).", status: "done", source: "studio", ageDays: 30, assignee: "Gita Sample" },
 ];
 
 export const PACKAGES = [

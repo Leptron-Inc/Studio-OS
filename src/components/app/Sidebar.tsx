@@ -40,12 +40,12 @@ export function AccountCard({ current }: { current: CurrentStudio }) {
 }
 
 /** The panel body shared by the desktop sidebar and the phone drawer. */
-export function SidebarPanel({ hrefs, current, onNavigate }: { hrefs: string[]; current: CurrentStudio; onNavigate?: () => void }) {
+export function SidebarPanel({ hrefs, current, onNavigate, counts }: { hrefs: string[]; current: CurrentStudio; onNavigate?: () => void; counts?: Record<string, number> }) {
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 p-2">
       <StudioRow current={current} />
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <NavLinks hrefs={hrefs} group="main" onNavigate={onNavigate} />
+        <NavLinks hrefs={hrefs} group="main" onNavigate={onNavigate} counts={counts} />
       </div>
       <NavLinks hrefs={hrefs} group="bottom" onNavigate={onNavigate} />
       <AccountCard current={current} />
@@ -53,13 +53,13 @@ export function SidebarPanel({ hrefs, current, onNavigate }: { hrefs: string[]; 
   );
 }
 
-export function Sidebar({ hrefs, current }: { hrefs: string[]; current: CurrentStudio }) {
+export function Sidebar({ hrefs, current, counts }: { hrefs: string[]; current: CurrentStudio; counts?: Record<string, number> }) {
   return (
     <aside
       aria-label="Main"
       className="fixed top-3 bottom-3 left-3 z-40 hidden w-[260px] rounded-sidebar border border-white bg-sidebar p-[5px] shadow-sidebar lg:block"
     >
-      <SidebarPanel hrefs={hrefs} current={current} />
+      <SidebarPanel hrefs={hrefs} current={current} counts={counts} />
     </aside>
   );
 }

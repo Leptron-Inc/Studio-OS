@@ -7,7 +7,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from 
 import { NavLinks } from "./NavLinks";
 
 /** Phone/tablet nav: the same panel as the desktop sidebar, as a floating left drawer. */
-export function MobileNav({ hrefs, header, footer }: { hrefs: string[]; header: ReactNode; footer: ReactNode }) {
+export function MobileNav({ hrefs, header, footer, counts }: { hrefs: string[]; header: ReactNode; footer: ReactNode; counts?: Record<string, number> }) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   return (
@@ -25,7 +25,7 @@ export function MobileNav({ hrefs, header, footer }: { hrefs: string[]; header: 
         <div className="flex h-full min-h-0 flex-col gap-3 p-2">
           {header}
           <div className="min-h-0 flex-1 overflow-y-auto">
-            <NavLinks hrefs={hrefs} group="main" onNavigate={close} />
+            <NavLinks hrefs={hrefs} group="main" onNavigate={close} counts={counts} />
           </div>
           <NavLinks hrefs={hrefs} group="bottom" onNavigate={close} />
           {footer}

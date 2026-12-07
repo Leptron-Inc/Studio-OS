@@ -227,6 +227,22 @@ export async function seedDemo(env: LocalEnv, log: Log = console.log): Promise<{
   await upd(db, "team_members", { active: false }, { id: memberId["Jay Retired"] }); // deactivated after his old assignment
   log("Events, crew slots and slot rates created.");
 
+  // ---------- 6b. footage log ----------------------------------------------
+  // The database creates one footage row per slot (trigger). Past events are recorded; on active projects
+  // the most recent past event is still open, so progress is partial and the crew have something to do.
+  let footageRecorded = 0;
+  for (const p of PROJECTS) {
+    const slots = (slotsOf[p.key] ?? []).filter((x) => x.member && x.off < 0);
+    const latest = Math.max(...slots.map((x) => x.off), -Infinity);
+    const open = p.status === "active";
+    for (const [i, x] of slots.entries()) {
+      if (open && x.off === latest) continue;
+      await upd(db, "footage_logs", { recorded: true, storage_location: `SSD ${(i % 3) + 1}`, remark: i % 4 === 0 ? "2 cards (demo)" : null }, { event_crew_id: x.id });
+      footageRecorded++;
+    }
+  }
+  log(`Footage: ${footageRecorded} slots recorded, the latest event of each active project still open.`);
+
   // ---------- 7. payments, receipts (some voided) -------------------------
   const methods = ["upi", "bank", "upi", "cash", "cheque"] as const;
   let receiptNo = 0;
@@ -301,19 +317,19 @@ export async function seedDemo(env: LocalEnv, log: Log = console.log): Promise<{
     const lastOff = Math.max(...p.events.map((e) => e.off));
     p.dels.forEach((n, i) => {
       const t = dtype(n);
-      const due = lastOff + (t.turnaround_days ?? 30);
+      const due = p.delDue?.[n] ?? lastOff + (t.turnaround_days ?? 30);
       const status = p.delStatus?.[n] ?? (p.status === "completed" || p.status === "archived" ? "done" : "not_started");
       delRows.push({
-        studio_id: studioId, project_id: projectId[p.key], deliverable_type_id: t.id, name: n, spec: t.default_spec, assigned_to: editors[i % 2], status, due_date: D(due),
-        gallery_url: status === "done" && (n === "Edited Photos" || n === "Highlight Film") ? `https://example.com/demo-gallery/${p.key}/${i}` : null,
-        completed_at: status === "done" ? istStamp(D(Math.min(due - 2, 0))) : null, visible_to_client: true, sort_order: i,
+        studio_id: studioId, project_id: projectId[p.key], deliverable_type_id: t.id, name: n, spec: t.default_spec, assigned_to: p.delAssign?.[n] ? memberId[p.delAssign[n]] : editors[i % 2], status, due_date: D(due),
+        gallery_url: (status === "done" || status === "review") && (n === "Edited Photos" || n === "Highlight Film") ? `https://example.com/demo-gallery/${p.key}/${i}` : null,
+        completed_at: status === "done" ? istStamp(D(Math.min(due - 2, 0))) : null, visible_to_client: !(p.delHidden ?? []).includes(n), sort_order: i,
       });
     });
   }
   await ins(db, "deliverables", delRows);
   await ins(db, "client_requests", CLIENT_REQUESTS.map((r) => ({
     studio_id: studioId, project_id: projectId[r.project], category: r.category, description: r.text, status: r.status, source: r.source,
-    created_at: istStamp(D(-r.ageDays)), completed_at: r.status === "done" ? istStamp(D(-r.ageDays + 2)) : null, assigned_to: memberId["Leela Testcase"],
+    created_at: istStamp(D(-r.ageDays)), completed_at: r.status === "done" ? istStamp(D(-r.ageDays + 2)) : null, assigned_to: r.assignee ? memberId[r.assignee] : null,
   })));
   log(`Deliverables ${delRows.length}, client requests ${CLIENT_REQUESTS.length}.`);
 

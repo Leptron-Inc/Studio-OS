@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { LEADS, MEMBERS, PROJECTS, ROLE_RATES, slotRate, splitInstalments } from "./demoData.ts";
+import { CLIENT_REQUESTS, LEADS, MEMBERS, PROJECTS, ROLE_RATES, slotRate, splitInstalments } from "./demoData.ts";
 
 test("instalments are whole rupees and add up to the price", () => {
   for (const p of PROJECTS) {
@@ -60,4 +60,30 @@ test("leads cover every stage; won leads and accepted quotes line up", () => {
   const withQuote = PROJECTS.filter((p) => p.quote).map((p) => p.key).sort();
   assert.deepEqual(won, withQuote);
   for (const l of LEADS.filter((x) => x.status === "lost")) assert.ok(l.lostReason);
+});
+
+test("demo deliverables and requests cover what Day 10 screens need", () => {
+  const statuses = new Set<string>();
+  let overdue = 0, dueToday = 0, hidden = 0;
+  const assignees = new Set<string>();
+  for (const p of PROJECTS) {
+    for (const n of p.dels) {
+      const st = p.delStatus?.[n] ?? (p.status === "completed" || p.status === "archived" ? "done" : "not_started");
+      statuses.add(st);
+      const due = p.delDue?.[n];
+      if (due !== undefined && due < 0 && st !== "done") overdue++;
+      if (due === 0 && st !== "done") dueToday++;
+      if (p.delHidden?.includes(n)) hidden++;
+      if (p.delAssign?.[n]) assignees.add(p.delAssign[n]);
+    }
+  }
+  assert.deepEqual([...statuses].sort(), ["done", "in_progress", "not_started", "review"]);
+  assert.ok(overdue >= 3, "several overdue deliverables");
+  assert.ok(dueToday >= 1, "one due today (not overdue)");
+  assert.ok(hidden >= 1, "one hidden from the client");
+  assert.ok(assignees.has("Kiran Demo") && assignees.has("Mohan Sample"), "both crew logins own deliverables");
+  assert.ok(CLIENT_REQUESTS.some((r) => r.status === "pending" && r.source === "portal"));
+  assert.ok(CLIENT_REQUESTS.some((r) => r.status === "done" && r.source === "studio"));
+  assert.ok(CLIENT_REQUESTS.some((r) => r.assignee === "Kiran Demo" && r.status === "pending"));
+  assert.ok(CLIENT_REQUESTS.some((r) => r.assignee === null), "an unassigned request");
 });

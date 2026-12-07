@@ -1827,6 +1827,263 @@ begin
     reset role;
   end;
 
+  -- ---------- 20. day 10: post-production, footage, client requests ----
+  declare
+    d_pa uuid; d_ev uuid; d_role uuid; d_me uuid; d_other uuid; d_gone uuid; d_foreign uuid; d_fstudio uuid;
+    d_s1 uuid; d_s2 uuid; d_s3 uuid;
+    d_del1 uuid; d_del2 uuid; d_del3 uuid; d_r1 uuid; d_r2 uuid; d_r3 uuid; d_f1 uuid; d_f2 uuid;
+    d_txt text; d_txt_fn text; d_n int; d_n2 int; d_o0 int; d_tok text; d_js jsonb; d_ts timestamptz;
+    d_today date := public.today_ist();
+  begin
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select id into d_role from public.crew_roles where studio_id = v_studio order by sort_order limit 1;
+    insert into public.team_members (studio_id, name, member_type) values (v_studio, 'Post Me', 'in_house') returning id into d_me;
+    insert into public.team_members (studio_id, name, member_type) values (v_studio, 'Post Other', 'in_house') returning id into d_other;
+    insert into public.team_members (studio_id, name, member_type, active) values (v_studio, 'Post Gone', 'in_house', false) returning id into d_gone;
+    d_pa := public.create_project(v_studio, '{"name":"Post A"}', '{"name":"Post Client"}',
+              jsonb_build_array(jsonb_build_object('name','P Event','date',date '2027-07-01')));
+    select id into d_ev from public.events where project_id = d_pa;
+    d_s1 := public.add_crew_slot(d_ev, d_role, 'full', 1000);
+    d_s2 := public.add_crew_slot(d_ev, d_role, 'full', 1000);
+    update public.event_crew set team_member_id = d_me where id = d_s1;
+    update public.event_crew set team_member_id = d_other where id = d_s2;
+    insert into public.deliverables (studio_id, project_id, name, assigned_to, due_date) values (v_studio, d_pa, 'D one', d_me, d_today) returning id into d_del1;
+    insert into public.deliverables (studio_id, project_id, name, assigned_to, due_date) values (v_studio, d_pa, 'D two', d_other, d_today) returning id into d_del2;
+    insert into public.deliverables (studio_id, project_id, name, due_date) values (v_studio, d_pa, 'D three', d_today) returning id into d_del3;
+    insert into public.client_requests (studio_id, project_id, category, description, assigned_to) values (v_studio, d_pa, 'photos', 'R one', d_me) returning id into d_r1;
+    insert into public.client_requests (studio_id, project_id, category, description, assigned_to) values (v_studio, d_pa, 'video', 'R two', d_other) returning id into d_r2;
+    insert into public.client_requests (studio_id, project_id, category, description) values (v_studio, d_pa, 'album', 'R three') returning id into d_r3;
+
+    -- 20a. footage rows follow slots: created with the slot, relabelled with it, gone with it; backfill is idempotent
+    d_txt := '';
+    select id into d_f1 from public.footage_logs where event_crew_id = d_s1;
+    select id into d_f2 from public.footage_logs where event_crew_id = d_s2;
+    if d_f1 is null or d_f2 is null then d_txt := d_txt || 'no-row-for-slot '; end if;
+    update public.event_crew set slot_label = 'Renamed slot' where id = d_s1;
+    if (select label from public.footage_logs where id = d_f1) <> 'Renamed slot' then d_txt := d_txt || 'label-not-synced '; end if;
+    reset role;
+    select count(*) into d_n from public.footage_logs;
+    insert into public.footage_logs (studio_id, event_id, event_crew_id, label)
+      select ec.studio_id, ec.event_id, ec.id, ec.slot_label from public.event_crew ec on conflict (event_crew_id) do nothing;
+    select count(*) into d_n2 from public.footage_logs;
+    if d_n <> d_n2 then d_txt := d_txt || 'backfill-not-idempotent(' || d_n || '/' || d_n2 || ') '; end if;
+    if (select count(*) from public.event_crew) <> d_n2 then d_txt := d_txt || 'slot-vs-row-count '; end if;
+    perform set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    d_s3 := public.add_crew_slot(d_ev, d_role, 'half', 500);
+    if not exists (select 1 from public.footage_logs where event_crew_id = d_s3) then d_txt := d_txt || 'new-slot-no-row '; end if;
+    delete from public.event_crew where id = d_s3;
+    if exists (select 1 from public.footage_logs where event_crew_id = d_s3) then d_txt := d_txt || 'row-survived-slot '; end if;
+    if d_txt = '' then v_out := v_out || 'PASS 20a  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 20a footage follows slots: ' || d_txt || E'\n'; end if;
+
+    -- 20b. owner/manager writes: completed_at stamps and clears; protected columns, bad links, bad assignees
+    d_txt := '';
+    update public.deliverables set status = 'done' where id = d_del3;
+    select completed_at into d_ts from public.deliverables where id = d_del3;
+    if d_ts is null then d_txt := d_txt || 'not-stamped '; end if;
+    update public.deliverables set status = 'review' where id = d_del3;
+    if (select completed_at from public.deliverables where id = d_del3) is not null then d_txt := d_txt || 'not-cleared '; end if;
+    begin update public.deliverables set completed_at = now() where id = d_del3; d_txt := d_txt || 'completed_at-writable ';
+    exception when insufficient_privilege then null; end;
+    begin update public.deliverables set gallery_url = 'javascript:alert(1)' where id = d_del3; d_txt := d_txt || 'js-url-accepted ';
+    exception when check_violation then null; end;
+    begin update public.deliverables set gallery_url = 'ftp://example.com/x' where id = d_del3; d_txt := d_txt || 'ftp-url-accepted ';
+    exception when check_violation then null; end;
+    update public.deliverables set gallery_url = 'https://example.com/g/1', visible_to_client = false where id = d_del3;
+    if (select gallery_url from public.deliverables where id = d_del3) is distinct from 'https://example.com/g/1' then d_txt := d_txt || 'https-url-rejected '; end if;
+    begin update public.deliverables set assigned_to = d_gone where id = d_del3; d_txt := d_txt || 'inactive-assignee ';
+    exception when others then if sqlerrm <> 'assignee not found' then d_txt := d_txt || 'inactive(' || sqlerrm || ') '; end if; end;
+    begin update public.deliverables set assigned_to = gen_random_uuid() where id = d_del3; d_txt := d_txt || 'unknown-assignee ';
+    exception when others then if sqlerrm <> 'assignee not found' then d_txt := d_txt || 'unknown(' || sqlerrm || ') '; end if; end;
+    reset role;
+    insert into public.studios (name, slug, whatsapp) values ('Foreign Post', 'foreign-post-zz', '+919800000000') returning id into d_fstudio;
+    insert into public.team_members (studio_id, name, member_type) values (d_fstudio, 'Foreign Person', 'in_house') returning id into d_foreign;
+    perform set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    begin update public.deliverables set assigned_to = d_foreign where id = d_del3; d_txt := d_txt || 'foreign-assignee ';
+    exception when others then if sqlerrm <> 'assignee not found' then d_txt := d_txt || 'foreign(' || sqlerrm || ') '; end if; end;
+    begin insert into public.client_requests (studio_id, project_id, category, description, source) values (v_studio, d_pa, 'other', 'x', 'portal');
+      d_txt := d_txt || 'source-writable ';
+    exception when insufficient_privilege then null; end;
+    begin insert into public.client_requests (studio_id, project_id, category, description) values (v_studio, d_pa, 'weird', 'x');
+      d_txt := d_txt || 'weird-category ';
+    exception when check_violation then null; end;
+    begin insert into public.footage_logs (studio_id, event_id, label) values (v_studio, d_ev, 'x'); d_txt := d_txt || 'footage-insert ';
+    exception when insufficient_privilege then null; end;
+    begin delete from public.footage_logs where id = d_f1; d_txt := d_txt || 'footage-delete ';
+    exception when insufficient_privilege then null; end;
+    if d_txt = '' then v_out := v_out || 'PASS 20b  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 20b owner/manager rules: ' || d_txt || E'\n'; end if;
+
+    -- 20c. an unlinked crew login sees none of it
+    reset role;
+    update public.team_members set user_id = null where user_id = v_crew;   -- earlier sections linked a roster row; linking is not a client action
+    perform set_config('request.jwt.claims', json_build_object('sub', v_crew, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select format('%s/%s/%s', (select count(*) from public.deliverables), (select count(*) from public.client_requests), (select count(*) from public.footage_logs)) into d_txt;
+    if d_txt <> '0/0/0' then d_txt := 'unlinked-sees(' || d_txt || ')'; else d_txt := ''; end if;
+    if d_txt = '' then v_out := v_out || 'PASS 20c  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 20c unlinked crew: ' || d_txt || E'\n'; end if;
+
+    -- 20d. a linked crew login sees only its own rows and cannot write directly
+    reset role;
+    update public.team_members set user_id = v_crew where id = d_me;
+    perform set_config('request.jwt.claims', json_build_object('sub', v_crew, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    d_txt := '';
+    if (select count(*) from public.deliverables) <> 1 or not exists (select 1 from public.deliverables where id = d_del1) then d_txt := d_txt || 'deliverables '; end if;
+    if (select count(*) from public.client_requests) <> 1 or not exists (select 1 from public.client_requests where id = d_r1) then d_txt := d_txt || 'requests '; end if;
+    if (select count(*) from public.footage_logs) <> 1 or not exists (select 1 from public.footage_logs where id = d_f1) then d_txt := d_txt || 'footage '; end if;
+    update public.deliverables set name = 'hacked' where id = d_del1;  get diagnostics d_n = row_count;
+    if d_n <> 0 then d_txt := d_txt || 'direct-update-deliverable '; end if;
+    delete from public.deliverables where id = d_del1;  get diagnostics d_n = row_count;
+    if d_n <> 0 then d_txt := d_txt || 'direct-delete-deliverable '; end if;
+    begin insert into public.deliverables (studio_id, project_id, name) values (v_studio, d_pa, 'crew made'); d_txt := d_txt || 'direct-insert-deliverable ';
+    exception when insufficient_privilege then null; end;
+    update public.client_requests set description = 'hacked' where id = d_r1;  get diagnostics d_n = row_count;
+    if d_n <> 0 then d_txt := d_txt || 'direct-update-request '; end if;
+    begin insert into public.client_requests (studio_id, project_id, category, description) values (v_studio, d_pa, 'other', 'crew made'); d_txt := d_txt || 'direct-insert-request ';
+    exception when insufficient_privilege then null; end;
+    update public.footage_logs set remark = 'hacked' where id = d_f1;  get diagnostics d_n = row_count;
+    if d_n <> 0 then d_txt := d_txt || 'direct-update-footage '; end if;
+    begin update public.deliverables set completed_at = now() where id = d_del1; d_txt := d_txt || 'completed_at-grant ';
+    exception when insufficient_privilege then null; end;
+    -- no money, no other studio data on these paths
+    if (select count(*) from public.payments) + (select count(*) from public.expenses) + (select count(*) from public.event_crew_private) <> 0 then d_txt := d_txt || 'money-visible '; end if;
+    if d_txt = '' then v_out := v_out || 'PASS 20d  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 20d linked crew scope: ' || d_txt || E'\n'; end if;
+
+    -- 20e. crew's narrow RPCs: own rows only
+    d_txt := '';
+    perform public.set_my_deliverable_status(d_del1, 'in_progress');
+    if (select status from public.deliverables where id = d_del1) <> 'in_progress' then d_txt := d_txt || 'own-status-not-set '; end if;
+    begin perform public.set_my_deliverable_status(d_del2, 'done'); d_txt := d_txt || 'other-status-set ';
+    exception when others then if sqlerrm <> 'deliverable not found' then d_txt := d_txt || 'other(' || sqlerrm || ') '; end if; end;
+    begin perform public.set_my_deliverable_status(d_del3, 'done'); d_txt := d_txt || 'unassigned-status-set ';
+    exception when others then if sqlerrm <> 'deliverable not found' then d_txt := d_txt || 'unassigned(' || sqlerrm || ') '; end if; end;
+    perform public.record_footage(d_f1, '  SSD 1 ', ' 2 cards ', true);
+    if (select format('%s|%s|%s', storage_location, remark, recorded) from public.footage_logs where id = d_f1) <> 'SSD 1|2 cards|t' then d_txt := d_txt || 'own-footage '; end if;
+    begin perform public.record_footage(d_f2, 'SSD 9', null, true); d_txt := d_txt || 'other-footage-set ';
+    exception when others then if sqlerrm <> 'footage slot not found' then d_txt := d_txt || 'otherf(' || sqlerrm || ') '; end if; end;
+    begin perform public.record_footage(d_f1, repeat('x', 121), null, true); d_txt := d_txt || 'long-location ';
+    exception when others then if sqlerrm <> 'storage location is too long' then d_txt := d_txt || 'long(' || sqlerrm || ') '; end if; end;
+    perform public.resolve_client_request(d_r1, true);
+    if (select status from public.client_requests where id = d_r1) <> 'done' or (select completed_at from public.client_requests where id = d_r1) is null then d_txt := d_txt || 'own-resolve '; end if;
+    begin perform public.resolve_client_request(d_r1, false); d_txt := d_txt || 'crew-reopen ';
+    exception when others then if sqlerrm <> 'only the studio can reopen a request' then d_txt := d_txt || 'reopen(' || sqlerrm || ') '; end if; end;
+    begin perform public.resolve_client_request(d_r2, true); d_txt := d_txt || 'other-resolve ';
+    exception when others then if sqlerrm <> 'request not found' then d_txt := d_txt || 'otherr(' || sqlerrm || ') '; end if; end;
+    begin perform public.resolve_client_request(d_r3, true); d_txt := d_txt || 'unassigned-resolve ';
+    exception when others then if sqlerrm <> 'request not found' then d_txt := d_txt || 'unass(' || sqlerrm || ') '; end if; end;
+    -- crew stats are RLS-scoped: only the one deliverable of theirs
+    select total into d_n from public.deliverable_stats('active');
+    if d_n <> 1 then d_txt := d_txt || 'crew-stats(' || d_n || ') '; end if;
+    if d_txt = '' then v_out := v_out || 'PASS 20e  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 20e crew RPCs: ' || d_txt || E'\n'; end if;
+
+    -- 20f. owner can reopen; overdue rule in the stats (due today is not overdue, done never is)
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    d_txt := '';
+    perform public.resolve_client_request(d_r1, false);
+    if (select status from public.client_requests where id = d_r1) <> 'pending' or (select completed_at from public.client_requests where id = d_r1) is not null then d_txt := d_txt || 'owner-reopen '; end if;
+    update public.deliverables set status = 'not_started', due_date = d_today where id = d_del3;
+    select overdue into d_o0 from public.deliverable_stats('active');
+    update public.deliverables set due_date = d_today - 1 where id = d_del3;
+    select overdue into d_n from public.deliverable_stats('active');
+    if d_n <> d_o0 + 1 then d_txt := d_txt || 'yesterday-not-overdue(' || d_o0 || '->' || d_n || ') '; end if;
+    update public.deliverables set due_date = d_today + 1 where id = d_del3;
+    select overdue into d_n from public.deliverable_stats('active');
+    if d_n <> d_o0 then d_txt := d_txt || 'tomorrow-overdue '; end if;
+    update public.deliverables set due_date = d_today - 1, status = 'done' where id = d_del3;
+    select overdue into d_n from public.deliverable_stats('active');
+    if d_n <> d_o0 then d_txt := d_txt || 'done-overdue '; end if;
+    update public.deliverables set due_date = null, status = 'not_started' where id = d_del3;
+    select overdue into d_n from public.deliverable_stats('active');
+    if d_n <> d_o0 then d_txt := d_txt || 'no-date-overdue '; end if;
+    select total - (not_started + in_progress + review + done) into d_n from public.deliverable_stats('active');
+    if d_n <> 0 then d_txt := d_txt || 'tiles-dont-add-up '; end if;
+    select total into d_n2 from public.deliverable_stats('active');
+    select total into d_n from public.deliverable_stats('completed');
+    update public.projects set status = 'completed' where id = d_pa;
+    if (select total from public.deliverable_stats('active')) <> d_n2 - 3 then d_txt := d_txt || 'completed-still-counted '; end if;
+    if (select total from public.deliverable_stats('completed')) <> d_n then d_txt := d_txt || 'include-completed '; end if;
+    update public.projects set status = 'archived' where id = d_pa;
+    if (select total from public.deliverable_stats('completed')) <> d_n - 3 then d_txt := d_txt || 'archived-in-completed '; end if;
+    if (select total from public.deliverable_stats('all')) < d_n then d_txt := d_txt || 'all-misses-archived '; end if;
+    select total into d_n2 from public.deliverable_stats('all');
+    update public.projects set status = 'cancelled' where id = d_pa;
+    if (select total from public.deliverable_stats('all')) <> d_n2 then d_txt := d_txt || 'all-misses-cancelled '; end if;
+    update public.projects set status = 'active' where id = d_pa;
+    if d_txt = '' then v_out := v_out || 'PASS 20f  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 20f reopen and overdue stats: ' || d_txt || E'\n'; end if;
+
+    -- 20g. the portal: submit_portal_request (replaced) and the hidden-deliverable rule in get_portal
+    d_txt := '';
+    select portal_token into d_tok from public.project_private where project_id = d_pa;
+    select count(*) into d_n from public.client_requests where project_id = d_pa;
+    reset role;
+    set local role anon;
+    perform set_config('request.jwt.claims', '', true);
+    if not public.submit_portal_request(d_tok, 'photos', 'Please add the haldi photos') then d_txt := d_txt || 'valid-token '; end if;
+    perform public.submit_portal_request(d_tok, 'banana', 'Unknown category');
+    begin perform public.submit_portal_request(repeat('0', 32), 'photos', 'x'); d_txt := d_txt || 'bad-token-accepted ';
+    exception when others then if sqlerrm <> 'project not found' then d_txt := d_txt || 'badtok(' || sqlerrm || ') '; end if; end;
+    begin perform public.submit_portal_request(d_tok, 'photos', '   '); d_txt := d_txt || 'blank-accepted ';
+    exception when others then if sqlerrm <> 'please describe your request' then d_txt := d_txt || 'blank(' || sqlerrm || ') '; end if; end;
+    d_js := public.get_portal(d_tok);
+    if d_js is null then d_txt := d_txt || 'portal-null '; end if;
+    if not exists (select 1 from jsonb_array_elements(d_js -> 'deliverables') x where x ->> 'name' = 'D one') then d_txt := d_txt || 'visible-missing '; end if;
+    reset role;
+    update public.deliverables set visible_to_client = false where id = d_del1;
+    set local role anon;
+    d_js := public.get_portal(d_tok);
+    if exists (select 1 from jsonb_array_elements(d_js -> 'deliverables') x where x ->> 'name' = 'D one') then d_txt := d_txt || 'hidden-shown '; end if;
+    if exists (select 1 from jsonb_array_elements(d_js -> 'deliverables') x where x ->> 'name' = 'D three') then d_txt := d_txt || 'hidden-three-shown '; end if;  -- D three was hidden in 20b
+    reset role;
+    select count(*) into d_n2 from public.client_requests where project_id = d_pa;
+    if d_n2 <> d_n + 2 then d_txt := d_txt || 'rows(' || d_n || '->' || d_n2 || ') '; end if;
+    if (select count(*) from public.client_requests where project_id = d_pa and source = 'portal' and category = 'photos' and description = 'Please add the haldi photos') <> 1 then d_txt := d_txt || 'photos-row '; end if;
+    if (select count(*) from public.client_requests where project_id = d_pa and source = 'portal' and category = 'other' and description = 'Unknown category') <> 1 then d_txt := d_txt || 'unknown-not-other '; end if;
+    if not has_function_privilege('anon', 'public.submit_portal_request(text,text,text)', 'execute') then d_txt := d_txt || 'anon-lost-execute '; end if;
+    if not has_function_privilege('anon', 'public.get_portal(text)', 'execute') then d_txt := d_txt || 'anon-lost-get_portal '; end if;
+    if d_txt = '' then v_out := v_out || 'PASS 20g  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 20g portal: ' || d_txt || E'\n'; end if;
+
+    -- 20h. function hygiene: no anon/public execute, search_path pinned
+    d_txt := '';
+    select string_agg(p.proname, ', ') into d_txt
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public'
+       and p.proname = any (array['current_team_member_id', 'set_my_deliverable_status', 'record_footage', 'resolve_client_request',
+                                  'deliverable_stats', 'deliverables_guard', 'client_requests_guard', 'footage_logs_touch', 'event_crew_footage_sync'])
+       and (has_function_privilege('anon', p.oid, 'execute')
+            or exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where a.grantee = 0));
+    if d_txt is not null then d_txt := 'anon/public can execute: ' || d_txt || ' '; else d_txt := ''; end if;
+    select string_agg(p.proname, ', ') into d_txt_fn
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public'
+       and p.proname = any (array['current_team_member_id', 'set_my_deliverable_status', 'record_footage', 'resolve_client_request',
+                                  'deliverable_stats', 'deliverables_guard', 'client_requests_guard', 'footage_logs_touch', 'event_crew_footage_sync'])
+       and not exists (select 1 from unnest(coalesce(p.proconfig, '{}'::text[])) c where c like 'search_path=%');
+    if d_txt_fn is not null then d_txt := d_txt || 'search_path not set: ' || d_txt_fn; end if;
+    if d_txt = '' then v_out := v_out || 'PASS 20h  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 20h function hygiene: ' || d_txt || E'\n'; end if;
+
+    -- 20i. owner/manager keep full access; policies replaced (no members_all left on the three tables)
+    d_txt := '';
+    select string_agg(tablename, ', ') into d_txt_fn from pg_policies
+     where schemaname = 'public' and tablename in ('deliverables', 'footage_logs', 'client_requests') and policyname = 'members_all';
+    if d_txt_fn is not null then d_txt := d_txt || 'members_all-left-on: ' || d_txt_fn; end if;
+    if d_txt = '' then v_out := v_out || 'PASS 20i  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 20i policies: ' || d_txt || E'\n'; end if;
+    reset role;
+  end;
+
   -- summary first: long error messages can get cut off by the client
   -- LAST = the final 150 characters, repeated up front so a truncating client still shows the newest checks
   raise exception E'RESULTS (rolled back): %\nLAST: %\n%',
