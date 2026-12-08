@@ -213,3 +213,7 @@ export const PORTAL_NOTES: Record<string, string> = {
   p9: "client page switched OFF: friendly not-found",
   p11: "cancelled project: friendly not-found",
 };
+
+/** A second studio with no UPI ID (own slug, no members), for the portal's "ask for payment details" fallback. */
+export const NO_UPI_STUDIO = { name: "Plain Studio (demo)", slug: "plain-studio-demo" };
+export const NO_UPI_PROJECT = "Zara & Omar Nopay Wedding";

@@ -8,7 +8,7 @@ import type { Database } from "../src/lib/database.types.ts";
 import { addDays, istStamp, minusMinutes, todayIST } from "./dates.ts";
 import { DEMO_SLUG, DEMO_STUDIO_NAME, LOGINS, type DemoRole } from "./demoConfig.ts";
 import {
-  CLIENT_REQUESTS, DELIVERABLE_PRICES, PORTAL_OFF, LEADS, MEMBERS, PACKAGES, PROJECTS, ROLE_RATES, SERVICE_PRICES,
+  CLIENT_REQUESTS, DELIVERABLE_PRICES, PORTAL_OFF, NO_UPI_STUDIO, NO_UPI_PROJECT, LEADS, MEMBERS, PACKAGES, PROJECTS, ROLE_RATES, SERVICE_PRICES,
   slotRate, splitInstalments, type Ev, type PayState, type ProjectSpec,
 } from "./demoData.ts";
 import { assertLocalCliArgs, assertLocalSupabase, loadLocalEnv, type LocalEnv } from "./localGuard.ts";
@@ -282,6 +282,15 @@ export async function seedDemo(env: LocalEnv, log: Log = console.log): Promise<{
 
   // The client page of one finished wedding is switched off, to show the "doesn't work" state
   await upd(db, "project_private", { portal_enabled: false }, { project_id: projectId[PORTAL_OFF] });
+
+  // A second, separate studio with no UPI ID and one unpaid instalment, so the portal's
+  // "Ask the studio for payment details" fallback can be viewed. It has no members: nobody signs in to it.
+  const [plain] = await ins(db, "studios", [{ name: NO_UPI_STUDIO.name, slug: NO_UPI_STUDIO.slug, whatsapp: "+12025550199", city: "Pune", upi_id: null, upi_payee_name: null }]);
+  const [plainClient] = await ins(db, "clients", [{ studio_id: plain.id, name: "Zara Nopay", partner_name: "Omar Nopay", city: "Pune" }]);
+  const [plainProject] = await ins(db, "projects", [{ studio_id: plain.id, client_id: plainClient.id, name: NO_UPI_PROJECT, type: "wedding", status: "active" }]);
+  await ins(db, "project_private", [{ project_id: plainProject.id, studio_id: plain.id, total_amount: 120000, notes: "Demo project: studio without a UPI ID." }]);
+  await ins(db, "payments", [{ studio_id: plain.id, project_id: plainProject.id, name: "Advance", percent: 50, amount: 60000, due_date: D(7), sort_order: 1 }, { studio_id: plain.id, project_id: plainProject.id, name: "Final", percent: 50, amount: 60000, due_date: D(60), sort_order: 2 }]);
+  await ins(db, "events", [{ studio_id: plain.id, project_id: plainProject.id, name: "Wedding", date: D(45), start_time: "09:00", end_time: "15:00", venue: "Sample Banquet", city: "Pune", sort_order: 0 }]);
 
   // ---------- 8. expenses -------------------------------------------------
   const expenseRows: object[] = [];

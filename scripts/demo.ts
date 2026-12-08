@@ -4,7 +4,7 @@ import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../src/lib/database.types.ts";
 import { LOGINS, DEMO_PORT, type DemoRole } from "./demoConfig.ts";
-import { PORTAL_NOTES, PROJECTS } from "./demoData.ts";
+import { NO_UPI_PROJECT, PORTAL_NOTES, PROJECTS } from "./demoData.ts";
 import { assertLocalCliArgs, ENV_FILE, loadLocalEnv, parseEnv, validateLocalEnv } from "./localGuard.ts";
 import { printLogins, seedDemo } from "./seed-demo.ts";
 import { demoLinkFor } from "./demoLink.ts";
@@ -123,6 +123,11 @@ async function main(): Promise<void> {
   http://localhost:${DEMO_PORT}/p/${pp.portal_token}${pp.portal_enabled ? "" : "  (switched off)"}
   ${note}`);
       }
+      const plain = (projects ?? []).find((p) => p.name === NO_UPI_PROJECT);
+      const plainPp = plain ? byId.get(plain.id) : undefined;
+      if (plainPp) console.log(`${NO_UPI_PROJECT}
+  http://localhost:${DEMO_PORT}/p/${plainPp.portal_token}
+  studio has NO UPI ID: shows "Ask Plain Studio (demo) how to pay"`);
       console.log("Open these in a private window, signed out. Bad link: http://localhost:" + DEMO_PORT + "/p/" + "0".repeat(32));
       break;
     }
