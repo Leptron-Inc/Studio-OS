@@ -113,3 +113,17 @@ Carried over from Day 5 (not yet run): the Playwright tests (`e2e/quote-flow.spe
 **Day 14: update `/privacy` and `/terms` when Sentry, PostHog or SES are added** (each is a new subprocessor and may collect data). The paste-a-chat paragraph and the AWS Bedrock line already show only while `AI_INTAKE_ENABLED=1`. Also: `ai_usage` rows are never pruned; add a pg_cron delete of rows older than 90 days if the table grows.
 
 **Day 14: CSV import body limit.** `serverActions.bodySizeLimit` is global (3 MB). If that is too loose for other actions, move the upload to a dedicated route handler with its own limit and restore the default.
+
+## Day 13: where we stopped (2026-12-09)
+
+**Built locally and committed, not pushed:** the landing change plus `/privacy` and `/terms` (`95ce7c8`), CSV import (`e0dfc10`), and AI intake (`577bdc7`). None of it is pushed, and none of its migrations are on production.
+
+**Production is at Day 12** (`0e98e1c` plus the docs commit `18a71a7`).
+
+**Still to do:**
+1. Fix the `/app/enquiries` overflow at 1024px (the leads table is wider than the page) and the cramped Add-enquiry drawer at 390px.
+2. The owner checks Part B (CSV import, done) and Part C (AI intake, not yet) locally.
+3. Roll out each feature separately:
+   - **CSV import first:** backup (`supabase db dump`, schema and data, report sizes), migration `20261210100000`, read-only checks, rollback-only `rpc_test` (ALL PASSED, row counts unchanged), then push up to `e0dfc10`.
+   - **Then AI intake:** migration `20261211100000`, push `577bdc7`, with `AI_INTAKE_ENABLED` left off in production.
+4. Before the AI flag goes on: set up AWS Bedrock (dedicated IAM user, one model, see `docs/AI_INTAKE.md`) and update the privacy text.
