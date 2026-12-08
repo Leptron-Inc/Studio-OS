@@ -39,19 +39,26 @@ export function LeadFormSheet({
   onOpenChange,
   leadId,
   defaults = EMPTY_LEAD,
+  uncertain = [],
+  banner,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   leadId?: string;
   defaults?: LeadFormInput;
+  /** Field names to highlight (pre-filled from a pasted chat and not certain). */
+  uncertain?: readonly string[];
+  banner?: string;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const isEdit = !!leadId;
+  const fromChat = !isEdit && defaults.source === "ai_paste";
+  const guess = (k: string) => uncertain.includes(k);
 
   const form = useForm<LeadFormInput>({
-    resolver: zodResolver(isEdit ? leadFormSchema : createLeadSchema),
+    resolver: zodResolver(isEdit ? leadFormSchema : fromChat ? leadFormSchema : createLeadSchema),
     values: defaults,
   });
   const { register, control, handleSubmit, formState, reset } = form;
@@ -76,7 +83,8 @@ export function LeadFormSheet({
       return;
     }
 
-    const res = await createLead(values);
+    // source and the original pasted text are not inputs on this form: they always come from how it was opened
+    const res = await createLead(fromChat ? { ...values, source: "ai_paste", raw_message: defaults.raw_message } : values);
     if (!res.ok) {
       toast.error(res.error);
       return;
@@ -112,25 +120,30 @@ export function LeadFormSheet({
           noValidate
           className="grid flex-1 grid-cols-2 content-start gap-4 overflow-y-auto p-4"
         >
-          <FormField label="Name" htmlFor="lf-name" required error={errors.name?.message} className="col-span-2 sm:col-span-1">
+          {banner && (
+            <p className="col-span-2 rounded-lg bg-secondary p-3 text-sm" role="status">
+              {banner}
+            </p>
+          )}
+          <FormField label="Name" htmlFor="lf-name" required error={errors.name?.message} uncertain={guess("name")} className="col-span-2 sm:col-span-1">
             <Input id="lf-name" {...register("name")} aria-invalid={!!errors.name} />
           </FormField>
-          <FormField label="Partner's name" htmlFor="lf-partner" className="col-span-2 sm:col-span-1">
+          <FormField label="Partner's name" htmlFor="lf-partner" uncertain={guess("partner_name")} className="col-span-2 sm:col-span-1">
             <Input id="lf-partner" {...register("partner_name")} />
           </FormField>
-          <FormField label="Phone" htmlFor="lf-phone" required error={errors.phone?.message} className="col-span-2 sm:col-span-1">
+          <FormField label="Phone" htmlFor="lf-phone" required error={errors.phone?.message} uncertain={guess("phone")} className="col-span-2 sm:col-span-1">
             <PhoneInput id="lf-phone" {...register("phone")} aria-invalid={!!errors.phone} />
           </FormField>
-          <FormField label="Email" htmlFor="lf-email" error={errors.email?.message} className="col-span-2 sm:col-span-1">
+          <FormField label="Email" htmlFor="lf-email" error={errors.email?.message} uncertain={guess("email")} className="col-span-2 sm:col-span-1">
             <Input id="lf-email" type="email" {...register("email")} aria-invalid={!!errors.email} />
           </FormField>
-          <FormField label="Wedding date" htmlFor="lf-date" error={errors.wedding_date?.message}>
+          <FormField label="Wedding date" htmlFor="lf-date" error={errors.wedding_date?.message} uncertain={guess("wedding_date")}>
             <Input id="lf-date" type="date" {...register("wedding_date")} />
           </FormField>
-          <FormField label="City" htmlFor="lf-city">
+          <FormField label="City" htmlFor="lf-city" uncertain={guess("city")}>
             <Input id="lf-city" {...register("city")} />
           </FormField>
-          <FormField label="Budget" htmlFor="lf-budget" error={errors.budget?.message}>
+          <FormField label="Budget" htmlFor="lf-budget" error={errors.budget?.message} uncertain={guess("budget")}>
             <MoneyInput
               id="lf-budget"
               {...register("budget", { setValueAs: (v: unknown) => (v === "" || v === null ? null : Number(v)) })}
@@ -138,7 +151,7 @@ export function LeadFormSheet({
             />
           </FormField>
           <FormField label="Source" htmlFor="lf-source" error={errors.source?.message}>
-            {isEdit ? (
+            {isEdit || fromChat ? (
               <p className="flex h-9 items-center text-sm text-muted-foreground">{sourceLabel(defaults.source)}</p>
             ) : (
               <Controller
@@ -150,13 +163,13 @@ export function LeadFormSheet({
               />
             )}
           </FormField>
-          <FormField label="Events" htmlFor="lf-events" hint="e.g. Haldi 28 Dec, Wedding 30 Dec" className="col-span-2">
+          <FormField label="Events" htmlFor="lf-events" uncertain={guess("events_note")} hint="e.g. Haldi 28 Dec, Wedding 30 Dec" className="col-span-2">
             <Input id="lf-events" {...register("events_note")} />
           </FormField>
           <FormField label="Next follow-up" htmlFor="lf-follow" className="col-span-2 sm:col-span-1">
             <Input id="lf-follow" type="date" {...register("follow_up_on")} />
           </FormField>
-          <FormField label="Notes" htmlFor="lf-notes" className="col-span-2">
+          <FormField label="Notes" htmlFor="lf-notes" uncertain={guess("notes")} className="col-span-2">
             <Textarea id="lf-notes" rows={3} {...register("notes")} />
           </FormField>
         </form>

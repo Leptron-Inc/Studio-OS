@@ -27,13 +27,16 @@ export const leadFormSchema = z.object({
   events_note: z.string().trim().max(500),
   notes: z.string().trim().max(4000),
   follow_up_on: isoDate,
+  /** Only for leads read from a pasted chat (source ai_paste): the original text. Ignored on edit. */
+  raw_message: z.string().max(8000).optional(),
 });
 export type LeadFormInput = z.infer<typeof leadFormSchema>;
 
-export const createLeadSchema = leadFormSchema.refine((v) => PICKABLE_SOURCES.includes(v.source), {
-  message: "Pick a source",
-  path: ["source"],
-});
+/** A new lead: a pickable source, or ai_paste together with the pasted text it came from. */
+export const createLeadSchema = leadFormSchema.refine(
+  (v) => PICKABLE_SOURCES.includes(v.source) || (v.source === "ai_paste" && (v.raw_message ?? "").trim() !== ""),
+  { message: "Pick a source", path: ["source"] },
+);
 
 export const leadIdSchema = z.object({ id: z.uuid() });
 

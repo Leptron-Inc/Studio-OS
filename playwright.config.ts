@@ -38,6 +38,7 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 180_000,
     // process.env wins over .env.local in Next, so these replace every production value.
-    env: { ...env },
+    // AI intake runs against the built-in mock model (it only works on a local Supabase URL, never in a production build).
+    env: { ...env, AI_INTAKE_ENABLED: "1", AI_INTAKE_MOCK: "1" },
   },
 });

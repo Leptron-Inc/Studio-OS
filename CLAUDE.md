@@ -130,3 +130,5 @@ Photo/video storage or galleries (gallery-link field only) · OTP e-signing · c
 
 
 - **Day 14 hardening: link-styled buttons expose `role="button"`.** `Button` with `render={<Link />}` and `nativeButton={false}` gets `role="button"` from Base UI, so screen readers announce a link as a button and `getByRole("link")` misses it (e.g. "Jump to ..." in the calendar empty state). Pick: drop the role on link renders, or restyle links with `buttonVariants` on a plain `<Link>`.
+
+- **AI intake (`src/features/ai-intake/`, `docs/AI_INTAKE.md`)** is behind `AI_INTAKE_ENABLED=1` (off in production until the owner turns it on). The model sees only the pasted text, has no tools and its reply only pre-fills the enquiry form; a person saves through `createLead`. Never log the pasted text, keys or model output. The mock model works only on a local Supabase URL and never in a production build.

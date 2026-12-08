@@ -12,6 +12,8 @@ import { enquiryFormUrl } from "@/lib/slug";
 import { Button } from "@/components/ui/button";
 import { requireRole } from "@/features/studio/queries";
 import { AddLeadButton } from "@/features/leads/components/AddLeadButton";
+import { PasteChatButton } from "@/features/ai-intake/components/PasteChatButton";
+import { aiIntakeEnabled } from "@/lib/flags";
 import { ExportCsvButton } from "@/features/leads/components/ExportCsvButton";
 import { LeadDetailSheet } from "@/features/leads/components/LeadDetailSheet";
 import { LeadsFilters } from "@/features/leads/components/LeadsFilters";
@@ -96,6 +98,7 @@ export default async function EnquiriesPage({ searchParams }: PageProps<"/app/en
             <Button variant="outline" render={<Link href="/app/enquiries/import" />} nativeButton={false}>
               <Upload className="size-4" /> Import CSV
             </Button>
+            {aiIntakeEnabled() && <PasteChatButton />}
             <ExportCsvButton />
             <AddLeadButton />
           </>

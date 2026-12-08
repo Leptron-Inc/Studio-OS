@@ -66,7 +66,13 @@ export async function createLead(
 
   const { data, error } = await supabase
     .from("leads")
-    .insert({ ...row, studio_id: studioId, source: parsed.data.source })
+    .insert({
+      ...row,
+      studio_id: studioId,
+      source: parsed.data.source,
+      // the original pasted chat is kept only for leads that came from one
+      raw_message: parsed.data.source === "ai_paste" ? orNull((parsed.data.raw_message ?? "").trim()) : null,
+    })
     .select("id")
     .single();
   if (error || !data) return { ok: false, error: "Couldn't save the enquiry. Please try again." };

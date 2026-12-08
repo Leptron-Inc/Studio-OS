@@ -19,6 +19,7 @@
     "test:unit": "node --test \"src/**/*.test.ts\" \"scripts/**/*.test.ts\""
   },
   "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "^3.1186.0",
     "@base-ui/react": "^1.9.0",
     "@hookform/resolvers": "^7.0.10",
     "@react-pdf/renderer": "^4.9.2",

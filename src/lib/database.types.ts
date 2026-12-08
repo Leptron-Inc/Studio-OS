@@ -23,7 +23,27 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "client_requests": {
+            "ai_usage": {
+                  Row: {
+                    "created_at": string,"id": string,"input_chars": number,"kind": string,"status": string,"studio_id": string,"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"input_chars": number,"kind"?: string,"status"?: string,"studio_id": string,"user_id"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"input_chars"?: number,"kind"?: string,"status"?: string,"studio_id"?: string,"user_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ai_usage_studio_id_fkey"
+      columns: ["studio_id"]
+isOneToOne: false
+      referencedRelation: "studios"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"client_requests": {
                   Row: {
                     "assigned_to": string | null,"category": string,"completed_at": string | null,"created_at": string,"description": string,"id": string,"project_id": string,"source": string,"status": Database["public"]['Enums']["request_status"],"studio_id": string
                   }
@@ -952,6 +972,12 @@ isOneToOne: false
                            },
 "add_crew_slot":
 { Args: { "p_crew_role_id": string,"p_day_type": string,"p_event_id": string,"p_label"?: string,"p_rate"?: number }; Returns: string
+                           },
+"ai_intake_allow":
+{ Args: { "p_chars": number,"p_studio_id": string }; Returns: Json
+                           },
+"ai_intake_finish":
+{ Args: { "p_status": string,"p_usage": string }; Returns: undefined
                            },
 "convert_quote_to_project":
 { Args: { "p_quote_id": string }; Returns: string

@@ -81,7 +81,7 @@ async function main(): Promise<void> {
       console.log(`Starting the app on http://localhost:${DEMO_PORT} against ${env.NEXT_PUBLIC_SUPABASE_URL} (local stack).`);
       // process.env wins over .env.local in Next, so every production value is replaced.
       const child = spawn(`npx next dev -p ${DEMO_PORT}`, {
-        cwd: ROOT, shell: true, stdio: "inherit", env: { ...process.env, ...env, NEXT_PUBLIC_APP_URL: `http://localhost:${DEMO_PORT}`, DEMO_LINK: "1" },
+        cwd: ROOT, shell: true, stdio: "inherit", env: { ...process.env, ...env, NEXT_PUBLIC_APP_URL: `http://localhost:${DEMO_PORT}`, DEMO_LINK: "1", AI_INTAKE_ENABLED: "1", AI_INTAKE_MOCK: "1" },
       });
       child.on("exit", (code) => process.exit(code ?? 0));
       break;

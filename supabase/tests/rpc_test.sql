@@ -2758,6 +2758,146 @@ begin
     reset role;
   end;
 
+  -- ---------- 24. Day 13: AI intake allowance (ai_usage, ai_intake_allow, ai_intake_finish) --------------
+  declare
+    a_own uuid := gen_random_uuid(); a_crew uuid := gen_random_uuid(); a_oth uuid := gen_random_uuid();
+    a_s1 uuid; a_s2 uuid; a_js jsonb; a_txt text; a_i int; a_u uuid;
+  begin
+    reset role;
+    insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at) values
+      (a_own,  '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'rpc-ai-own@example.invalid',  '{"full_name":"AI Owner"}', now(), now()),
+      (a_crew, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'rpc-ai-crew@example.invalid', '{"full_name":"AI Crew"}',  now(), now()),
+      (a_oth,  '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'rpc-ai-oth@example.invalid',  '{"full_name":"AI Other"}', now(), now());
+    perform set_config('request.jwt.claims', json_build_object('sub', a_own, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    a_s1 := public.create_studio('AI Test A', 'rpc-ai-zz-a', '+919820012345', 'Jaipur');
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', a_oth, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    a_s2 := public.create_studio('AI Test B', 'rpc-ai-zz-b', '+919820012345', 'Pune');
+    reset role;
+    insert into public.studio_members (studio_id, user_id, role) values (a_s1, a_crew, 'crew');
+
+    -- 24a. crew and anon refused; other studio's owner refused; grants, RLS, definer, no text stored
+    a_txt := '';
+    perform set_config('request.jwt.claims', json_build_object('sub', a_crew, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    begin perform public.ai_intake_allow(a_s1, 100); a_txt := a_txt || 'crew-allow '; exception when others then if sqlstate <> '42501' then a_txt := a_txt || 'crew-code '; end if; end;
+    if (select count(*) from public.ai_usage) <> 0 then a_txt := a_txt || 'crew-reads '; end if;
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', a_oth, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    begin perform public.ai_intake_allow(a_s1, 100); a_txt := a_txt || 'other-studio-allow '; exception when others then if sqlstate <> '42501' then a_txt := a_txt || 'other-code '; end if; end;
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+    set local role anon;
+    begin perform public.ai_intake_allow(a_s1, 100); a_txt := a_txt || 'anon-allow '; exception when others then null; end;
+    reset role;
+    if has_function_privilege('anon', 'public.ai_intake_allow(uuid,int)', 'EXECUTE') or has_function_privilege('anon', 'public.ai_intake_finish(uuid,text)', 'EXECUTE') then a_txt := a_txt || 'anon-exec '; end if;
+    if has_function_privilege('public', 'public.ai_intake_allow(uuid,int)', 'EXECUTE') then a_txt := a_txt || 'public-exec '; end if;
+    if exists (select 1 from information_schema.role_table_grants where table_schema = 'public' and table_name = 'ai_usage'
+               and ((grantee = 'authenticated' and privilege_type <> 'SELECT') or grantee in ('anon', 'PUBLIC'))) then a_txt := a_txt || 'table-grants '; end if;
+    if not (select relrowsecurity from pg_class where oid = 'public.ai_usage'::regclass) then a_txt := a_txt || 'rls-off '; end if;
+    if (select count(*) from pg_proc where oid in ('public.ai_intake_allow(uuid,int)'::regprocedure, 'public.ai_intake_finish(uuid,text)'::regprocedure)
+         and prosecdef and proconfig @> array['search_path=""']) <> 2 then a_txt := a_txt || 'definer-path '; end if;
+    if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'ai_usage'
+               and column_name not in ('id', 'studio_id', 'user_id', 'kind', 'status', 'input_chars', 'created_at')) then a_txt := a_txt || 'extra-columns '; end if;
+    if (select count(*) from public.ai_usage where studio_id in (a_s1, a_s2)) <> 0 then a_txt := a_txt || 'rows-written '; end if;
+    if a_txt = '' then v_out := v_out || 'PASS 24a  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 24a access: ' || a_txt || E'\n'; end if;
+
+    -- 24b. hourly cap: 20 allowed, the 21st refused with reason 'hour' (and not recorded); counts recorded
+    a_txt := '';
+    perform set_config('request.jwt.claims', json_build_object('sub', a_own, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    for a_i in 1..20 loop
+      a_js := public.ai_intake_allow(a_s1, 500);
+      if not (a_js ->> 'allowed')::boolean then a_txt := a_txt || 'refused-early-' || a_i || ' '; end if;
+      if a_i = 1 and (a_js ->> 'remaining_hour')::int <> 19 then a_txt := a_txt || 'remaining-hour-wrong '; end if;
+      if a_i = 20 and (a_js ->> 'remaining_hour')::int <> 0 then a_txt := a_txt || 'remaining-last-wrong '; end if;
+    end loop;
+    a_js := public.ai_intake_allow(a_s1, 500);
+    if (a_js ->> 'allowed')::boolean or a_js ->> 'reason' <> 'hour' or a_js ->> 'usage_id' is not null then a_txt := a_txt || '21st-allowed '; end if;
+    if (select count(*) from public.ai_usage where studio_id = a_s1) <> 20 then a_txt := a_txt || 'count-wrong '; end if;
+    begin perform public.ai_intake_allow(a_s1, 0); a_txt := a_txt || 'zero-chars '; exception when others then if sqlstate <> '22023' then a_txt := a_txt || 'zero-code '; end if; end;
+    begin perform public.ai_intake_allow(a_s1, 8001); a_txt := a_txt || 'too-long '; exception when others then if sqlstate <> '22023' then a_txt := a_txt || 'long-code '; end if; end;
+    begin perform public.ai_intake_allow(a_s1, null); a_txt := a_txt || 'null-chars '; exception when others then null; end;
+    reset role;
+    -- rows older than an hour free the hourly slot again
+    update public.ai_usage set created_at = now() - interval '61 minutes' where studio_id = a_s1 and id in (select id from public.ai_usage where studio_id = a_s1 order by created_at limit 5);
+    perform set_config('request.jwt.claims', json_build_object('sub', a_own, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    a_js := public.ai_intake_allow(a_s1, 500);
+    if not (a_js ->> 'allowed')::boolean then a_txt := a_txt || 'slot-not-freed '; end if;
+    reset role;
+    if a_txt = '' then v_out := v_out || 'PASS 24b  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 24b hour cap: ' || a_txt || E'\n'; end if;
+
+    -- 24c. daily cap: 100 in 24 hours (spread over earlier hours), the 101st refused with reason 'day'; older than 24h ignored
+    a_txt := '';
+    insert into public.ai_usage (studio_id, user_id, input_chars, created_at)
+      select a_s2, a_oth, 100, now() - interval '3 hours' - (g || ' minutes')::interval from generate_series(1, 99) g;
+    insert into public.ai_usage (studio_id, user_id, input_chars, created_at)
+      select a_s2, a_oth, 100, now() - interval '25 hours' - (g || ' minutes')::interval from generate_series(1, 30) g;
+    perform set_config('request.jwt.claims', json_build_object('sub', a_oth, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    a_js := public.ai_intake_allow(a_s2, 100);
+    if not (a_js ->> 'allowed')::boolean then a_txt := a_txt || '100th-refused '; end if;
+    if (a_js ->> 'remaining_day')::int <> 0 then a_txt := a_txt || 'remaining-day-wrong '; end if;
+    a_js := public.ai_intake_allow(a_s2, 100);
+    if (a_js ->> 'allowed')::boolean or a_js ->> 'reason' <> 'day' then a_txt := a_txt || '101st-allowed '; end if;
+    reset role;
+    if (select count(*) from public.ai_usage where studio_id = a_s2 and created_at > now() - interval '24 hours') <> 100 then a_txt := a_txt || 'count-wrong '; end if;
+    if a_txt = '' then v_out := v_out || 'PASS 24c  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 24c day cap: ' || a_txt || E'\n'; end if;
+
+    -- 24d. one studio cannot spend another's allowance, or be blocked by it
+    a_txt := '';
+    perform set_config('request.jwt.claims', json_build_object('sub', a_own, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    for a_i in 1..20 loop perform public.ai_intake_allow(a_s1, 10); end loop;
+    a_js := public.ai_intake_allow(a_s1, 10);
+    if (a_js ->> 'allowed')::boolean then a_txt := a_txt || 's1-not-exhausted '; end if;
+    begin perform public.ai_intake_allow(a_s2, 10); a_txt := a_txt || 'spent-others '; exception when others then if sqlstate <> '42501' then a_txt := a_txt || 'code '; end if; end;
+    if (select count(*) from public.ai_usage where studio_id = a_s2) <> 0 then a_txt := a_txt || 'sees-others-rows '; end if;
+    reset role;
+    delete from public.ai_usage where studio_id = a_s2 and created_at > now() - interval '24 hours';
+    perform set_config('request.jwt.claims', json_build_object('sub', a_oth, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    a_js := public.ai_intake_allow(a_s2, 10);
+    if not (a_js ->> 'allowed')::boolean then a_txt := a_txt || 's2-blocked-by-s1 '; end if;
+    reset role;
+    if a_txt = '' then v_out := v_out || 'PASS 24d  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 24d isolation: ' || a_txt || E'\n'; end if;
+
+    -- 24e. finish: ok/failed only, only by owner/manager of that studio, only once, never changes the count
+    a_txt := '';
+    perform set_config('request.jwt.claims', json_build_object('sub', a_oth, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select id into a_u from public.ai_usage where studio_id = a_s2 order by created_at desc limit 1;
+    perform public.ai_intake_finish(a_u, 'ok');
+    perform public.ai_intake_finish(a_u, 'failed');
+    begin perform public.ai_intake_finish(a_u, 'started'); a_txt := a_txt || 'bad-status '; exception when others then if sqlstate <> '22023' then a_txt := a_txt || 'bad-code '; end if; end;
+    reset role;
+    if (select status from public.ai_usage where id = a_u) <> 'ok' then a_txt := a_txt || 'status-changed-twice '; end if;
+    select id into a_u from public.ai_usage where studio_id = a_s1 order by created_at desc limit 1;
+    perform set_config('request.jwt.claims', json_build_object('sub', a_crew, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    begin perform public.ai_intake_finish(a_u, 'ok'); a_txt := a_txt || 'crew-finish '; exception when others then if sqlstate <> '42501' then a_txt := a_txt || 'crew-code '; end if; end;
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', a_oth, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    begin perform public.ai_intake_finish(a_u, 'ok'); a_txt := a_txt || 'other-finish '; exception when others then if sqlstate <> '42501' then a_txt := a_txt || 'other-code '; end if; end;
+    begin update public.ai_usage set status = 'ok' where id = a_u; a_txt := a_txt || 'direct-update '; exception when others then null; end;
+    begin delete from public.ai_usage where id = a_u; a_txt := a_txt || 'direct-delete '; exception when others then null; end;
+    reset role;
+    if (select status from public.ai_usage where id = a_u) <> 'started' then a_txt := a_txt || 'foreign-finish-worked '; end if;
+    if a_txt = '' then v_out := v_out || 'PASS 24e  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 24e finish: ' || a_txt || E'\n'; end if;
+
+    -- 24f. usage rows vanish with the studio
+    a_txt := '';
+    delete from public.studios where id = a_s2;
+    if exists (select 1 from public.ai_usage where studio_id = a_s2) then a_txt := a_txt || 'orphans '; end if;
+    if a_txt = '' then v_out := v_out || 'PASS 24f  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 24f cleanup: ' || a_txt || E'\n'; end if;
+    reset role;
+  end;
+
   -- summary first: long error messages can get cut off by the client
   -- LAST = the final 150 characters, repeated up front so a truncating client still shows the newest checks
   raise exception E'RESULTS (rolled back): %\nLAST: %\n%',
