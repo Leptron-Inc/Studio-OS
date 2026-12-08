@@ -14,11 +14,11 @@ import { resetPortalLink, setPortalEnabled } from "../studioActions";
 
 /** The client's wedding page: link, copy, WhatsApp, switch it off, or issue a new link. Owner/manager only. */
 export function PortalCard({
-  projectId, enabled, url, whatsappUrl,
-}: { projectId: string; enabled: boolean; url: string | null; whatsappUrl: string | null }) {
+  projectId, enabled, isDemo = false, url, whatsappUrl,
+}: { projectId: string; enabled: boolean; isDemo?: boolean; url: string | null; whatsappUrl: string | null }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [confirm, setConfirm] = useState<"disable" | "reset" | null>(null);
+  const [confirm, setConfirm] = useState<"disable" | "reset" | "enable-demo" | null>(null);
 
   const run = (fn: () => Promise<{ ok: boolean; error?: string }>, done: string) =>
     start(async () => {
@@ -38,7 +38,7 @@ export function PortalCard({
           <span id="portal-switch-label" className="text-sm font-medium">{enabled ? "On: the couple can open it" : "Off: the link shows \"doesn't work\""}</span>
           <button
             type="button" role="switch" aria-checked={enabled} aria-labelledby="portal-switch-label" disabled={pending}
-            onClick={() => (enabled ? setConfirm("disable") : run(() => setPortalEnabled({ project_id: projectId, enabled: true }), "Client page is on"))}
+            onClick={() => (enabled ? setConfirm("disable") : isDemo ? setConfirm("enable-demo") : run(() => setPortalEnabled({ project_id: projectId, enabled: true }), "Client page is on"))}
             className={cn("relative inline-flex h-6 w-10 shrink-0 items-center rounded-full transition-colors focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:outline-none disabled:opacity-60 pointer-coarse:h-8 pointer-coarse:w-14", enabled ? "bg-primary" : "bg-chart-track")}
           >
             <span className={cn("inline-block size-5 rounded-full bg-white shadow-button transition-transform pointer-coarse:size-7", enabled ? "translate-x-[1.125rem] pointer-coarse:translate-x-[1.625rem]" : "translate-x-0.5")} />
@@ -60,6 +60,13 @@ export function PortalCard({
         ) : null}
         <Button variant="outline" disabled={pending} onClick={() => setConfirm("reset")} className="w-full sm:w-fit">Reset client link</Button>
       </CardContent>
+      <ConfirmDialog
+        open={confirm === "enable-demo"} onOpenChange={(o) => !o && setConfirm(null)}
+        title="Switch on the page for the demo wedding?"
+        description="This wedding is sample data. The page would show your studio's real UPI ID and payment button next to made-up amounts. Anyone with the link could see it. Only switch it on to look at it yourself."
+        confirmLabel="Switch on anyway" confirmVariant="destructive"
+        onConfirm={() => run(() => setPortalEnabled({ project_id: projectId, enabled: true }), "Client page is on (demo)")}
+      />
       <ConfirmDialog
         open={confirm === "disable"} onOpenChange={(o) => !o && setConfirm(null)}
         title="Switch off the client page?"

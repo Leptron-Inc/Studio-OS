@@ -42,6 +42,7 @@ export default async function ProjectOverviewPage({ params }: PageProps<"/app/pr
             <PortalCard
               projectId={project.id}
               enabled={portal.enabled}
+              isDemo={project.is_demo}
               url={portal.url}
               whatsappUrl={portal.url && finance.client ? portalLink(finance.client, portal.url) : null}
             />

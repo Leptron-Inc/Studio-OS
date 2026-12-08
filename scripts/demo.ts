@@ -132,7 +132,7 @@ async function main(): Promise<void> {
       break;
     }
     default:
-      console.log("Usage: node scripts/demo.ts <start|reset|seed|stop|dev|login|portal|link [owner|manager|crew1|crew2]>");
+      console.log("Usage: node scripts/demo.ts <start|reset|seed|stop|dev|login|portal|link [owner|manager|crew1|crew2|fresh]>");
       process.exitCode = 1;
   }
 }

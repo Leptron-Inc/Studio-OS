@@ -37,7 +37,7 @@ export async function assignCrew(input: { slotId: string; memberId: string | nul
 
   const { data: slot } = await supabase
     .from("event_crew")
-    .select("id, event_id, events(project_id)")
+    .select("id, event_id, events(project_id, projects(is_demo))")
     .eq("id", slotId)
     .eq("studio_id", studioId)
     .maybeSingle();
@@ -47,11 +47,12 @@ export async function assignCrew(input: { slotId: string; memberId: string | nul
   if (memberId) {
     const { data: member } = await supabase
       .from("team_members")
-      .select("id, name, active")
+      .select("id, name, active, is_demo")
       .eq("id", memberId)
       .eq("studio_id", studioId)
       .maybeSingle();
     if (!member) return { ok: false, error: "That person isn't on your team. Add them in Team first." };
+    if (member.is_demo && !one(one(slot.events)?.projects)?.is_demo) return { ok: false, error: "Demo crew can only work on the demo wedding." };
     if (!member.active) return { ok: false, error: `${member.name} is inactive. Reactivate them in Team to assign them.` };
 
     if (!confirmClash) {

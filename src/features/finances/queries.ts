@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { todayIST } from "@/lib/dates";
 import { getCurrentStudio } from "@/features/studio/queries";
+import { getDemoProjectId } from "@/features/demo/queries";
+import { notDemoProjectOr } from "@/features/demo/rule";
 import { rangeBounds, type CustomRange, type FinanceRange, type RangeBounds } from "./ranges";
 import { categoryTotals, ringSegments, type RingSegment } from "./ring";
 import { mergeTxPage, type Tx } from "./transactions";
@@ -21,7 +23,10 @@ const n = (v: number | string | null | undefined) => Number(v ?? 0);
 async function context(filter: FinanceFilter) {
   const { studio, role } = await getCurrentStudio();
   if (role === "crew") notFound();
-  return { supabase: await createClient(), sid: studio.id, bounds: rangeBounds(filter.range, todayIST(), filter.custom) };
+  const supabase = await createClient();
+  // Demo-wedding money never reaches Finances, the CSV exports or the receipts list (features/demo/rule.ts)
+  const demoId = await getDemoProjectId(supabase, studio.id);
+  return { supabase, sid: studio.id, demoId, bounds: rangeBounds(filter.range, todayIST(), filter.custom) };
 }
 type Ctx = Awaited<ReturnType<typeof context>>;
 
@@ -31,6 +36,16 @@ function withBounds<Q extends { gte: (c: string, v: string) => Q; lte: (c: strin
   if (b.from) r = r.gte(col, ts ? `${b.from}T00:00:00+05:30` : b.from);
   if (b.to) r = r.lte(col, ts ? `${b.to}T23:59:59.999+05:30` : b.to);
   return r;
+}
+
+/** Leave the demo project's expenses and payouts out. Company expenses (no project) stay. */
+function notDemoProject<Q extends { or: (filters: string) => Q }>(q: Q, demoId: string | null): Q {
+  const f = notDemoProjectOr(demoId);
+  return f ? q.or(f) : q;
+}
+/** Same for receipts, which reach their project through the instalment (needs the `payments!inner` join). */
+function notDemoReceipts<Q extends { neq: (column: string, value: string) => Q }>(q: Q, demoId: string | null): Q {
+  return demoId ? q.neq("payments.project_id", demoId) : q;
 }
 
 // ---------- summary cards (every tab) ----------
@@ -52,12 +67,12 @@ export type FinanceSummary = {
  * payouts marked paid. Balance due and overdue are "right now" figures for active projects.
  */
 export async function loadSummary(filter: FinanceFilter): Promise<FinanceSummary> {
-  const { supabase, sid, bounds } = await context(filter);
+  const { supabase, sid, demoId, bounds } = await context(filter);
   const [rec, exp, pay, fin] = await Promise.all([
-    withBounds(supabase.from("payment_receipts").select("amount").eq("studio_id", sid).is("voided_at", null).limit(EXPORT_LIMIT), "received_on", bounds),
-    withBounds(supabase.from("expenses").select("category, amount, project_id").eq("studio_id", sid).limit(EXPORT_LIMIT), "spent_on", bounds),
-    withBounds(supabase.from("crew_payouts").select("amount").eq("studio_id", sid).eq("status", "paid").limit(EXPORT_LIMIT), "paid_at", bounds, true),
-    supabase.from("v_project_finance").select("balance_due, overdue").eq("studio_id", sid).eq("status", "active"),
+    notDemoReceipts(withBounds(supabase.from("payment_receipts").select("amount, payments!inner(project_id)").eq("studio_id", sid).is("voided_at", null).limit(EXPORT_LIMIT), "received_on", bounds), demoId),
+    notDemoProject(withBounds(supabase.from("expenses").select("category, amount, project_id").eq("studio_id", sid).limit(EXPORT_LIMIT), "spent_on", bounds), demoId),
+    notDemoProject(withBounds(supabase.from("crew_payouts").select("amount").eq("studio_id", sid).eq("status", "paid").limit(EXPORT_LIMIT), "paid_at", bounds, true), demoId),
+    supabase.from("v_project_finance").select("balance_due, overdue").eq("studio_id", sid).eq("status", "active").eq("is_demo", false),
   ]);
   for (const r of [rec, exp, pay, fin]) if (r.error) throw new Error(r.error.message);
   const received = (rec.data ?? []).reduce((a, r) => a + n(r.amount), 0);
@@ -79,12 +94,12 @@ export type ScheduleLine = { name: string; amount: number; paid: number; due_dat
 export type ProjectFinanceRow = ProjectCsvRow & { project_id: string; schedule: ScheduleLine[] };
 
 async function byProjectRows(c: Ctx, withSchedule: boolean): Promise<{ rows: ProjectFinanceRow[]; truncated: boolean }> {
-  const { supabase, sid, bounds } = c;
+  const { supabase, sid, demoId, bounds } = c;
   const [rec, exp, pay, fin] = await Promise.all([
-    withBounds(supabase.from("payment_receipts").select("amount, payments!inner(project_id)").eq("studio_id", sid).is("voided_at", null).limit(EXPORT_LIMIT), "received_on", bounds),
-    withBounds(supabase.from("expenses").select("amount, project_id").eq("studio_id", sid).not("project_id", "is", null).limit(EXPORT_LIMIT), "spent_on", bounds),
-    withBounds(supabase.from("crew_payouts").select("amount, project_id").eq("studio_id", sid).eq("status", "paid").limit(EXPORT_LIMIT), "paid_at", bounds, true),
-    supabase.from("v_project_finance").select("project_id, name, total_amount, balance_due, overdue").eq("studio_id", sid).limit(EXPORT_LIMIT),
+    notDemoReceipts(withBounds(supabase.from("payment_receipts").select("amount, payments!inner(project_id)").eq("studio_id", sid).is("voided_at", null).limit(EXPORT_LIMIT), "received_on", bounds), demoId),
+    notDemoProject(withBounds(supabase.from("expenses").select("amount, project_id").eq("studio_id", sid).not("project_id", "is", null).limit(EXPORT_LIMIT), "spent_on", bounds), demoId),
+    notDemoProject(withBounds(supabase.from("crew_payouts").select("amount, project_id").eq("studio_id", sid).eq("status", "paid").limit(EXPORT_LIMIT), "paid_at", bounds, true), demoId),
+    supabase.from("v_project_finance").select("project_id, name, total_amount, balance_due, overdue").eq("studio_id", sid).eq("is_demo", false).limit(EXPORT_LIMIT),
   ]);
   for (const r of [rec, exp, pay, fin]) if (r.error) throw new Error(r.error.message);
   const sum = (m: Map<string, number>, id: string | null | undefined, v: number) => id && m.set(id, (m.get(id) ?? 0) + v);
@@ -157,13 +172,13 @@ export async function loadCompanyExpenses(filter: FinanceFilter, page: number): 
 type TxSources = { received: Tx[]; expense: Tx[]; payout: Tx[]; counts: [number, number, number] };
 
 async function txSources(c: Ctx, limit: number): Promise<TxSources> {
-  const { supabase, sid, bounds } = c;
+  const { supabase, sid, demoId, bounds } = c;
   const [rec, exp, pay] = await Promise.all([
-    withBounds(supabase.from("payment_receipts").select("id, amount, received_on, method, reference, created_at, payments!inner(name, project_id, projects(name))", { count: "exact" }).eq("studio_id", sid).is("voided_at", null), "received_on", bounds)
+    notDemoReceipts(withBounds(supabase.from("payment_receipts").select("id, amount, received_on, method, reference, created_at, payments!inner(name, project_id, projects(name))", { count: "exact" }).eq("studio_id", sid).is("voided_at", null), "received_on", bounds), demoId)
       .order("received_on", { ascending: false }).order("created_at", { ascending: false }).limit(limit),
-    withBounds(supabase.from("expenses").select("id, amount, spent_on, category, description, project_id, created_at, projects(name)", { count: "exact" }).eq("studio_id", sid), "spent_on", bounds)
+    notDemoProject(withBounds(supabase.from("expenses").select("id, amount, spent_on, category, description, project_id, created_at, projects(name)", { count: "exact" }).eq("studio_id", sid), "spent_on", bounds), demoId)
       .order("spent_on", { ascending: false }).order("created_at", { ascending: false }).limit(limit),
-    withBounds(supabase.from("crew_payouts").select("id, amount, paid_at, description, project_id, projects(name), team_members(name)", { count: "exact" }).eq("studio_id", sid).eq("status", "paid"), "paid_at", bounds, true)
+    notDemoProject(withBounds(supabase.from("crew_payouts").select("id, amount, paid_at, description, project_id, projects(name), team_members(name)", { count: "exact" }).eq("studio_id", sid).eq("status", "paid"), "paid_at", bounds, true), demoId)
       .order("paid_at", { ascending: false }).limit(limit),
   ]);
   for (const r of [rec, exp, pay]) if (r.error) throw new Error(r.error.message);

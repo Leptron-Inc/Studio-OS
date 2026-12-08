@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../src/lib/database.types.ts";
 import { addDays, istStamp, minusMinutes, todayIST } from "./dates.ts";
-import { DEMO_SLUG, DEMO_STUDIO_NAME, LOGINS, type DemoRole } from "./demoConfig.ts";
+import { DEMO_SLUG, DEMO_STUDIO_NAME, FRESH_STUDIO, LOGINS, type DemoRole } from "./demoConfig.ts";
 import {
   CLIENT_REQUESTS, DELIVERABLE_PRICES, PORTAL_OFF, NO_UPI_STUDIO, NO_UPI_PROJECT, LEADS, MEMBERS, PACKAGES, PROJECTS, ROLE_RATES, SERVICE_PRICES,
   slotRate, splitInstalments, type Ev, type PayState, type ProjectSpec,
@@ -76,7 +76,7 @@ export async function seedDemo(env: LocalEnv, log: Log = console.log): Promise<{
       userIds[role] = created.data.user.id;
     }
   }
-  log("Created 4 logins.");
+  log(`Created ${Object.keys(LOGINS).length} logins.`);
 
   // ---------- 2. studio, through the app's own RPC, as the owner ----------
   const anon = createClient<Database>(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, opts);
@@ -93,6 +93,16 @@ export async function seedDemo(env: LocalEnv, log: Log = console.log): Promise<{
     upi_id: "demo.studio@example", upi_payee_name: DEMO_STUDIO_NAME, onboarding_completed: true, created_at: istStamp(D(-380)),
   }, { id: studioId });
   await ins(db, "studio_members", (["manager", "crew1", "crew2"] as const).map((r) => ({ studio_id: studioId, user_id: userIds[r], role: LOGINS[r].studioRole })));
+
+  // An empty studio for the "fresh" login: nothing in it, so "Load demo wedding" is offered on its dashboard
+  const freshIn = await anon.auth.signInWithPassword({ email: LOGINS.fresh.email, password: LOGINS.fresh.password });
+  if (freshIn.error || !freshIn.data.session) throw new Error(`fresh sign-in: ${freshIn.error?.message}`);
+  const asFresh = createClient<Database>(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
+    ...opts, global: { headers: { Authorization: `Bearer ${freshIn.data.session.access_token}` } },
+  });
+  const freshStudio = await asFresh.rpc("create_studio", { p_name: FRESH_STUDIO.name, p_slug: FRESH_STUDIO.slug, p_whatsapp: "+12025550101", p_city: "Pune" });
+  if (freshStudio.error || !freshStudio.data) throw new Error(`create_studio (fresh): ${freshStudio.error?.message}`);
+  await upd(db, "studios", { onboarding_completed: true }, { id: freshStudio.data });
 
   // ---------- 3. studio settings: rates, prices, packages -----------------
   const roles = (await db.from("crew_roles").select("id, name").eq("studio_id", studioId)).data ?? [];

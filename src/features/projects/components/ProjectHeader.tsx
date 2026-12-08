@@ -1,6 +1,7 @@
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { StatusBadge } from "@/components/app/StatusBadge";
+import { DemoBadge } from "@/features/demo/components/DemoBadge";
 import { formatDate } from "@/lib/dates";
 import { projectTypeLabel } from "../constants";
 import type { ProjectData } from "../queries";
@@ -20,6 +21,7 @@ export function ProjectHeader({ data }: { data: ProjectData }) {
           <h1 className="text-2xl font-semibold tracking-tight break-words">{project.name}</h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <StatusBadge status={project.status} />
+            {project.is_demo && <DemoBadge />}
             <span>{projectTypeLabel(project.type)}</span>
             {first && <span>· {formatDate(first)}</span>}
           </div>

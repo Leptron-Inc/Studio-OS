@@ -61,11 +61,12 @@ export async function getCrewBoard(projectId: string) {
       .order("created_at", { referencedTable: "event_crew", ascending: true }),
     supabase
       .from("team_members")
-      .select("id, name, member_type, priority, default_crew_role_id, active")
+      .select("id, name, member_type, priority, default_crew_role_id, active, is_demo")
       .eq("studio_id", studio.id),
   ]);
   if (!data) return null;
-  const members: CrewMember[] = membersRes.data ?? [];
+  // Demo crew belong to the demo wedding: they are never offered on a real project
+  const members: CrewMember[] = (membersRes.data ?? []).filter((m) => !m.is_demo || data.project.is_demo);
   const memberById = new Map(members.map((m) => [m.id, m]));
   const events = sortEvents(eventsRes.data ?? []);
 

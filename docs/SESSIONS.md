@@ -84,6 +84,8 @@ Carried over from Day 5 (decided): the booked screen on `/q/[token]` hides the c
 
 > Build PRD section 2 (owner/manager dashboard and crew dashboard) and the "Load demo wedding" seed (server action creating a full sample through the same code paths, deletable in one click). Plan first.
 
+**Day 12 built:** dashboard cards per PRD section 2 (Enquiries, This week's events, Payments with WhatsApp remind, Post-production, Client requests, This month; revenue bars and heatmap kept; duplicate tiles cut), crew dashboard (my next events, my deliverables), empty state, and "Load demo wedding" / "Remove demo" (migration `20261209100000_day12_demo_wedding.sql`, rpc_test 22a-22n, `e2e/demo-wedding.spec.ts`). Left for later: DemoBadge on list rows (names already end in "(Demo)"), the quote link has no on/off switch for demo (always off).
+
 ## Day 13 — AI intake, CSV import, landing page
 
 > (1) AI intake from PRD section 3: server action calling Claude on Amazon Bedrock (@aws-sdk/client-bedrock-runtime, credentials from env, server only) with a strict JSON schema, zod-validated, prefilling the add-enquiry form for review. (2) CSV import from PRD section 14 for enquiries, projects and team. (3) Landing + pricing pages from PRD section 15. Plan first.

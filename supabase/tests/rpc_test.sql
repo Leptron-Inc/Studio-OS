@@ -996,7 +996,7 @@ begin
   -- 15e. crew can't reach any portal_token: no readable column holds one, no view row
   -- contains one, and every RPC that returns one needs a token crew can't read.
   begin
-    select string_agg(table_name || '.' || column_name, ',' order by table_name) into v_txt
+    select string_agg(table_name || '.' || column_name, ',' order by table_name, column_name) into v_txt
       from information_schema.columns
      where table_schema = 'public' and column_name ilike '%portal%'
        and has_column_privilege('authenticated', format('public.%I', table_name), column_name, 'SELECT');
@@ -1013,7 +1013,7 @@ begin
        where p.pronamespace = 'public'::regnamespace and p.prosrc ilike '%portal_token%'
          and has_function_privilege('authenticated', p.oid, 'EXECUTE'));
     v_txt := v_txt || format(' | quotes=%s private=%s', (select count(*) from public.quotes), (select count(*) from public.project_private));
-    if v_txt = 'project_private.portal_enabled,project_private.portal_token_rotated_at,project_private.portal_token | rpcs=accept_quote,get_public_quote,rotate_portal_token | quotes=0 private=0' then
+    if v_txt = 'project_private.portal_enabled,project_private.portal_token,project_private.portal_token_rotated_at | rpcs=accept_quote,get_public_quote,rotate_portal_token | quotes=0 private=0' then
       v_out := v_out || 'PASS 15e  ';
     else v_fail := v_fail + 1; v_out := v_out || E'FAIL 15e crew portal_token: ' || v_txt || E'\n'; end if;
   exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 15e crew portal_token: ' || sqlerrm || E'\n';
@@ -2286,6 +2286,275 @@ begin
     if exists (select 1 from public.portal_rate_limits where token_hash = 'old-hash') then p_txt := p_txt || 'old-row-kept-after-1200-calls '; end if;
     if p_txt = '' then v_out := v_out || 'PASS 21i  ';
     else v_fail := v_fail + 1; v_out := v_out || E'FAIL 21i purge: ' || p_txt || E'\n'; end if;
+
+    reset role;
+  end;
+
+  -- ---------- 22. Day 12: demo wedding ---------------------------------------------------------
+  declare
+    d_own uuid := gen_random_uuid(); d_crew uuid := gen_random_uuid(); d_oth uuid := gen_random_uuid();
+    d_s2 uuid; d_s3 uuid; d_s4 uuid;
+    d_proj uuid; d_proj_again uuid; d_real uuid; d_quote uuid; d_tok text; d_ptok text;
+    d_lead uuid; d_q3 uuid; d_ev uuid; d_slot uuid; d_member uuid;
+    d_sig_demo text; d_sig_real text;
+    d_txt text; d_js jsonb; d_n int; d_n2 int; d_t text;
+    d_sig constant text := $sig$
+      select concat_ws('|', q.status, q.accepted_via, q.accepted_name is not null, q.accepted_at is not null, q.accepted_by is null,
+        l.status, l.client_id is not null, pr.status, pr.type, pr.client_id = q.client_id,
+        (select sum(amount) = q.total from public.payments where project_id = pr.id),
+        (select count(*) from public.payments where project_id = pr.id) = (select count(*) from public.payment_split_items where studio_id = q.studio_id),
+        (select count(*) from public.events where project_id = pr.id) = (select count(*) from public.quote_events where quote_id = q.id),
+        (select count(*) from public.event_crew ec join public.events e on e.id = ec.event_id where e.project_id = pr.id)
+          = (select coalesce(sum(qty), 0) from public.quote_lines where quote_id = q.id and kind = 'crew'),
+        (select count(*) from public.deliverables where project_id = pr.id) = (select count(*) from public.quote_lines where quote_id = q.id and kind = 'deliverable'))
+      from public.quotes q join public.leads l on l.id = q.lead_id join public.projects pr on pr.quote_id = q.id where q.id = $1 $sig$;
+  begin
+    reset role;
+    insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at) values
+      (d_own,  '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'rpc-demo-own@example.invalid',  '{"full_name":"Demo Owner"}', now(), now()),
+      (d_crew, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'rpc-demo-crew@example.invalid', '{"full_name":"Demo Crew"}',  now(), now()),
+      (d_oth,  '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'rpc-demo-oth@example.invalid',  '{"full_name":"Demo Other"}', now(), now());
+    perform set_config('request.jwt.claims', json_build_object('sub', d_own, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    d_s2 := public.create_studio('Demo Test A', 'rpc-demo-zz-a', '+919820012345', 'Jaipur');
+    d_s3 := public.create_studio('Demo Test B', 'rpc-demo-zz-b', '+919820012345', 'Jaipur');
+    reset role;
+    insert into public.studio_members (studio_id, user_id, role) values (d_s2, d_crew, 'crew');
+    perform set_config('request.jwt.claims', json_build_object('sub', d_oth, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    d_s4 := public.create_studio('Demo Test C', 'rpc-demo-zz-c', '+919820012345', 'Pune');
+    reset role;
+
+    -- 22a. crew and anon can't use the demo functions; demo_state of an empty studio
+    d_txt := '';
+    perform set_config('request.jwt.claims', json_build_object('sub', d_crew, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    begin perform public.load_demo_wedding(d_s2); d_txt := d_txt || 'crew-load '; exception when others then null; end;
+    begin perform public.remove_demo_wedding(d_s2); d_txt := d_txt || 'crew-remove '; exception when others then null; end;
+    begin perform public.demo_state(d_s2); d_txt := d_txt || 'crew-state '; exception when others then null; end;
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', d_oth, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    begin perform public.load_demo_wedding(d_s2); d_txt := d_txt || 'other-studio-load '; exception when others then null; end;
+    reset role;
+    if has_function_privilege('anon', 'public.load_demo_wedding(uuid)', 'EXECUTE') or has_function_privilege('anon', 'public.remove_demo_wedding(uuid)', 'EXECUTE')
+       or has_function_privilege('anon', 'public.demo_state(uuid)', 'EXECUTE') then d_txt := d_txt || 'anon-exec '; end if;
+    if not (select prosecdef and proconfig @> array['search_path=""'] from pg_proc where oid = 'public.load_demo_wedding(uuid)'::regprocedure) then d_txt := d_txt || 'not-definer-fixed-path '; end if;
+    perform set_config('request.jwt.claims', json_build_object('sub', d_own, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    if public.demo_state(d_s2) is distinct from '{"demo_project_id": null, "has_real_data": false}'::jsonb then d_txt := d_txt || 'state-empty:' || public.demo_state(d_s2)::text || ' '; end if;
+    reset role;
+    if d_txt = '' then v_out := v_out || 'PASS 22a  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 22a access: ' || d_txt || E'\n'; end if;
+
+    -- 22b. load builds the whole sample, every row marked demo
+    perform set_config('request.jwt.claims', json_build_object('sub', d_own, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    d_proj := public.load_demo_wedding(d_s2);
+    reset role;
+    d_txt := '';
+    select count(*) into d_n from public.projects where studio_id = d_s2;
+    if d_n <> 1 or not (select is_demo and name like '%(Demo)' from public.projects where id = d_proj) then d_txt := d_txt || 'project '; end if;
+    if (select count(*) from public.leads where studio_id = d_s2 and is_demo) <> 2 or exists (select 1 from public.leads where studio_id = d_s2 and not is_demo) then d_txt := d_txt || 'leads '; end if;
+    if (select count(*) from public.quotes where studio_id = d_s2 and is_demo) <> 1 or exists (select 1 from public.quotes where studio_id = d_s2 and not is_demo) then d_txt := d_txt || 'quote '; end if;
+    if (select count(*) from public.clients where studio_id = d_s2 and is_demo) <> 1 or exists (select 1 from public.clients where studio_id = d_s2 and not is_demo) then d_txt := d_txt || 'client '; end if;
+    if (select count(*) from public.team_members where studio_id = d_s2 and is_demo) <> 3 or exists (select 1 from public.team_members where studio_id = d_s2 and not is_demo) then d_txt := d_txt || 'crew '; end if;
+    if (select count(*) from public.events where project_id = d_proj) <> 3 then d_txt := d_txt || 'events '; end if;
+    if (select count(*) from public.event_crew ec join public.events e on e.id = ec.event_id where e.project_id = d_proj) <> 9
+       or (select count(*) from public.event_crew ec join public.events e on e.id = ec.event_id where e.project_id = d_proj and ec.team_member_id is null) <> 4 then d_txt := d_txt || 'slots '; end if;
+    if (select count(*) from public.deliverables where project_id = d_proj) <> 4 then d_txt := d_txt || 'deliverables '; end if;
+    if (select count(*) from public.payments where project_id = d_proj) <> 3 or (select sum(amount) from public.payments where project_id = d_proj) <> 226000 then d_txt := d_txt || 'payments '; end if;
+    if (select count(*) from public.payment_receipts where payment_id in (select id from public.payments where project_id = d_proj)) <> 1 then d_txt := d_txt || 'receipt '; end if;
+    if (select count(*) from public.client_requests where project_id = d_proj and status = 'pending') <> 1 then d_txt := d_txt || 'request '; end if;
+    if exists (select 1 from public.team_members where studio_id = d_s2 and phone is distinct from '+910000000000') or exists (select 1 from public.leads where studio_id = d_s2 and phone is distinct from '+910000000000') then d_txt := d_txt || 'real-phone '; end if;
+    if d_txt = '' then v_out := v_out || 'PASS 22b  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 22b load: ' || d_txt || E'\n'; end if;
+
+    -- 22c. the demo quote is left exactly as a real client accept leaves one
+    perform set_config('request.jwt.claims', json_build_object('sub', d_own, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    insert into public.leads (studio_id, name, phone) values (d_s3, 'Parity Lead', '+919820012345') returning id into d_lead;
+    insert into public.quotes (studio_id, lead_id, title) values (d_s3, d_lead, 'Parity wedding') returning id into d_q3;
+    perform public.save_quote(d_q3,
+      '{"title":"Parity wedding","valid_until":null,"notes":null,"terms":null,"subtotal":50000,"discount":0,"tax_percent":0,"tax_amount":0,"total":50000,"total_override":null}'::jsonb,
+      jsonb_build_array(jsonb_build_object('key','e1','name','Wedding','date',public.today_ist() + 10,'start_time','09:00','end_time','15:00','venue',null,'city',null)),
+      jsonb_build_array(
+        jsonb_build_object('event_key','e1','kind','crew','ref_id',null,'description','Candid Photographer (full day)','qty',2,'day','full','unit_price',15000,'amount',30000),
+        jsonb_build_object('kind','deliverable','ref_id',null,'description','Edited Photos','spec','500 photos','qty',1,'unit_price',20000,'amount',20000)));
+    d_tok := public.send_quote(d_q3);
+    reset role;
+    perform public.accept_quote(d_tok, 'Parity Client', 50000);
+    execute d_sig into d_sig_real using d_q3;
+    execute d_sig into d_sig_demo using (select id from public.quotes where studio_id = d_s2);
+    if d_sig_demo is not null and d_sig_demo = d_sig_real and d_sig_demo !~ '(^|[|])f([|]|$)' and d_sig_demo like 'accepted|client|t|t|t|won|t|active|wedding|%' then v_out := v_out || 'PASS 22c  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 22c accept parity: demo=' || coalesce(d_sig_demo, 'null') || ' real=' || coalesce(d_sig_real, 'null') || E'\n'; end if;
+
+    -- 22d. the gate: a studio with a real lead or project refuses
+    perform set_config('request.jwt.claims', json_build_object('sub', d_own, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    d_txt := '';
+    begin perform public.load_demo_wedding(d_s3); d_txt := d_txt || 'loaded-over-real-data '; exception when others then if sqlstate <> '22023' then d_txt := d_txt || 'wrong-code:' || sqlstate || ' '; end if; end;
+    reset role;
+    if exists (select 1 from public.projects where studio_id = d_s3 and is_demo) or exists (select 1 from public.team_members where studio_id = d_s3) then d_txt := d_txt || 'rows-written '; end if;
+    if d_txt = '' then v_out := v_out || 'PASS 22d  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 22d gate: ' || d_txt || E'\n'; end if;
+
+    -- 22e. a second load changes nothing and returns the same project; one demo project per studio
+    perform set_config('request.jwt.claims', json_build_object('sub', d_own, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    d_proj_again := public.load_demo_wedding(d_s2);
+    reset role;
+    d_txt := '';
+    if d_proj_again is distinct from d_proj then d_txt := d_txt || 'new-id '; end if;
+    if (select count(*) from public.team_members where studio_id = d_s2) <> 3 or (select count(*) from public.leads where studio_id = d_s2) <> 2 then d_txt := d_txt || 'duplicated '; end if;
+    begin
+      insert into public.projects (studio_id, client_id, name, is_demo) values (d_s2, (select id from public.clients where studio_id = d_s2 limit 1), 'second demo', true);
+      d_txt := d_txt || 'second-demo-allowed ';
+    exception when unique_violation then null; end;
+    if d_txt = '' then v_out := v_out || 'PASS 22e  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 22e idempotent: ' || d_txt || E'\n'; end if;
+
+    -- 22f. nobody can set or change the demo marker from the app
+    d_txt := '';
+    perform set_config('request.jwt.claims', json_build_object('sub', d_own, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    begin insert into public.leads (studio_id, name, is_demo) values (d_s3, 'sneaky', true); d_txt := d_txt || 'insert-lead '; exception when others then if sqlstate <> '42501' then d_txt := d_txt || 'lead-code:' || sqlstate || ' '; end if; end;
+    begin insert into public.clients (studio_id, name, is_demo) values (d_s3, 'sneaky', true); d_txt := d_txt || 'insert-client '; exception when others then if sqlstate <> '42501' then d_txt := d_txt || 'client-code:' || sqlstate || ' '; end if; end;
+    begin update public.leads set is_demo = true where id = d_lead; if found then d_txt := d_txt || 'mark-real-lead '; end if; exception when others then null; end;
+    begin update public.leads set is_demo = false where studio_id = d_s2 and is_demo; if found then d_txt := d_txt || 'unmark-demo-lead '; end if; exception when others then null; end;
+    begin update public.clients set is_demo = false where studio_id = d_s2; if found then d_txt := d_txt || 'unmark-client '; end if; exception when others then null; end;
+    begin update public.quotes set is_demo = false where studio_id = d_s2; if found then d_txt := d_txt || 'unmark-quote '; end if; exception when others then null; end;
+    begin update public.projects set is_demo = false where studio_id = d_s2; if found then d_txt := d_txt || 'unmark-project '; end if; exception when others then null; end;
+    begin update public.team_members set is_demo = false where studio_id = d_s2; if found then d_txt := d_txt || 'unmark-crew '; end if; exception when others then null; end;
+    begin insert into public.team_members (studio_id, name, is_demo) values (d_s3, 'sneaky', true); d_txt := d_txt || 'insert-crew '; exception when others then null; end;
+    reset role;
+    if (select count(*) from public.leads where studio_id = d_s2 and is_demo) <> 2 or (select is_demo from public.leads where id = d_lead) then d_txt := d_txt || 'state-changed '; end if;
+    if d_txt = '' then v_out := v_out || 'PASS 22f  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 22f marker writable: ' || d_txt || E'\n'; end if;
+
+    -- 22g. v_project_finance carries is_demo (regression: every other column unchanged for real projects)
+    perform set_config('request.jwt.claims', json_build_object('sub', d_own, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    d_txt := '';
+    if not exists (select 1 from public.v_project_finance where project_id = d_proj and is_demo and received = 113000 and balance_due = 113000 and overdue = 90400 and total_amount = 226000 and expenses = 0 and profit = 113000) then
+      d_txt := d_txt || 'demo-row:' || coalesce((select format('%s/%s/%s/%s', is_demo, received, balance_due, overdue) from public.v_project_finance where project_id = d_proj), 'none') || ' ';
+    end if;
+    if exists (select 1 from public.v_project_finance where studio_id = d_s3 and is_demo) then d_txt := d_txt || 'real-marked-demo '; end if;
+    select count(*) into d_n from public.v_project_finance where studio_id = d_s3 and not is_demo;
+    if d_n <> 1 then d_txt := d_txt || 'real-row-missing '; end if;
+    if (select string_agg(column_name, ',' order by ordinal_position) from information_schema.columns
+         where table_schema = 'public' and table_name = 'v_project_finance') <>
+       'project_id,studio_id,name,status,total_amount,received,balance_due,overdue,next_due_date,crew_payouts,expenses,profit,paid_out,is_demo' then d_txt := d_txt || 'columns '; end if;
+    reset role;
+    if d_txt = '' then v_out := v_out || 'PASS 22g  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 22g finance view: ' || d_txt || E'\n'; end if;
+
+    -- 22h. demo links are off: the quote link and the portal; a real quote link still works
+    d_txt := '';
+    select public_token into d_tok from public.quotes where studio_id = d_s2;
+    select public_token into d_t from public.quotes where id = d_q3;
+    select portal_token into d_ptok from public.project_private where project_id = d_proj;
+    set local role anon;
+    if public.get_public_quote(d_tok) is not null then d_txt := d_txt || 'demo-quote-link '; end if;
+    if public.get_public_quote(d_t) is null then d_txt := d_txt || 'real-quote-link-broken '; end if;
+    reset role;
+    if (select portal_enabled from public.project_private where project_id = d_proj) then d_txt := d_txt || 'portal-on '; end if;
+    set local role service_role;
+    if public.get_portal(d_ptok, 'k22h') is not null then d_txt := d_txt || 'demo-portal-open '; end if;
+    reset role;
+    if d_txt = '' then v_out := v_out || 'PASS 22h  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 22h links: ' || d_txt || E'\n'; end if;
+
+    -- 22i. crew see no demo money: payments, receipts, finance view, project_private, rates
+    perform set_config('request.jwt.claims', json_build_object('sub', d_crew, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    d_txt := '';
+    select count(*) into d_n from public.payments where studio_id = d_s2;                    if d_n <> 0 then d_txt := d_txt || 'payments:' || d_n || ' '; end if;
+    select count(*) into d_n from public.payment_receipts where studio_id = d_s2;            if d_n <> 0 then d_txt := d_txt || 'receipts:' || d_n || ' '; end if;
+    select count(*) into d_n from public.v_project_finance where studio_id = d_s2;           if d_n <> 0 then d_txt := d_txt || 'finance:' || d_n || ' '; end if;
+    select count(*) into d_n from public.project_private where studio_id = d_s2;             if d_n <> 0 then d_txt := d_txt || 'private:' || d_n || ' '; end if;
+    select count(*) into d_n from public.event_crew_private where studio_id = d_s2;          if d_n <> 0 then d_txt := d_txt || 'rates:' || d_n || ' '; end if;
+    select count(*) into d_n from public.leads where studio_id = d_s2;                       if d_n <> 0 then d_txt := d_txt || 'leads:' || d_n || ' '; end if;
+    select count(*) into d_n from public.quotes where studio_id = d_s2;                      if d_n <> 0 then d_txt := d_txt || 'quotes:' || d_n || ' '; end if;
+    begin perform day_rate from public.team_members where studio_id = d_s2 limit 1; d_txt := d_txt || 'day_rate-readable '; exception when insufficient_privilege then null; end;
+    begin perform phone from public.team_members where studio_id = d_s2 limit 1; d_txt := d_txt || 'phone-readable '; exception when insufficient_privilege then null; end;
+    reset role;
+    if d_txt = '' then v_out := v_out || 'PASS 22i  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 22i crew sees demo money: ' || d_txt || E'\n'; end if;
+
+    -- 22j. another studio's owner can't remove this demo, and removing in their own studio touches nothing here
+    d_txt := '';
+    perform set_config('request.jwt.claims', json_build_object('sub', d_oth, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    begin perform public.remove_demo_wedding(d_s2); d_txt := d_txt || 'removed-other-studio '; exception when others then null; end;
+    if (public.remove_demo_wedding(d_s4) ->> 'removed') <> 'false' then d_txt := d_txt || 'removed-flag '; end if;
+    reset role;
+    if not exists (select 1 from public.projects where id = d_proj) then d_txt := d_txt || 'demo-gone '; end if;
+    if d_txt = '' then v_out := v_out || 'PASS 22j  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 22j cross-studio remove: ' || d_txt || E'\n'; end if;
+
+    -- 22k. once a real project exists: load refuses, demo_state says so, and removal still works
+    perform set_config('request.jwt.claims', json_build_object('sub', d_own, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    d_real := public.create_project(d_s2, '{"name":"Real Wedding","total_amount":100000}', '{"name":"Real Client"}');
+    d_js := public.demo_state(d_s2);
+    d_txt := '';
+    if (d_js ->> 'has_real_data') <> 'true' or (d_js ->> 'demo_project_id')::uuid <> d_proj then d_txt := d_txt || 'state:' || d_js::text || ' '; end if;
+    reset role;
+    if d_txt = '' then v_out := v_out || 'PASS 22k  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 22k real project: ' || d_txt || E'\n'; end if;
+
+    -- 22l. removal refuses while a demo crew member is assigned on a real project, then removes the demo cleanly
+    d_txt := '';
+    insert into public.events (studio_id, project_id, name, date) values (d_s2, d_real, 'Real Event', public.today_ist() + 30) returning id into d_ev;
+    select id into d_member from public.team_members where studio_id = d_s2 and is_demo limit 1;
+    insert into public.event_crew (studio_id, event_id, slot_label, team_member_id) values (d_s2, d_ev, 'Planted', d_member) returning id into d_slot;
+    perform set_config('request.jwt.claims', json_build_object('sub', d_own, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    begin perform public.remove_demo_wedding(d_s2); d_txt := d_txt || 'removed-with-real-assignment '; exception when others then if sqlstate <> '22023' then d_txt := d_txt || 'code:' || sqlstate || ' '; end if; end;
+    reset role;
+    delete from public.event_crew where id = d_slot;
+    select count(*) into d_n from public.payment_receipts where studio_id = d_s2;
+    perform set_config('request.jwt.claims', json_build_object('sub', d_own, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    d_js := public.remove_demo_wedding(d_s2);
+    reset role;
+    if (d_js ->> 'removed') <> 'true' then d_txt := d_txt || 'flag '; end if;
+    if exists (select 1 from public.projects where studio_id = d_s2 and is_demo) then d_txt := d_txt || 'project-left '; end if;
+    if exists (select 1 from public.leads where studio_id = d_s2 and is_demo) or exists (select 1 from public.quotes where studio_id = d_s2 and is_demo)
+       or exists (select 1 from public.clients where studio_id = d_s2 and is_demo) or exists (select 1 from public.team_members where studio_id = d_s2 and is_demo) then d_txt := d_txt || 'rows-left '; end if;
+    select (select count(*) from public.payments where studio_id = d_s2) + (select count(*) from public.payment_receipts where studio_id = d_s2)
+         + (select count(*) from public.deliverables where studio_id = d_s2) + (select count(*) from public.client_requests where studio_id = d_s2)
+         + (select count(*) from public.quote_events where studio_id = d_s2) + (select count(*) from public.quote_lines where studio_id = d_s2)
+         + (select count(*) from public.footage_logs where studio_id = d_s2) + (select count(*) from public.lead_events where studio_id = d_s2)
+      into d_n2;
+    if d_n2 <> 0 then d_txt := d_txt || 'children-left:' || d_n2 || ' '; end if;
+    if (select count(*) from public.events where studio_id = d_s2) <> 1 or (select count(*) from public.projects where studio_id = d_s2 and not is_demo) <> 1 then d_txt := d_txt || 'real-touched '; end if;
+    if not exists (select 1 from public.clients where studio_id = d_s2 and name = 'Real Client') then d_txt := d_txt || 'real-client-gone '; end if;
+    if not exists (select 1 from public.projects where studio_id = d_s3 and not is_demo) or not exists (select 1 from public.leads where id = d_lead) then d_txt := d_txt || 'other-studio-touched '; end if;
+    if d_txt = '' then v_out := v_out || 'PASS 22l  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 22l remove: ' || d_txt || E'\n'; end if;
+
+    -- 22m. with real data in the studio, a fresh load is refused (the gate also holds after a removal)
+    perform set_config('request.jwt.claims', json_build_object('sub', d_own, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    d_txt := '';
+    begin perform public.load_demo_wedding(d_s2); d_txt := d_txt || 'loaded '; exception when others then null; end;
+    reset role;
+    if d_txt = '' then v_out := v_out || 'PASS 22m  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 22m gate after remove: ' || d_txt || E'\n'; end if;
+
+    -- 22n. an empty studio can load, remove and load again (nothing is left behind to block it)
+    perform set_config('request.jwt.claims', json_build_object('sub', d_oth, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    d_txt := '';
+    perform public.load_demo_wedding(d_s4);
+    perform public.remove_demo_wedding(d_s4);
+    perform public.load_demo_wedding(d_s4);
+    reset role;
+    if (select count(*) from public.projects where studio_id = d_s4 and is_demo) <> 1 or (select count(*) from public.team_members where studio_id = d_s4) <> 3 then d_txt := d_txt || 'reload '; end if;
+    if d_txt = '' then v_out := v_out || 'PASS 22n  ';
+    else v_fail := v_fail + 1; v_out := v_out || E'FAIL 22n reload: ' || d_txt || E'\n'; end if;
 
     reset role;
   end;

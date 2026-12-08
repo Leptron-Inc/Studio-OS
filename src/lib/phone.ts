@@ -25,9 +25,15 @@ export function formatPhoneForInput(e164: string | null | undefined): string {
   return m ? `${m[1]} ${m[2]}` : e164;
 }
 
-/** "+919820012345" → "919820012345" (the form wa.me expects). Null if not E.164. */
+/**
+ * The number on every demo-wedding contact (leads, clients, crew). It is not a real number (a national
+ * number of all zeros), so WhatsApp links are never built for it: the buttons show as disabled.
+ */
+export const DEMO_PHONE = "+910000000000";
+
+/** "+919820012345" → "919820012345" (the form wa.me expects). Null if not E.164, or the demo number. */
 export function waDigits(e164: string | null | undefined): string | null {
-  return e164 && /^\+[1-9]\d{7,14}$/.test(e164) ? e164.slice(1) : null;
+  return e164 && e164 !== DEMO_PHONE && /^\+[1-9]\d{7,14}$/.test(e164) ? e164.slice(1) : null;
 }
 
 /** Display: "+91 98200 12345"; other countries stay as stored. */

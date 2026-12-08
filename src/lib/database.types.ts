@@ -63,14 +63,14 @@ isOneToOne: false
                   ]
                 },"clients": {
                   Row: {
-                    "city": string | null,"created_at": string,"email": string | null,"id": string,"name": string,"notes": string | null,"partner_name": string | null,"phone": string | null,"studio_id": string
+                    "city": string | null,"created_at": string,"email": string | null,"id": string,"is_demo": boolean,"name": string,"notes": string | null,"partner_name": string | null,"phone": string | null,"studio_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "city"?: string | null,"created_at"?: string,"email"?: string | null,"id"?: string,"name": string,"notes"?: string | null,"partner_name"?: string | null,"phone"?: string | null,"studio_id": string
+                    "city"?: string | null,"created_at"?: string,"email"?: string | null,"id"?: string,"is_demo"?: boolean,"name": string,"notes"?: string | null,"partner_name"?: string | null,"phone"?: string | null,"studio_id": string
                   }
                   Update: {
-                    "city"?: string | null,"created_at"?: string,"email"?: string | null,"id"?: string,"name"?: string,"notes"?: string | null,"partner_name"?: string | null,"phone"?: string | null,"studio_id"?: string
+                    "city"?: string | null,"created_at"?: string,"email"?: string | null,"id"?: string,"is_demo"?: boolean,"name"?: string,"notes"?: string | null,"partner_name"?: string | null,"phone"?: string | null,"studio_id"?: string
                   }
                   Relationships: [
                     {
@@ -453,14 +453,14 @@ isOneToOne: false
                   ]
                 },"leads": {
                   Row: {
-                    "budget": number | null,"city": string | null,"client_id": string | null,"created_at": string,"email": string | null,"events_note": string | null,"follow_up_on": string | null,"id": string,"lost_reason": string | null,"name": string,"notes": string | null,"partner_name": string | null,"phone": string | null,"raw_message": string | null,"source": string,"status": Database["public"]['Enums']["lead_status"],"studio_id": string,"wedding_date": string | null
+                    "budget": number | null,"city": string | null,"client_id": string | null,"created_at": string,"email": string | null,"events_note": string | null,"follow_up_on": string | null,"id": string,"is_demo": boolean,"lost_reason": string | null,"name": string,"notes": string | null,"partner_name": string | null,"phone": string | null,"raw_message": string | null,"source": string,"status": Database["public"]['Enums']["lead_status"],"studio_id": string,"wedding_date": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "budget"?: number | null,"city"?: string | null,"client_id"?: string | null,"created_at"?: string,"email"?: string | null,"events_note"?: string | null,"follow_up_on"?: string | null,"id"?: string,"lost_reason"?: string | null,"name": string,"notes"?: string | null,"partner_name"?: string | null,"phone"?: string | null,"raw_message"?: string | null,"source"?: string,"status"?: Database["public"]['Enums']["lead_status"],"studio_id": string,"wedding_date"?: string | null
+                    "budget"?: number | null,"city"?: string | null,"client_id"?: string | null,"created_at"?: string,"email"?: string | null,"events_note"?: string | null,"follow_up_on"?: string | null,"id"?: string,"is_demo"?: boolean,"lost_reason"?: string | null,"name": string,"notes"?: string | null,"partner_name"?: string | null,"phone"?: string | null,"raw_message"?: string | null,"source"?: string,"status"?: Database["public"]['Enums']["lead_status"],"studio_id": string,"wedding_date"?: string | null
                   }
                   Update: {
-                    "budget"?: number | null,"city"?: string | null,"client_id"?: string | null,"created_at"?: string,"email"?: string | null,"events_note"?: string | null,"follow_up_on"?: string | null,"id"?: string,"lost_reason"?: string | null,"name"?: string,"notes"?: string | null,"partner_name"?: string | null,"phone"?: string | null,"raw_message"?: string | null,"source"?: string,"status"?: Database["public"]['Enums']["lead_status"],"studio_id"?: string,"wedding_date"?: string | null
+                    "budget"?: number | null,"city"?: string | null,"client_id"?: string | null,"created_at"?: string,"email"?: string | null,"events_note"?: string | null,"follow_up_on"?: string | null,"id"?: string,"is_demo"?: boolean,"lost_reason"?: string | null,"name"?: string,"notes"?: string | null,"partner_name"?: string | null,"phone"?: string | null,"raw_message"?: string | null,"source"?: string,"status"?: Database["public"]['Enums']["lead_status"],"studio_id"?: string,"wedding_date"?: string | null
                   }
                   Relationships: [
                     {
@@ -637,14 +637,14 @@ isOneToOne: false
                   ]
                 },"projects": {
                   Row: {
-                    "client_id": string | null,"created_at": string,"id": string,"lead_id": string | null,"name": string,"quote_id": string | null,"status": Database["public"]['Enums']["project_status"],"studio_id": string,"type": string
+                    "client_id": string | null,"created_at": string,"id": string,"is_demo": boolean,"lead_id": string | null,"name": string,"quote_id": string | null,"status": Database["public"]['Enums']["project_status"],"studio_id": string,"type": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "client_id"?: string | null,"created_at"?: string,"id"?: string,"lead_id"?: string | null,"name": string,"quote_id"?: string | null,"status"?: Database["public"]['Enums']["project_status"],"studio_id": string,"type"?: string
+                    "client_id"?: string | null,"created_at"?: string,"id"?: string,"is_demo"?: boolean,"lead_id"?: string | null,"name": string,"quote_id"?: string | null,"status"?: Database["public"]['Enums']["project_status"],"studio_id": string,"type"?: string
                   }
                   Update: {
-                    "client_id"?: string | null,"created_at"?: string,"id"?: string,"lead_id"?: string | null,"name"?: string,"quote_id"?: string | null,"status"?: Database["public"]['Enums']["project_status"],"studio_id"?: string,"type"?: string
+                    "client_id"?: string | null,"created_at"?: string,"id"?: string,"is_demo"?: boolean,"lead_id"?: string | null,"name"?: string,"quote_id"?: string | null,"status"?: Database["public"]['Enums']["project_status"],"studio_id"?: string,"type"?: string
                   }
                   Relationships: [
                     {
@@ -733,14 +733,14 @@ isOneToOne: false
                   ]
                 },"quotes": {
                   Row: {
-                    "accepted_at": string | null,"accepted_by": string | null,"accepted_name": string | null,"accepted_via": string | null,"change_request": string | null,"change_requested_at": string | null,"client_id": string | null,"created_at": string,"discount": number,"id": string,"lead_id": string | null,"notes": string | null,"public_token": string,"sent_at": string | null,"status": Database["public"]['Enums']["quote_status"],"studio_id": string,"subtotal": number,"tax_amount": number,"tax_percent": number,"terms": string | null,"title": string,"total": number,"total_override": number | null,"valid_until": string | null,"viewed_at": string | null
+                    "accepted_at": string | null,"accepted_by": string | null,"accepted_name": string | null,"accepted_via": string | null,"change_request": string | null,"change_requested_at": string | null,"client_id": string | null,"created_at": string,"discount": number,"id": string,"is_demo": boolean,"lead_id": string | null,"notes": string | null,"public_token": string,"sent_at": string | null,"status": Database["public"]['Enums']["quote_status"],"studio_id": string,"subtotal": number,"tax_amount": number,"tax_percent": number,"terms": string | null,"title": string,"total": number,"total_override": number | null,"valid_until": string | null,"viewed_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "accepted_at"?: string | null,"accepted_by"?: string | null,"accepted_name"?: string | null,"accepted_via"?: string | null,"change_request"?: string | null,"change_requested_at"?: string | null,"client_id"?: string | null,"created_at"?: string,"discount"?: number,"id"?: string,"lead_id"?: string | null,"notes"?: string | null,"public_token"?: string,"sent_at"?: string | null,"status"?: Database["public"]['Enums']["quote_status"],"studio_id": string,"subtotal"?: number,"tax_amount"?: number,"tax_percent"?: number,"terms"?: string | null,"title": string,"total"?: number,"total_override"?: number | null,"valid_until"?: string | null,"viewed_at"?: string | null
+                    "accepted_at"?: string | null,"accepted_by"?: string | null,"accepted_name"?: string | null,"accepted_via"?: string | null,"change_request"?: string | null,"change_requested_at"?: string | null,"client_id"?: string | null,"created_at"?: string,"discount"?: number,"id"?: string,"is_demo"?: boolean,"lead_id"?: string | null,"notes"?: string | null,"public_token"?: string,"sent_at"?: string | null,"status"?: Database["public"]['Enums']["quote_status"],"studio_id": string,"subtotal"?: number,"tax_amount"?: number,"tax_percent"?: number,"terms"?: string | null,"title": string,"total"?: number,"total_override"?: number | null,"valid_until"?: string | null,"viewed_at"?: string | null
                   }
                   Update: {
-                    "accepted_at"?: string | null,"accepted_by"?: string | null,"accepted_name"?: string | null,"accepted_via"?: string | null,"change_request"?: string | null,"change_requested_at"?: string | null,"client_id"?: string | null,"created_at"?: string,"discount"?: number,"id"?: string,"lead_id"?: string | null,"notes"?: string | null,"public_token"?: string,"sent_at"?: string | null,"status"?: Database["public"]['Enums']["quote_status"],"studio_id"?: string,"subtotal"?: number,"tax_amount"?: number,"tax_percent"?: number,"terms"?: string | null,"title"?: string,"total"?: number,"total_override"?: number | null,"valid_until"?: string | null,"viewed_at"?: string | null
+                    "accepted_at"?: string | null,"accepted_by"?: string | null,"accepted_name"?: string | null,"accepted_via"?: string | null,"change_request"?: string | null,"change_requested_at"?: string | null,"client_id"?: string | null,"created_at"?: string,"discount"?: number,"id"?: string,"is_demo"?: boolean,"lead_id"?: string | null,"notes"?: string | null,"public_token"?: string,"sent_at"?: string | null,"status"?: Database["public"]['Enums']["quote_status"],"studio_id"?: string,"subtotal"?: number,"tax_amount"?: number,"tax_percent"?: number,"terms"?: string | null,"title"?: string,"total"?: number,"total_override"?: number | null,"valid_until"?: string | null,"viewed_at"?: string | null
                   }
                   Relationships: [
                     {
@@ -819,14 +819,14 @@ isOneToOne: false
                   ]
                 },"team_members": {
                   Row: {
-                    "active": boolean,"created_at": string,"day_rate": number | null,"default_crew_role_id": string | null,"id": string,"member_type": Database["public"]['Enums']["member_type"],"name": string,"phone": string | null,"priority": number,"role_title": string | null,"show_phone_to_client": boolean,"studio_id": string,"user_id": string | null
+                    "active": boolean,"created_at": string,"day_rate": number | null,"default_crew_role_id": string | null,"id": string,"is_demo": boolean,"member_type": Database["public"]['Enums']["member_type"],"name": string,"phone": string | null,"priority": number,"role_title": string | null,"show_phone_to_client": boolean,"studio_id": string,"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"created_at"?: string,"day_rate"?: number | null,"default_crew_role_id"?: string | null,"id"?: string,"member_type"?: Database["public"]['Enums']["member_type"],"name": string,"phone"?: string | null,"priority"?: number,"role_title"?: string | null,"show_phone_to_client"?: boolean,"studio_id": string,"user_id"?: string | null
+                    "active"?: boolean,"created_at"?: string,"day_rate"?: number | null,"default_crew_role_id"?: string | null,"id"?: string,"is_demo"?: boolean,"member_type"?: Database["public"]['Enums']["member_type"],"name": string,"phone"?: string | null,"priority"?: number,"role_title"?: string | null,"show_phone_to_client"?: boolean,"studio_id": string,"user_id"?: string | null
                   }
                   Update: {
-                    "active"?: boolean,"created_at"?: string,"day_rate"?: number | null,"default_crew_role_id"?: string | null,"id"?: string,"member_type"?: Database["public"]['Enums']["member_type"],"name"?: string,"phone"?: string | null,"priority"?: number,"role_title"?: string | null,"show_phone_to_client"?: boolean,"studio_id"?: string,"user_id"?: string | null
+                    "active"?: boolean,"created_at"?: string,"day_rate"?: number | null,"default_crew_role_id"?: string | null,"id"?: string,"is_demo"?: boolean,"member_type"?: Database["public"]['Enums']["member_type"],"name"?: string,"phone"?: string | null,"priority"?: number,"role_title"?: string | null,"show_phone_to_client"?: boolean,"studio_id"?: string,"user_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -868,7 +868,7 @@ isOneToOne: false
                   ]
                 },"v_project_finance": {
                   Row: {
-                    "balance_due": number | null,"crew_payouts": number | null,"expenses": number | null,"name": string,"next_due_date": string | null,"overdue": number | null,"paid_out": number | null,"profit": number | null,"project_id": string,"received": number | null,"status": Database["public"]['Enums']["project_status"],"studio_id": string,"total_amount": number
+                    "balance_due": number | null,"crew_payouts": number | null,"expenses": number | null,"is_demo": boolean,"name": string,"next_due_date": string | null,"overdue": number | null,"paid_out": number | null,"profit": number | null,"project_id": string,"received": number | null,"status": Database["public"]['Enums']["project_status"],"studio_id": string,"total_amount": number
                   }
                   ComputedFields: never
                   Relationships: [
@@ -923,6 +923,9 @@ isOneToOne: false
               "done": number,"in_progress": number,"not_started": number,"overdue": number,"review": number,"total": number
             }[]
                            },
+"demo_state":
+{ Args: { "p_studio_id": string }; Returns: Json
+                           },
 "events_conflict":
 { Args: { "a_end": string,"a_project": string,"a_start": string,"b_end": string,"b_project": string,"b_start": string }; Returns: boolean
                            },
@@ -949,6 +952,9 @@ isOneToOne: false
               "active": boolean,"day_rate": number,"default_crew_role_id": string,"id": string,"member_type": Database["public"]['Enums']["member_type"],"name": string,"phone": string,"priority": number,"role_title": string,"show_phone_to_client": boolean,"studio_id": string
             }[]
                            },
+"load_demo_wedding":
+{ Args: { "p_studio_id": string }; Returns: string
+                           },
 "mark_quote_viewed":
 { Args: { "p_token": string }; Returns: undefined
                            },
@@ -963,6 +969,9 @@ isOneToOne: false
                            },
 "record_receipt":
 { Args: { "p_amount": number,"p_idempotency_key": string,"p_method": string,"p_payment_id": string,"p_received_on": string,"p_reference": string }; Returns: Json
+                           },
+"remove_demo_wedding":
+{ Args: { "p_studio_id": string }; Returns: Json
                            },
 "reorder_freelancers":
 { Args: { "p_crew_role_id": string,"p_ids": (string)[] }; Returns: undefined

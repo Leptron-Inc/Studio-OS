@@ -61,3 +61,6 @@ Check which tags exist with `docker manifest inspect public.ecr.aws/supabase/pos
 ## Client portal links
 
 `npm run demo:portal` prints the client page link of the demo weddings (open them in a private window, signed out), with a note on what each shows: part-paid, overdue, fully paid, a switched-off page and a cancelled project. Needs `npm run demo:dev` running. Run `npm run demo:reset` once after pulling Day 11 so the seed switches one page off.
+
+## Day 12: trying "Load demo wedding"
+`npm run demo:reset` also creates an EMPTY studio, "Fresh Studio (demo)", with its own owner login `fresh@demo-studio.example.com` / `demo-fresh-pass` (`npm run demo:login -- fresh`, or `demo:link -- fresh`). Its dashboard offers "Load demo wedding" and "Add your first enquiry". The main Demo Studio has real-looking data, so it can't load the demo (the database refuses). After loading, the banner has "Remove demo". `node scripts/dash-shots.ts` (demo server running) saves dashboard screenshots to `demo-shots/`.

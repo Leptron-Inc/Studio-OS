@@ -17,7 +17,7 @@ export async function getQuoteBuilder(id: string) {
   const { data: quote } = await supabase
     .from("quotes")
     .select(
-      "id, lead_id, status, title, valid_until, notes, terms, discount, tax_percent, total, total_override, public_token, sent_at, viewed_at, accepted_at, accepted_name, accepted_via, accepted_by, change_request, change_requested_at",
+      "id, lead_id, is_demo, status, title, valid_until, notes, terms, discount, tax_percent, total, total_override, public_token, sent_at, viewed_at, accepted_at, accepted_name, accepted_via, accepted_by, change_request, change_requested_at",
     )
     .eq("id", id)
     .eq("studio_id", studio.id)
@@ -120,7 +120,8 @@ export async function getQuoteBuilder(id: string) {
       acceptedBy: acceptedBy.data ? (acceptedBy.data.full_name ?? acceptedBy.data.email ?? "Someone") : null,
       changeRequest: quote.change_request,
       changeRequestedAt: quote.change_requested_at,
-      url: quoteUrl(quote.public_token),
+      // the demo quote's public link is switched off in the database, so no link is offered
+      url: quote.is_demo ? null : quoteUrl(quote.public_token),
     },
     values,
     lead: lead.data,

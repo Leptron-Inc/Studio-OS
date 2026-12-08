@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { paymentReminder, portalHelloToStudio, portalPaymentToStudio } from "./whatsapp.ts";
+import { DEMO_PHONE, waDigits } from "./phone.ts";
+import { leadIntro, paymentReminder, portalHelloToStudio, portalPaymentToStudio, waLink } from "./whatsapp.ts";
 
 const text = (href: string | null) => decodeURIComponent(href?.split("?text=")[1] ?? "");
 
@@ -34,4 +35,14 @@ describe("portal messages to the studio", () => {
     assert.match(text(portalHelloToStudio(studio, { project: "P" })), /A question about "P"/);
     assert.equal(portalHelloToStudio({ name: "S", whatsapp: null as unknown as string }, { project: "P" }), null);
   });
+});
+
+describe("demo contacts", () => {
+  it("never get a WhatsApp link", () => {
+    assert.equal(waDigits(DEMO_PHONE), null);
+    assert.equal(waLink(DEMO_PHONE, "hi"), null);
+    assert.equal(leadIntro({ name: "Aarav", phone: DEMO_PHONE }, { name: "Studio" }), null);
+    assert.equal(paymentReminder({ name: "Aarav", phone: DEMO_PHONE }, { name: "Advance", balance: 1, due_date: null }, null, null), null);
+  });
+  it("leave real numbers alone", () => assert.equal(waDigits("+919820012345"), "919820012345"));
 });

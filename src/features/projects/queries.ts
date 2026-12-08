@@ -85,7 +85,7 @@ export const getProject = cache(async (id: string) => {
   const { data: project } = await supabase
     .from("projects")
     .select(
-      "id, name, type, status, created_at, quote_id, lead_id, events(id, name, date, start_time, end_time, venue, city, notes, sort_order, event_crew(id, slot_label, team_member_id, call_time, crew_role:crew_roles(name), member:team_members(name)))",
+      "id, name, type, status, created_at, quote_id, lead_id, is_demo, events(id, name, date, start_time, end_time, venue, city, notes, sort_order, event_crew(id, slot_label, team_member_id, call_time, crew_role:crew_roles(name), member:team_members(name)))",
     )
     .eq("studio_id", studio.id)
     .eq("id", id)
