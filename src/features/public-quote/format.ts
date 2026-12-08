@@ -22,10 +22,13 @@ export function eventDate(d: string | null): string | null {
   return d ? format(parseISO(d), "EEE, d MMM yyyy") : null;
 }
 
-/** "2 Candid Photographers", "1 Drone Operator". */
+/** "2 Candid Photographers", "1 Drone Operator", "2 Candid Photographers (full day)". The plural goes on the name, before any "(full day)" suffix. */
 export function crewLabel(role: string, qty: number): string {
   if (qty === 1) return `1 ${role}`;
-  return `${qty} ${/s$/i.test(role) ? role : `${role}s`}`;
+  const m = /^(.*?)(\s*\([^)]*\))?$/.exec(role);
+  const name = m?.[1] ?? role;
+  const suffix = m?.[2] ?? "";
+  return `${qty} ${/s$/i.test(name) ? name : `${name}s`}${suffix}`;
 }
 
 /** "Asha & Rohan", or "Asha". */
