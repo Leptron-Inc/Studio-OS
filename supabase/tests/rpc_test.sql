@@ -2559,6 +2559,205 @@ begin
     reset role;
   end;
 
+  -- ---------- 23. Day 13: CSV import ---------------------------------------------------------
+  declare
+    i_own uuid := gen_random_uuid(); i_crew uuid := gen_random_uuid(); i_oth uuid := gen_random_uuid();
+    i_s1 uuid; i_s2 uuid; i_js jsonb; i_b uuid; i_b2 uuid; i_b3 uuid; i_b4 uuid; i_txt text; i_n int; i_lead uuid; i_rows jsonb;
+  begin
+    reset role;
+    insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at) values
+      (i_own,  '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'rpc-imp-own@example.invalid',  '{"full_name":"Imp Owner"}', now(), now()),
+      (i_crew, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'rpc-imp-crew@example.invalid', '{"full_name":"Imp Crew"}',  now(), now()),
+      (i_oth,  '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'rpc-imp-oth@example.invalid',  '{"full_name":"Imp Other"}', now(), now());
+    perform set_config('request.jwt.claims', json_build_object('sub', i_own, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    i_s1 := public.create_studio('Import Test A', 'rpc-imp-zz-a', '+919820012345', 'Jaipur');
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', i_oth, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    i_s2 := public.create_studio('Import Test B', 'rpc-imp-zz-b', '+919820012345', 'Pune');
+    reset role;
+    insert into public.studio_members (studio_id, user_id, role) values (i_s1, i_crew, 'crew');
+
+    -- 23a. access and grants
+    i_txt := '';
+    perform set_config('request.jwt.claims', json_build_object('sub', i_crew, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    begin perform public.import_leads(i_s1, 'x.csv', '[{"name":"Crew Try","phone":"+919820011111"}]'); i_txt := i_txt || 'crew-import '; exception when others then if sqlstate <> '42501' then i_txt := i_txt || 'crew-code:' || sqlstate || ' '; end if; end;
+    if (select count(*) from public.import_batches) <> 0 or (select count(*) from public.import_batch_leads) <> 0 then i_txt := i_txt || 'crew-reads-tables '; end if;
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', i_oth, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    begin perform public.import_leads(i_s1, 'x.csv', '[{"name":"Other Try","phone":"+919820011112"}]'); i_txt := i_txt || 'other-studio-import '; exception when others then null; end;
+    reset role;
+    if has_function_privilege('anon', 'public.import_leads(uuid,text,jsonb)', 'EXECUTE') or has_function_privilege('anon', 'public.undo_import(uuid)', 'EXECUTE') then i_txt := i_txt || 'anon-exec '; end if;
+    if exists (select 1 from information_schema.role_table_grants where table_schema = 'public' and table_name in ('import_batches', 'import_batch_leads')
+               and ((grantee = 'authenticated' and privilege_type <> 'SELECT') or grantee in ('anon', 'PUBLIC'))) then i_txt := i_txt || 'table-grants '; end if;
+    if not (select bool_and(relrowsecurity) from pg_class where oid in ('public.import_batches'::regclass, 'public.import_batch_leads'::regclass)) then i_txt := i_txt || 'rls-off '; end if;
+    if (select count(*) from pg_proc where oid in ('public.import_leads(uuid,text,jsonb)'::regprocedure, 'public.undo_import(uuid)'::regprocedure)
+         and prosecdef and proconfig @> array['search_path=""']) <> 2 then i_txt := i_txt || 'definer-path '; end if;
+    if (select count(*) from public.leads where studio_id = i_s1) <> 0 then i_txt := i_txt || 'rows-written '; end if;
+    if i_txt = '' then v_out := v_out || 'PASS 23a  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 23a access: ' || i_txt || E'\n'; end if;
+
+    -- 23b. happy path: rows land as source csv / status new; formula text stays literal; client-sent source/status/is_demo are ignored
+    perform set_config('request.jwt.claims', json_build_object('sub', i_own, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    i_js := public.import_leads(i_s1, 'enquiries.csv', jsonb_build_array(
+      jsonb_build_object('name', 'Asha Verma', 'partner_name', 'Ravi', 'phone', '+919820000001', 'email', 'Asha@Example.com', 'city', 'Jaipur', 'wedding_date', '2027-02-14', 'budget', '250000.60', 'events_note', 'Haldi, Wedding', 'notes', '=1+1', 'follow_up_on', '2027-01-05', 'source', 'manual', 'status', 'won', 'is_demo', true),
+      jsonb_build_object('name', 'Meera Rao', 'email', 'meera@example.com'),
+      jsonb_build_object('name', 'Kabir Shah', 'phone', '+919820000003', 'notes', '@SUM(A1)')));
+    reset role;
+    i_b := (i_js ->> 'batch_id')::uuid;
+    i_txt := '';
+    if (i_js ->> 'imported')::int <> 3 or (i_js ->> 'skipped_duplicates')::int <> 0 then i_txt := i_txt || 'counts:' || i_js::text || ' '; end if;
+    if (select count(*) from public.leads where studio_id = i_s1 and source = 'csv' and status = 'new' and not is_demo) <> 3 then i_txt := i_txt || 'source-status '; end if;
+    if not exists (select 1 from public.leads where studio_id = i_s1 and name = 'Asha Verma' and phone = '+919820000001' and email = 'asha@example.com' and budget = 250001
+                   and wedding_date = date '2027-02-14' and follow_up_on = date '2027-01-05' and notes = '=1+1') then i_txt := i_txt || 'fields '; end if;
+    if not exists (select 1 from public.leads where studio_id = i_s1 and notes = '@SUM(A1)') then i_txt := i_txt || 'formula-changed '; end if;
+    if (select row_count from public.import_batches where id = i_b) <> 3 or (select count(*) from public.import_batch_leads where batch_id = i_b) <> 3 then i_txt := i_txt || 'batch '; end if;
+    if (select count(*) from public.lead_events e join public.leads l on l.id = e.lead_id where l.studio_id = i_s1 and e.kind = 'created') <> 3 then i_txt := i_txt || 'events '; end if;
+    if (select created_by from public.import_batches where id = i_b) is distinct from i_own then i_txt := i_txt || 'created_by '; end if;
+    if i_txt = '' then v_out := v_out || 'PASS 23b  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 23b import: ' || i_txt || E'\n'; end if;
+
+    -- 23c. duplicates: existing phone/email and earlier rows in the file are skipped; nothing duplicated
+    perform set_config('request.jwt.claims', json_build_object('sub', i_own, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    i_js := public.import_leads(i_s1, 'again.csv', '[{"name":"Asha Again","phone":"+919820000001"},{"name":"M Again","email":"MEERA@example.com"}]');
+    i_txt := '';
+    if i_js <> '{"batch_id": null, "imported": 0, "skipped_duplicates": 2}'::jsonb then i_txt := i_txt || 'all-dup:' || i_js::text || ' '; end if;
+    i_js := public.import_leads(i_s1, 'mixed.csv', '[{"name":"New One","phone":"+919820000010","email":"one@example.com"},{"name":"New One Again","phone":"+919820000010"},{"name":"Same Email","email":"one@example.com"},{"name":"Asha Dup","phone":"+919820000001"},{"name":"Fresh Two","phone":"+919820000011"}]');
+    if (i_js ->> 'imported')::int <> 2 or (i_js ->> 'skipped_duplicates')::int <> 3 then i_txt := i_txt || 'mixed:' || i_js::text || ' '; end if;
+    reset role;
+    if (select count(*) from public.leads where studio_id = i_s1) <> 5 then i_txt := i_txt || 'lead-count:' || (select count(*) from public.leads where studio_id = i_s1) || ' '; end if;
+    if (select count(*) from public.import_batches where studio_id = i_s1) <> 2 then i_txt := i_txt || 'batches '; end if;
+    if i_txt = '' then v_out := v_out || 'PASS 23c  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 23c duplicates: ' || i_txt || E'\n'; end if;
+
+    -- 23d. one bad row refuses the whole import and writes nothing (every rule, plus the caps)
+    i_txt := '';
+    perform set_config('request.jwt.claims', json_build_object('sub', i_own, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    for i_n in 1..11 loop
+      i_rows := jsonb_build_array(jsonb_build_object('name', 'Good Row ' || i_n, 'phone', '+9198200001' || lpad(i_n::text, 2, '0')),
+        case i_n
+          when 1  then jsonb_build_object('name', 'x', 'phone', '+919820000099')
+          when 2  then jsonb_build_object('name', 'No Contact')
+          when 3  then jsonb_build_object('name', 'Bad Phone', 'phone', '98200')
+          when 4  then jsonb_build_object('name', 'Bad Email', 'email', 'not-an-email')
+          when 5  then jsonb_build_object('name', 'Bad Date', 'phone', '+919820000098', 'wedding_date', '2027-02-30')
+          when 6  then jsonb_build_object('name', 'Bad Follow', 'phone', '+919820000097', 'follow_up_on', '31/12/2027')
+          when 7  then jsonb_build_object('name', 'Bad Budget', 'phone', '+919820000096', 'budget', '12abc')
+          when 8  then jsonb_build_object('name', 'Long Notes', 'phone', '+919820000095', 'notes', repeat('n', 4001))
+          when 9  then jsonb_build_object('name', 'Long City', 'phone', '+919820000094', 'city', repeat('c', 81))
+          when 10 then to_jsonb('just a string'::text)
+          else jsonb_build_object('name', 'Old Date', 'phone', '+919820000093', 'wedding_date', '1999-12-31') end);
+      begin perform public.import_leads(i_s1, 'bad.csv', i_rows); i_txt := i_txt || 'accepted-bad-' || i_n || ' ';
+      exception when others then if sqlstate <> '22023' or sqlerrm !~ '^row 2: ' then i_txt := i_txt || 'case-' || i_n || ':' || sqlstate || ':' || left(sqlerrm, 40) || ' '; end if; end;
+    end loop;
+    begin perform public.import_leads(i_s1, 'big.csv', (select jsonb_agg(jsonb_build_object('name', 'Row ' || g, 'phone', '+9199' || lpad(g::text, 8, '0'))) from generate_series(1, 1001) g)); i_txt := i_txt || 'over-1000 ';
+    exception when others then if sqlstate <> '22023' then i_txt := i_txt || 'big-code:' || sqlstate || ' '; end if; end;
+    begin perform public.import_leads(i_s1, 'e.csv', '[]'); i_txt := i_txt || 'empty '; exception when others then null; end;
+    begin perform public.import_leads(i_s1, 'e.csv', '{"a":1}'); i_txt := i_txt || 'object '; exception when others then null; end;
+    begin perform public.import_leads(i_s1, 'e.csv', null); i_txt := i_txt || 'null '; exception when others then null; end;
+    i_js := public.import_leads(i_s1, repeat('f', 500), '[{"name":"Long File Name","phone":"+919820000200"}]');   -- filename is clipped, not rejected
+    reset role;
+    if (select count(*) from public.leads where studio_id = i_s1 and name like 'Good Row%') <> 0 then i_txt := i_txt || 'partial-write '; end if;
+    if (select length(filename) from public.import_batches where id = (i_js ->> 'batch_id')::uuid) <> 200 then i_txt := i_txt || 'filename-clip '; end if;
+    if i_txt = '' then v_out := v_out || 'PASS 23d  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 23d bad rows: ' || i_txt || E'\n'; end if;
+
+    -- 23e. studios are separate: the same phone imports fine into another studio; its batches aren't visible here
+    perform set_config('request.jwt.claims', json_build_object('sub', i_oth, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    i_js := public.import_leads(i_s2, 'b.csv', '[{"name":"Asha Other Studio","phone":"+919820000001"}]');
+    i_txt := '';
+    if (i_js ->> 'imported')::int <> 1 then i_txt := i_txt || 'not-imported '; end if;
+    if (select count(*) from public.import_batches) <> 1 then i_txt := i_txt || 'sees-other-batches:' || (select count(*) from public.import_batches) || ' '; end if;
+    begin perform public.undo_import(i_b); i_txt := i_txt || 'undo-other-studio '; exception when others then if sqlstate <> '42501' then i_txt := i_txt || 'undo-code:' || sqlstate || ' '; end if; end;
+    reset role;
+    if i_txt = '' then v_out := v_out || 'PASS 23e  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 23e studio scope: ' || i_txt || E'\n'; end if;
+
+    -- 23f. undo: untouched import (CSV follow-up dates included) is removed; a second undo is refused; crew can't undo
+    perform set_config('request.jwt.claims', json_build_object('sub', i_own, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    i_txt := '';
+    i_js := public.import_leads(i_s1, 'undo.csv', '[{"name":"Undo One","phone":"+919820000301","follow_up_on":"2027-03-01","wedding_date":"2027-04-01"},{"name":"Undo Two","email":"undo2@example.com","budget":"100000"}]');
+    i_b2 := (i_js ->> 'batch_id')::uuid;
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', i_crew, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    begin perform public.undo_import(i_b2); i_txt := i_txt || 'crew-undo '; exception when others then if sqlstate <> '42501' then i_txt := i_txt || 'crew-code:' || sqlstate || ' '; end if; end;
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', i_own, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    i_js := public.undo_import(i_b2);
+    if (i_js ->> 'deleted')::int <> 2 then i_txt := i_txt || 'deleted:' || i_js::text || ' '; end if;
+    begin perform public.undo_import(i_b2); i_txt := i_txt || 'second-undo '; exception when others then if sqlstate <> '22023' then i_txt := i_txt || 'second-code:' || sqlstate || ' '; end if; end;
+    reset role;
+    if exists (select 1 from public.leads where studio_id = i_s1 and name like 'Undo %') then i_txt := i_txt || 'leads-left '; end if;
+    if (select undone_at from public.import_batches where id = i_b2) is null then i_txt := i_txt || 'not-marked '; end if;
+    if (select count(*) from public.leads where studio_id = i_s1 and name in ('Asha Verma', 'Meera Rao', 'Kabir Shah')) <> 3 then i_txt := i_txt || 'other-imports-touched '; end if;
+    if i_txt = '' then v_out := v_out || 'PASS 23f  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 23f undo: ' || i_txt || E'\n'; end if;
+
+    -- 23g. undo refused (and nothing deleted) when any imported enquiry was worked on: status, edit, quote, project
+    i_txt := '';
+    for i_n in 1..5 loop
+      perform set_config('request.jwt.claims', json_build_object('sub', i_own, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      i_js := public.import_leads(i_s1, 'touch' || i_n || '.csv', jsonb_build_array(
+        jsonb_build_object('name', 'Touch A ' || i_n, 'phone', '+9198200004' || lpad(i_n::text, 2, '0') || '1', 'follow_up_on', '2027-03-01'),
+        jsonb_build_object('name', 'Touch B ' || i_n, 'phone', '+9198200004' || lpad(i_n::text, 2, '0') || '2')));
+      i_b3 := (i_js ->> 'batch_id')::uuid;
+      select id into i_lead from public.leads where studio_id = i_s1 and name = 'Touch A ' || i_n;
+      if i_n = 1 then perform public.set_lead_status(i_lead, 'contacted');
+      elsif i_n = 2 then update public.leads set notes = 'called them' where id = i_lead;
+      elsif i_n = 3 then update public.leads set follow_up_on = date '2027-05-05' where id = i_lead;
+      elsif i_n = 4 then insert into public.quotes (studio_id, lead_id, title) values (i_s1, i_lead, 'Touched quote');
+      end if;
+      reset role;
+      if i_n = 5 then
+        insert into public.clients (studio_id, name) values (i_s1, 'Touch Client') returning id into i_b4;
+        insert into public.projects (studio_id, client_id, lead_id, name) values (i_s1, i_b4, i_lead, 'Touched project');
+      end if;
+      perform set_config('request.jwt.claims', json_build_object('sub', i_own, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      begin perform public.undo_import(i_b3); i_txt := i_txt || 'undone-touched-' || i_n || ' ';
+      exception when others then if sqlstate <> '22023' or sqlerrm !~ 'changed or used' then i_txt := i_txt || 'case-' || i_n || ':' || sqlstate || ':' || left(sqlerrm, 50) || ' '; end if; end;
+      reset role;
+      if (select count(*) from public.leads where studio_id = i_s1 and name in ('Touch A ' || i_n, 'Touch B ' || i_n)) <> 2 then i_txt := i_txt || 'deleted-' || i_n || ' '; end if;
+      if (select undone_at from public.import_batches where id = i_b3) is not null then i_txt := i_txt || 'marked-' || i_n || ' '; end if;
+    end loop;
+    if i_txt = '' then v_out := v_out || 'PASS 23g  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 23g touched: ' || i_txt || E'\n'; end if;
+
+    -- 23h. the 7-day window
+    i_txt := '';
+    perform set_config('request.jwt.claims', json_build_object('sub', i_own, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    i_js := public.import_leads(i_s1, 'old.csv', '[{"name":"Old Import","phone":"+919820000501"}]');
+    i_b4 := (i_js ->> 'batch_id')::uuid;
+    reset role;
+    update public.import_batches set created_at = now() - interval '8 days' where id = i_b4;
+    perform set_config('request.jwt.claims', json_build_object('sub', i_own, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    begin perform public.undo_import(i_b4); i_txt := i_txt || 'undone-old '; exception when others then if sqlstate <> '22023' then i_txt := i_txt || 'code:' || sqlstate || ' '; end if; end;
+    begin perform public.undo_import(gen_random_uuid()); i_txt := i_txt || 'undone-unknown '; exception when others then if sqlstate <> '42501' then i_txt := i_txt || 'unknown-code:' || sqlstate || ' '; end if; end;
+    reset role;
+    update public.import_batches set created_at = now() - interval '6 days 23 hours' where id = i_b4;
+    perform set_config('request.jwt.claims', json_build_object('sub', i_own, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    perform public.undo_import(i_b4);   -- inside the window: allowed
+    reset role;
+    if exists (select 1 from public.leads where name = 'Old Import') then i_txt := i_txt || 'not-removed '; end if;
+    if i_txt = '' then v_out := v_out || 'PASS 23h  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 23h window: ' || i_txt || E'\n'; end if;
+
+    -- 23i. imported rows and their batches vanish with the studio (no orphans); the demo gate and is_demo are untouched
+    i_txt := '';
+    if exists (select 1 from public.leads where studio_id = i_s1 and is_demo) then i_txt := i_txt || 'demo-leaked '; end if;
+    delete from public.studios where id = i_s2;
+    if exists (select 1 from public.import_batches where studio_id = i_s2) or exists (select 1 from public.import_batch_leads where studio_id = i_s2) then i_txt := i_txt || 'orphans '; end if;
+    if i_txt = '' then v_out := v_out || 'PASS 23i  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 23i cleanup: ' || i_txt || E'\n'; end if;
+
+    reset role;
+  end;
+
   -- summary first: long error messages can get cut off by the client
   -- LAST = the final 150 characters, repeated up front so a truncating client still shows the newest checks
   raise exception E'RESULTS (rolled back): %\nLAST: %\n%',

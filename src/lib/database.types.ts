@@ -425,6 +425,58 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"import_batch_leads": {
+                  Row: {
+                    "batch_id": string,"lead_id": string,"row_hash": string,"studio_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "batch_id": string,"lead_id": string,"row_hash": string,"studio_id": string
+                  }
+                  Update: {
+                    "batch_id"?: string,"lead_id"?: string,"row_hash"?: string,"studio_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "import_batch_leads_batch_fkey"
+      columns: ["batch_id","studio_id"]
+isOneToOne: false
+      referencedRelation: "import_batches"
+      referencedColumns: ["id","studio_id"]
+    },{
+      foreignKeyName: "import_batch_leads_lead_fkey"
+      columns: ["lead_id","studio_id"]
+isOneToOne: false
+      referencedRelation: "leads"
+      referencedColumns: ["id","studio_id"]
+    },{
+      foreignKeyName: "import_batch_leads_studio_id_fkey"
+      columns: ["studio_id"]
+isOneToOne: false
+      referencedRelation: "studios"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"import_batches": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"filename": string | null,"id": string,"kind": string,"row_count": number,"skipped_duplicates": number,"studio_id": string,"undone_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"filename"?: string | null,"id"?: string,"kind"?: string,"row_count": number,"skipped_duplicates"?: number,"studio_id": string,"undone_at"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"filename"?: string | null,"id"?: string,"kind"?: string,"row_count"?: number,"skipped_duplicates"?: number,"studio_id"?: string,"undone_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "import_batches_studio_id_fkey"
+      columns: ["studio_id"]
+isOneToOne: false
+      referencedRelation: "studios"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"lead_events": {
                   Row: {
                     "actor_id": string | null,"created_at": string,"from_status": Database["public"]['Enums']["lead_status"] | null,"id": string,"kind": string,"lead_id": string,"note": string | null,"studio_id": string,"to_status": Database["public"]['Enums']["lead_status"] | null
@@ -453,9 +505,9 @@ isOneToOne: false
                   ]
                 },"leads": {
                   Row: {
-                    "budget": number | null,"city": string | null,"client_id": string | null,"created_at": string,"email": string | null,"events_note": string | null,"follow_up_on": string | null,"id": string,"is_demo": boolean,"lost_reason": string | null,"name": string,"notes": string | null,"partner_name": string | null,"phone": string | null,"raw_message": string | null,"source": string,"status": Database["public"]['Enums']["lead_status"],"studio_id": string,"wedding_date": string | null
+                    "budget": number | null,"city": string | null,"client_id": string | null,"created_at": string,"email": string | null,"events_note": string | null,"follow_up_on": string | null,"id": string,"is_demo": boolean,"lost_reason": string | null,"name": string,"notes": string | null,"partner_name": string | null,"phone": string | null,"raw_message": string | null,"source": string,"status": Database["public"]['Enums']["lead_status"],"studio_id": string,"wedding_date": string | null,"_lead_import_hash": string | null
                   }
-                  ComputedFields: never
+                  ComputedFields: "_lead_import_hash"
                   Insert: {
                     "budget"?: number | null,"city"?: string | null,"client_id"?: string | null,"created_at"?: string,"email"?: string | null,"events_note"?: string | null,"follow_up_on"?: string | null,"id"?: string,"is_demo"?: boolean,"lost_reason"?: string | null,"name": string,"notes"?: string | null,"partner_name"?: string | null,"phone"?: string | null,"raw_message"?: string | null,"source"?: string,"status"?: Database["public"]['Enums']["lead_status"],"studio_id": string,"wedding_date"?: string | null
                   }
@@ -886,6 +938,12 @@ isOneToOne: false
             "_convert_quote":
 { Args: { "p_quote_id": string }; Returns: string
                            },
+"_import_date":
+{ Args: { "p": string }; Returns: string
+                           },
+"_lead_import_hash":
+{ Args: { "l": Omit<Database["public"]['Tables']["leads"]['Row'], Database["public"]['Tables']["leads"]['ComputedFields']> }; Returns: string
+                           },
 "_portal_allow":
 { Args: { "p_key": string,"p_kind": string,"p_token": string }; Returns: boolean
                            },
@@ -940,6 +998,9 @@ isOneToOne: false
                            },
 "has_studio_role":
 { Args: { "p_roles": (Database["public"]['Enums']["member_role"])[],"p_studio_id": string }; Returns: boolean
+                           },
+"import_leads":
+{ Args: { "p_filename": string,"p_rows": Json,"p_studio_id": string }; Returns: Json
                            },
 "is_slug_available":
 { Args: { "p_slug": string }; Returns: boolean
@@ -1011,6 +1072,9 @@ isOneToOne: false
                            },
 "today_ist":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"undo_import":
+{ Args: { "p_batch": string }; Returns: Json
                            },
 "void_receipt":
 { Args: { "p_reason": string,"p_receipt_id": string }; Returns: undefined

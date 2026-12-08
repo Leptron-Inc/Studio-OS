@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { Inbox, SearchX } from "lucide-react";
+import { Inbox, SearchX, Upload } from "lucide-react";
+import Link from "next/link";
 import { Suspense } from "react";
 import { z } from "zod";
 import { CopyButton } from "@/components/app/CopyButton";
@@ -8,6 +9,7 @@ import { PageHeader } from "@/components/app/PageHeader";
 import { SegmentedLinks } from "@/components/app/SegmentedLinks";
 import { Skeleton } from "@/components/ui/skeleton";
 import { enquiryFormUrl } from "@/lib/slug";
+import { Button } from "@/components/ui/button";
 import { requireRole } from "@/features/studio/queries";
 import { AddLeadButton } from "@/features/leads/components/AddLeadButton";
 import { ExportCsvButton } from "@/features/leads/components/ExportCsvButton";
@@ -91,6 +93,9 @@ export default async function EnquiriesPage({ searchParams }: PageProps<"/app/en
         description="Every lead, from first message to booked."
         actions={
           <>
+            <Button variant="outline" render={<Link href="/app/enquiries/import" />} nativeButton={false}>
+              <Upload className="size-4" /> Import CSV
+            </Button>
             <ExportCsvButton />
             <AddLeadButton />
           </>

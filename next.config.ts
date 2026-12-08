@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   // pages are dynamic by default. See CLAUDE.md.
   // react-pdf ships its own fontkit/yoga builds; load them from node_modules at runtime.
   serverExternalPackages: ["@react-pdf/renderer"],
+  // The enquiry CSV import sends the file text (2 MB max) to a Server Action; the default limit is 1 MB.
+  experimental: { serverActions: { bodySizeLimit: "3mb" } },
   // The quote PDF reads its Inter TTFs from disk; make sure they're deployed with the route.
   outputFileTracingIncludes: {
     "/app/quotes/[id]/pdf": ["./src/features/quotes/pdf/fonts/*.ttf"],
