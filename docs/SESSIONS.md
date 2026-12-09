@@ -116,14 +116,11 @@ Carried over from Day 5 (not yet run): the Playwright tests (`e2e/quote-flow.spe
 
 ## Day 13: where we stopped (2026-12-09)
 
-**Built locally and committed, not pushed:** the landing change plus `/privacy` and `/terms` (`95ce7c8`), CSV import (`e0dfc10`), and AI intake (`577bdc7`). None of it is pushed, and none of its migrations are on production.
+**Live on production (`0e58b99`):** the landing change (`/` redirects to `/login`), `/privacy`, `/terms`, `robots.txt` and `sitemap.xml`; CSV import of enquiries; and the layout fix (enquiries overflow at 1024px, full-width side drawers on phones). Migration `20261210100000` (CSV import) is applied. Production is verified: rollback-only `rpc_test` passed, GET checks passed, and no data was created.
 
-**Production is at Day 12** (`0e98e1c` plus the docs commit `18a71a7`).
+**Built and tested locally, not pushed:** AI intake "Paste a chat" (`2fc5a3a`). Its migration `20261211100000` is **not** on production, and `AI_INTAKE_ENABLED` is off there. Local `main` is 3 commits ahead of `origin/main` (the AI commit and two docs commits).
 
-**Still to do:**
-1. ~~Fix the `/app/enquiries` overflow at 1024px and the cramped Add-enquiry drawer at 390px.~~ Done: scrollers need `relative` (absolutely positioned children escape an unpositioned `overflow` box), and side sheets need `data-[side=right]:w-full` (the sheet's own `data-[side=right]:w-3/4` outranks a plain `w-full`).
-2. The owner checks Part B (CSV import, done) and Part C (AI intake, not yet) locally.
-3. Roll out each feature separately:
-   - **CSV import first:** backup (`supabase db dump`, schema and data, report sizes), migration `20261210100000`, read-only checks, rollback-only `rpc_test` (ALL PASSED, row counts unchanged), then push up to `e0dfc10`.
-   - **Then AI intake:** migration `20261211100000`, push `577bdc7`, with `AI_INTAKE_ENABLED` left off in production.
-4. Before the AI flag goes on: set up AWS Bedrock (dedicated IAM user, one model, see `docs/AI_INTAKE.md`) and update the privacy text.
+**Next, in order:**
+1. **AI rollout:** production backup (`supabase db dump`, schema and data, report sizes) and stop; apply only `20261211100000` (a plain `db push` applies everything pending); read-only checks (table, RLS, grants, function hashes, row counts); full `rpc_test.sql` rollback on production, which includes sections 24a-f; push with the flag off; GET checks.
+2. **AWS Bedrock setup:** dedicated IAM user limited to `bedrock:InvokeModel` on one model (see `docs/AI_INTAKE.md`), set the four `AI_INTAKE_*` values in Vercel and `.env.local`, and update the privacy text before `AI_INTAKE_ENABLED` is turned on. Test it with the owner before the flag stays on.
+3. **Day 14** (hardening list above).
