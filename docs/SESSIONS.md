@@ -174,3 +174,4 @@ Open, **not on the original list** (decide where each goes):
 - [ ] Fill the `[placeholders]` in `/privacy` and `/terms` (entity name, contact email, address, date, governing law).
 - [ ] Upgrade Supabase to Pro (daily backups; consider the point-in-time recovery add-on).
 - [ ] Do not set any `AI_INTAKE_*` variable (AI intake is deferred to v2).
+- [ ] **Open after step 4 (decide before inviting crew):** (1) crew can still read the whole `studios` row (GSTIN, UPI id and payee, plan, survey, default terms, address, email): fixing it means moving those columns to a manager-only table and changing settings, quote PDF, public quote and portal code. (2) A teammate's `team_members` row, visible on shared events, also exposes `member_type`, `priority`, `active`, `user_id`, `show_phone_to_client` and `default_crew_role_id` (never phone or rate): trimming that needs an RPC and new UI. Plus the `crew_roles` day rates (step 5).
