@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
 export function EventDrawer({ event, members, onClose }: { event: CalendarEvent | null; members: CalendarMember[]; onClose: () => void }) {
   return (
     <Sheet open={event !== null} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-md">
+      <SheetContent side="right" className="data-[side=right]:w-full gap-0 p-0 data-[side=right]:sm:max-w-md">
         {event && <DrawerBody event={event} members={members} />}
       </SheetContent>
     </Sheet>

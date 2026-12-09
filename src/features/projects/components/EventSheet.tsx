@@ -46,7 +46,7 @@ export function EventSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-lg">
+      <SheetContent side="right" className="data-[side=right]:w-full gap-0 p-0 data-[side=right]:sm:max-w-lg">
         <SheetHeader className="border-b p-4">
           <SheetTitle>{eventId ? "Edit event" : "Add event"}</SheetTitle>
           <SheetDescription>Your crew sees the date, times, venue and notes.</SheetDescription>

@@ -53,7 +53,7 @@ export function MemberSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-lg">
+      <SheetContent side="right" className="data-[side=right]:w-full gap-0 p-0 data-[side=right]:sm:max-w-lg">
         <SheetHeader className="border-b p-4">
           <SheetTitle>{memberId ? "Edit team member" : "Add team member"}</SheetTitle>
           <SheetDescription>Day rate and phone are only visible to owners and managers.</SheetDescription>

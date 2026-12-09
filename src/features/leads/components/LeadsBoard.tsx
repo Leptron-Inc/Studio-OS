@@ -13,7 +13,7 @@ import { FollowUpText } from "./FollowUpText";
 export function LeadsBoard({ rows, params }: { rows: LeadRow[]; params: Record<string, string> }) {
   const hrefFor = (id: string) => `/app/enquiries?${new URLSearchParams({ ...params, lead: id }).toString()}`;
   return (
-    <div className="-mx-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 xl:mx-0 xl:overflow-visible xl:px-0">
+    <div className="relative -mx-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 xl:mx-0 xl:overflow-visible xl:px-0">
       <div className="grid min-w-max grid-cols-5 gap-3 xl:min-w-0" aria-label="Enquiry pipeline">
         {LEAD_STATUSES.map((status) => {
           const list = rows.filter((r) => r.status === status);

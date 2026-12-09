@@ -84,8 +84,8 @@ export function LeadsTable({ rows }: { rows: LeadRow[] }) {
       </ul>
 
       {/* Desktop */}
-      <div className="hidden overflow-x-auto rounded-card bg-card p-1 md:block">
-        <div className="subcard overflow-hidden">
+      <div className="relative hidden max-w-full overflow-x-auto rounded-card bg-card p-1 md:block">
+        <div className="subcard w-max min-w-full">
         <table className="w-full text-sm">
           <thead className="border-b text-left text-sm text-muted-foreground">
             <tr>
@@ -94,7 +94,7 @@ export function LeadsTable({ rows }: { rows: LeadRow[] }) {
               <th className="px-4 py-2.5 font-medium">Phone</th>
               <th className="px-4 py-2.5 font-medium">Wedding</th>
               <th className="px-4 py-2.5 font-medium">City</th>
-              <th className="px-4 py-2.5 font-medium">Source</th>
+              <th className="hidden px-4 py-2.5 font-medium xl:table-cell">Source</th>
               <th className="px-4 py-2.5 font-medium">Status</th>
               <th className="px-4 py-2.5 font-medium">Follow-up</th>
             </tr>
@@ -125,7 +125,7 @@ export function LeadsTable({ rows }: { rows: LeadRow[] }) {
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap">{formatDate(r.wedding_date)}</td>
                 <td className="max-w-32 truncate px-4 py-3">{r.city ?? "—"}</td>
-                <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">{sourceLabel(r.source)}</td>
+                <td className="hidden px-4 py-3 whitespace-nowrap text-muted-foreground xl:table-cell">{sourceLabel(r.source)}</td>
                 <td className="px-4 py-3">
                   <StatusBadge status={r.status} />
                 </td>

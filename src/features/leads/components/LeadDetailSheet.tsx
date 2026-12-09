@@ -23,7 +23,7 @@ export function LeadDetailSheet({ data }: { data: LeadDetailData }) {
 
   return (
     <Sheet open onOpenChange={(open) => !open && close()}>
-      <SheetContent side="right" className="w-full gap-0 overflow-y-auto p-0 sm:max-w-xl">
+      <SheetContent side="right" className="data-[side=right]:w-full gap-0 overflow-y-auto p-0 data-[side=right]:sm:max-w-xl">
         <div className="flex items-center justify-between border-b px-4 py-3 pr-12">
           <SheetTitle className="text-sm font-medium text-muted-foreground">Enquiry</SheetTitle>
           <Link
