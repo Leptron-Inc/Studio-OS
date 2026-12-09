@@ -19,7 +19,7 @@ const BIG = "h-11 text-base sm:h-10 sm:text-sm";
 export function EnquiryForm({ studio }: { studio: PublicStudio }) {
   const form = useForm<EnquiryInput>({
     resolver: zodResolver(enquirySchema),
-    defaultValues: { name: "", phone: "", email: "", wedding_date: "", city: "", message: "", company: "", elapsed_ms: 0 },
+    defaultValues: { name: "", phone: "", email: "", wedding_date: "", city: "", message: "", hp_ref: "", elapsed_ms: 0 },
   });
   const { register, handleSubmit, formState, setError } = form;
   const { errors, isSubmitting } = formState;
@@ -93,10 +93,11 @@ export function EnquiryForm({ studio }: { studio: PublicStudio }) {
         />
       </FormField>
 
-      {/* Honeypot: off-screen (not display:none, which some bots skip), hidden from people and screen readers */}
-      <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
-        <label htmlFor="company">Company</label>
-        <input id="company" type="text" tabIndex={-1} autoComplete="off" {...register("company")} />
+      {/* Honeypot: off-screen (not display:none, which some bots skip), and `inert`: no focus, no clicks, not in the
+          accessibility tree. Named hp_ref, not "company", so browser autofill never fills it for a real visitor. */}
+      <div inert aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+        <label htmlFor="hp_ref">Leave this empty</label>
+        <input id="hp_ref" type="text" tabIndex={-1} autoComplete="off" {...register("hp_ref")} />
       </div>
 
       {formError && (

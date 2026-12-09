@@ -17,8 +17,9 @@ export const enquirySchema = z.object({
     .refine((v) => v === "" || v >= todayIST(), "The date can't be in the past"),
   city: z.string().trim().max(80),
   message: z.string().trim().max(2000, "Please keep it under 2,000 characters"),
-  /** Honeypot: hidden from people. Anything here means a bot. */
-  company: z.string().max(200),
+  /** Honeypot: hidden from people. Anything here means a bot. `company` is the old name (cached pages); see honeypot.ts. */
+  hp_ref: z.string().max(200).optional(),
+  company: z.string().max(200).optional(),
   /** ms between the form appearing and submit (0 = unknown). */
   elapsed_ms: z.number().int().min(0),
 });

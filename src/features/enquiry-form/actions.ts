@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { rpcSubmitEnquiry } from "@/lib/supabase/publicRpc";
+import { honeypotTripped } from "./honeypot";
 import { toE164 } from "@/lib/phone";
 import { SLUG_PATTERN } from "@/lib/slug";
 import { firstIssue, type ActionResultWith } from "@/features/studio/auth";
@@ -26,7 +27,7 @@ export async function submitEnquiry(
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
   const v = parsed.data;
 
-  if (v.company !== "" || v.elapsed_ms < MIN_FILL_MS) {
+  if (honeypotTripped(v) || v.elapsed_ms < MIN_FILL_MS) {
     return { ok: true, data: { outcome: "sent" } };
   }
 
