@@ -73,7 +73,7 @@ export default async function globalSetup() {
   );
   const candid = roles.find((r) => r.name === "Candid Photographer");
   if (!candid) throw new Error("seeded Candid Photographer role missing");
-  must("rates", await owner.from("crew_roles").update({ full_day_rate: 25000, half_day_rate: 15000 }).eq("id", candid.id));
+  must("rates", await owner.from("crew_role_rates").update({ full_day_rate: 25000, half_day_rate: 15000 }).eq("crew_role_id", candid.id));
 
   const led = must<{ id: string }>("led", await owner.from("services").select("id").eq("studio_id", studioId).eq("name", "LED Screen").single());
   must("led price", await owner.from("services").update({ price: 20000 }).eq("id", led.id));

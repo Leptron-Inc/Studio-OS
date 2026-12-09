@@ -109,6 +109,10 @@ export async function addSlot(eventId: string, input: SlotFormInput): Promise<Ac
     p_label: v.label === "" ? undefined : v.label,
   });
   if (error) {
+    if (error.message.includes("rate missing")) {
+      console.error("add_crew_slot: crew_role_rates row missing", { crew_role_id: v.crew_role_id });
+      return { ok: false, error: "This crew role has no rate. Set it in Settings, or type a rate for this slot." };
+    }
     const full = error.message.includes("too many");
     return { ok: false, error: full ? "This event already has the maximum of 50 crew slots." : "Couldn't add the slot. Please try again." };
   }

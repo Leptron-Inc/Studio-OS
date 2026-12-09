@@ -20,8 +20,9 @@ export default async function ServicesSettingsPage() {
           rows: roles.map((r) => ({
             dbId: r.id,
             name: r.name,
-            full_day_rate: Number(r.full_day_rate),
-            half_day_rate: Number(r.half_day_rate),
+            full_day_rate: r.full_day_rate,
+            half_day_rate: r.half_day_rate,
+            rate_missing: r.rate_missing,
           })),
         }}
       />

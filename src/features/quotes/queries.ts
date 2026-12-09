@@ -2,6 +2,7 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { quoteUrl } from "@/lib/urls";
 import { listPackages, listPaymentSplit } from "@/features/settings/queries";
+import { listRolesWithRates } from "@/features/settings/roleRates";
 import { requireRole } from "@/features/studio/queries";
 import type { Catalog } from "@/features/settings/packagePricing";
 import type { SplitItem } from "./paymentPlan";
@@ -45,7 +46,7 @@ export async function getQuoteBuilder(id: string) {
           .eq("studio_id", studio.id)
           .maybeSingle()
       : Promise.resolve({ data: null }),
-    supabase.from("crew_roles").select("id, name, full_day_rate, half_day_rate").eq("studio_id", studio.id).order("sort_order"),
+    listRolesWithRates(supabase, studio.id),
     supabase.from("services").select("id, name, input_type, price").eq("studio_id", studio.id).order("sort_order"),
     supabase.from("deliverable_types").select("id, name, default_spec, price").eq("studio_id", studio.id).order("sort_order"),
     listPackages(),
@@ -101,7 +102,7 @@ export async function getQuoteBuilder(id: string) {
   };
 
   const catalog: Catalog = {
-    roles: (roles.data ?? []).map((r) => ({ ...r, full_day_rate: Number(r.full_day_rate), half_day_rate: Number(r.half_day_rate) })),
+    roles,
     services: (services.data ?? []).map((s) => ({ ...s, price: Number(s.price) })),
     deliverables: (deliverables.data ?? []).map((d) => ({ ...d, price: Number(d.price) })),
   };

@@ -108,6 +108,11 @@ export function QuoteCrewLines({ eventIndex, roles }: { eventIndex: number; role
                 <span className="min-w-16 text-right text-sm tabular-nums">{amount === null ? "—" : formatMoney(amount)}</span>
               </div>
             </div>
+            {byId.get(row?.role_id ?? "")?.rate_missing && (
+              <p role="status" className="text-xs text-destructive">
+                Rate missing for this role. Type a price, or set the role&apos;s rate in Settings.
+              </p>
+            )}
             {(e?.qty || e?.role_id || e?.unit_price) && (
               <p className="text-xs text-destructive">{e.role_id?.message ?? e.qty?.message ?? e.unit_price?.message}</p>
             )}

@@ -51,7 +51,7 @@ export function SlotDialog({
   useEffect(() => {
     if (editing || rateTouched) return;
     const role = roles.find((r) => r.id === roleId);
-    setValue("rate", role ? (dayType === "half" ? role.half_day_rate : role.full_day_rate) : null);
+    setValue("rate", role && !role.rate_missing ? (dayType === "half" ? role.half_day_rate : role.full_day_rate) : null);
   }, [editing, rateTouched, roleId, dayType, roles, setValue]);
 
   async function onSubmit(values: SlotFormInput) {
@@ -117,7 +117,13 @@ export function SlotDialog({
             label="Rate"
             htmlFor="slot-rate"
             error={formState.errors.rate?.message}
-            hint={editing ? "Leave blank for no rate." : "Starts from the crew role's rate. Change it for this slot if needed."}
+            hint={
+              editing
+                ? "Leave blank for no rate."
+                : roles.find((r) => r.id === roleId)?.rate_missing
+                  ? "Rate missing for this role. Type a rate for this slot, or set the role's rate in Settings."
+                  : "Starts from the crew role's rate. Change it for this slot if needed."
+            }
           >
             <MoneyInput
               id="slot-rate"

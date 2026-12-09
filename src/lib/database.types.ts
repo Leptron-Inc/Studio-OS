@@ -157,6 +157,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"crew_role_rates": {
+                  Row: {
+                    "crew_role_id": string,"full_day_rate": number,"half_day_rate": number,"studio_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "crew_role_id": string,"full_day_rate"?: number,"half_day_rate"?: number,"studio_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "crew_role_id"?: string,"full_day_rate"?: number,"half_day_rate"?: number,"studio_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "crew_role_rates_role_fk"
+      columns: ["crew_role_id","studio_id"]
+isOneToOne: false
+      referencedRelation: "crew_roles"
+      referencedColumns: ["id","studio_id"]
+    }
+                  ]
                 },"crew_roles": {
                   Row: {
                     "created_at": string,"full_day_rate": number,"half_day_rate": number,"id": string,"name": string,"sort_order": number,"studio_id": string

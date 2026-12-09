@@ -3284,6 +3284,152 @@ begin
     reset role;
   end;
 
+  -- ---------- 28. Day 14 step 5: crew_role_rates (owner/manager only), insert trigger, temporary two-way sync with recursion guard ----------
+  declare
+    r_o uuid := gen_random_uuid(); r_m uuid := gen_random_uuid(); r_c uuid := gen_random_uuid(); r_x uuid := gen_random_uuid();
+    r_s uuid; r_s2 uuid; r_role uuid; r_role2 uuid; r_xrole uuid; r_txt text; r_n int; r_t timestamptz; r_f numeric; r_h numeric;
+    r_old timestamptz := '2020-01-01 00:00:00+00';
+  begin
+    reset role;
+    insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at)
+    select u, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'rpc-rr-' || n || '@example.invalid', json_build_object('full_name', 'Rates ' || n)::jsonb, now(), now()
+      from (values (r_o, 'owner'), (r_m, 'manager'), (r_c, 'crew'), (r_x, 'other')) v(u, n);
+    perform set_config('request.jwt.claims', json_build_object('sub', r_o, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    r_s := public.create_studio('Rates Test', 'rpc-rr-zz-a', '+919820012345', 'Jaipur');
+    perform set_config('request.jwt.claims', json_build_object('sub', r_x, 'role', 'authenticated')::text, true);
+    r_s2 := public.create_studio('Rates Other', 'rpc-rr-zz-b', '+919820012346', 'Pune');
+    reset role;
+    insert into public.studio_members (studio_id, user_id, role) values (r_s, r_m, 'manager'), (r_s, r_c, 'crew');
+    select id into r_role from public.crew_roles where studio_id = r_s order by sort_order limit 1;
+    select id into r_role2 from public.crew_roles where studio_id = r_s order by sort_order offset 1 limit 1;
+    select id into r_xrole from public.crew_roles where studio_id = r_s2 limit 1;
+
+    -- 28a. catalog: RLS on, one policy, grants as planned, trigger functions hardened
+    r_txt := '';
+    if not (select relrowsecurity from pg_class where oid = 'public.crew_role_rates'::regclass) then r_txt := r_txt || 'rls-off '; end if;
+    if (select count(*) from pg_policies where schemaname = 'public' and tablename = 'crew_role_rates') <> 1
+       or not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'crew_role_rates' and policyname = 'managers_all') then r_txt := r_txt || 'policies '; end if;
+    if has_table_privilege('anon', 'public.crew_role_rates', 'select,insert,update,delete,truncate,references,trigger') then r_txt := r_txt || 'anon-grant '; end if;
+    if not has_table_privilege('authenticated', 'public.crew_role_rates', 'select') or has_table_privilege('authenticated', 'public.crew_role_rates', 'delete') or has_table_privilege('authenticated', 'public.crew_role_rates', 'insert') or has_table_privilege('authenticated', 'public.crew_role_rates', 'update') then r_txt := r_txt || 'auth-table-grant '; end if;
+    if not has_column_privilege('authenticated', 'public.crew_role_rates', 'full_day_rate', 'update') or not has_column_privilege('authenticated', 'public.crew_role_rates', 'half_day_rate', 'update') or has_column_privilege('authenticated', 'public.crew_role_rates', 'studio_id', 'update') or has_column_privilege('authenticated', 'public.crew_role_rates', 'crew_role_id', 'update') then r_txt := r_txt || 'auth-column-update '; end if;
+    if not has_table_privilege('service_role', 'public.crew_role_rates', 'select,insert,update,delete') then r_txt := r_txt || 'service-role '; end if;
+    if (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('crew_roles_default_rate', 'crew_roles_rates_sync', 'crew_role_rates_sync')
+          and p.prosecdef and 'search_path=""' = any (p.proconfig)
+          and not has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute') and not has_function_privilege('public', p.oid, 'execute')) <> 3 then r_txt := r_txt || 'trigger-fn-hardening '; end if;
+    if r_txt = '' then v_out := v_out || 'PASS 28a  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 28a catalog: ' || r_txt || E'\n'; end if;
+
+    -- 28b. 1:1 invariant: every role has a rate row; create_studio's roles got zero rows; a new role gets one
+    r_txt := '';
+    if exists (select 1 from public.crew_roles r where not exists (select 1 from public.crew_role_rates q where q.crew_role_id = r.id)) then r_txt := r_txt || 'role-without-rate '; end if;
+    if (select count(*) from public.crew_role_rates where studio_id = r_s) <> (select count(*) from public.crew_roles where studio_id = r_s) or (select count(*) from public.crew_roles where studio_id = r_s) = 0 then r_txt := r_txt || 'studio-count '; end if;
+    if exists (select 1 from public.crew_role_rates where studio_id = r_s and (full_day_rate, half_day_rate) <> (0, 0)) then r_txt := r_txt || 'not-zero '; end if;
+    insert into public.crew_roles (studio_id, name, sort_order) values (r_s, 'Rates New Role', 99) returning id into r_role2;
+    if not exists (select 1 from public.crew_role_rates where crew_role_id = r_role2 and full_day_rate = 0 and half_day_rate = 0) then r_txt := r_txt || 'new-role-row '; end if;
+    delete from public.crew_roles where id = r_role2;
+    if exists (select 1 from public.crew_role_rates where crew_role_id = r_role2) then r_txt := r_txt || 'cascade '; end if;
+    -- a role inserted with explicit old-column rates ends equal on both sides
+    insert into public.crew_roles (studio_id, name, sort_order, full_day_rate, half_day_rate) values (r_s, 'Rates Explicit', 98, 7000, 4000) returning id into r_role2;
+    if not exists (select 1 from public.crew_role_rates q join public.crew_roles r on r.id = q.crew_role_id where q.crew_role_id = r_role2 and q.full_day_rate = 7000 and q.half_day_rate = 4000 and r.full_day_rate = 7000 and r.half_day_rate = 4000) then r_txt := r_txt || 'explicit-insert '; end if;
+    delete from public.crew_roles where id = r_role2;
+    if r_txt = '' then v_out := v_out || 'PASS 28b  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 28b one row per role: ' || r_txt || E'\n'; end if;
+
+    -- 28c. sync old -> new, with the recursion guard
+    r_txt := '';
+    update public.crew_role_rates set updated_at = r_old where crew_role_id = r_role;
+    update public.crew_roles set full_day_rate = full_day_rate where id = r_role;            -- same value
+    select updated_at into r_t from public.crew_role_rates where crew_role_id = r_role;
+    if r_t <> r_old then r_txt := r_txt || 'same-value-touched '; end if;
+    update public.crew_roles set full_day_rate = 12345, half_day_rate = 6789 where id = r_role;  -- new value
+    select full_day_rate, half_day_rate, updated_at into r_f, r_h, r_t from public.crew_role_rates where crew_role_id = r_role;
+    if (r_f, r_h) <> (12345, 6789) then r_txt := r_txt || 'not-copied-forward '; end if;
+    if r_t = r_old then r_txt := r_txt || 'updated_at-not-set '; end if;
+    select full_day_rate, half_day_rate into r_f, r_h from public.crew_roles where id = r_role;
+    if (r_f, r_h) <> (12345, 6789) then r_txt := r_txt || 'old-changed '; end if;
+    if r_txt = '' then v_out := v_out || 'PASS 28c  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 28c old to new sync: ' || r_txt || E'\n'; end if;
+
+    -- 28d. sync new -> old, with the recursion guard (a bounce back would reset updated_at)
+    r_txt := '';
+    update public.crew_role_rates set updated_at = r_old where crew_role_id = r_role;
+    update public.crew_role_rates set full_day_rate = 22222, half_day_rate = 11111 where crew_role_id = r_role;
+    select full_day_rate, half_day_rate into r_f, r_h from public.crew_roles where id = r_role;
+    if (r_f, r_h) <> (22222, 11111) then r_txt := r_txt || 'not-copied-back '; end if;
+    select updated_at into r_t from public.crew_role_rates where crew_role_id = r_role;
+    if r_t <> r_old then r_txt := r_txt || 'bounced '; end if;
+    update public.crew_role_rates set full_day_rate = 22222 where crew_role_id = r_role;      -- same value
+    select full_day_rate, half_day_rate into r_f, r_h from public.crew_role_rates where crew_role_id = r_role;
+    if (r_f, r_h) <> (22222, 11111) then r_txt := r_txt || 'same-value-changed '; end if;
+    update public.crew_role_rates set full_day_rate = 0, half_day_rate = 0 where crew_role_id = r_role;
+    if exists (select 1 from public.crew_roles where id = r_role and (full_day_rate, half_day_rate) <> (0, 0)) then r_txt := r_txt || 'reset '; end if;
+    if r_txt = '' then v_out := v_out || 'PASS 28d  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 28d new to old sync: ' || r_txt || E'\n'; end if;
+
+    -- 28e. access: crew and other studios read nothing; owner/manager read and write their own rates only
+    r_txt := '';
+    perform set_config('request.jwt.claims', json_build_object('sub', r_c, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select count(*) into r_n from public.crew_role_rates; if r_n <> 0 then r_txt := r_txt || 'crew-reads-' || r_n || ' '; end if;
+    begin update public.crew_role_rates set full_day_rate = 1 where crew_role_id = r_role; get diagnostics r_n = row_count; if r_n > 0 then r_txt := r_txt || 'crew-update '; end if; exception when others then null; end;
+    begin insert into public.crew_role_rates (crew_role_id, studio_id) values (r_role, r_s); r_txt := r_txt || 'crew-insert '; exception when others then null; end;
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', r_x, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select count(*) into r_n from public.crew_role_rates where studio_id = r_s; if r_n <> 0 then r_txt := r_txt || 'other-reads '; end if;
+    begin update public.crew_role_rates set full_day_rate = 1 where crew_role_id = r_role; get diagnostics r_n = row_count; if r_n > 0 then r_txt := r_txt || 'other-update '; end if; exception when others then null; end;
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', r_m, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select count(*) into r_n from public.crew_role_rates; if r_n <> (select count(*) from public.crew_roles where studio_id = r_s) then r_txt := r_txt || 'manager-reads-' || r_n || ' '; end if;
+    update public.crew_role_rates set full_day_rate = 31000, half_day_rate = 19000 where crew_role_id = r_role; get diagnostics r_n = row_count;
+    if r_n <> 1 then r_txt := r_txt || 'manager-update '; end if;
+    begin update public.crew_role_rates set full_day_rate = 1 where crew_role_id = r_xrole; get diagnostics r_n = row_count; if r_n > 0 then r_txt := r_txt || 'manager-other-update '; end if; exception when others then null; end;
+    begin update public.crew_role_rates set studio_id = r_s2 where crew_role_id = r_role; r_txt := r_txt || 'studio_id-update '; exception when insufficient_privilege then null; when others then r_txt := r_txt || 'studio_id-code-' || sqlstate || ' '; end;
+    begin delete from public.crew_role_rates where crew_role_id = r_role; r_txt := r_txt || 'delete '; exception when insufficient_privilege then null; when others then r_txt := r_txt || 'delete-code-' || sqlstate || ' '; end;
+    reset role;
+    if exists (select 1 from public.crew_roles where id = r_role and (full_day_rate, half_day_rate) <> (31000, 19000)) then r_txt := r_txt || 'manager-write-not-synced '; end if;
+    if r_txt = '' then v_out := v_out || 'PASS 28e  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 28e access: ' || r_txt || E'\n'; end if;
+
+    -- 28f. add_crew_slot reads the new table; a missing rate row raises "rate missing" and never prices at 0
+    r_txt := '';
+    declare r_p uuid; r_e uuid; r_slot uuid; r_rate numeric;
+    begin
+      insert into public.projects (studio_id, name) values (r_s, 'Rates Project') returning id into r_p;
+      insert into public.events (studio_id, project_id, name, date) values (r_s, r_p, 'Rates Event', current_date + 60) returning id into r_e;
+      perform set_config('request.jwt.claims', json_build_object('sub', r_o, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      r_slot := public.add_crew_slot(r_e, r_role, 'full');
+      reset role;
+      select p.rate into r_rate from public.event_crew_private p where p.event_crew_id = r_slot;
+      if r_rate is distinct from 31000 then r_txt := r_txt || 'full-rate-' || coalesce(r_rate::text, 'null') || ' '; end if;
+      set local role authenticated;
+      r_slot := public.add_crew_slot(r_e, r_role, 'half');
+      reset role;
+      select p.rate into r_rate from public.event_crew_private p where p.event_crew_id = r_slot;
+      if r_rate is distinct from 19000 then r_txt := r_txt || 'half-rate-' || coalesce(r_rate::text, 'null') || ' '; end if;
+      -- an explicit rate wins
+      set local role authenticated;
+      r_slot := public.add_crew_slot(r_e, r_role, 'full', 4242);
+      reset role;
+      select p.rate into r_rate from public.event_crew_private p where p.event_crew_id = r_slot;
+      if r_rate is distinct from 4242 then r_txt := r_txt || 'explicit-rate '; end if;
+      -- no rate row: raises, creates no slot
+      delete from public.crew_role_rates where crew_role_id = r_role;
+      select count(*) into r_n from public.event_crew where event_id = r_e;
+      begin
+        set local role authenticated;
+        perform public.add_crew_slot(r_e, r_role, 'full');
+        r_txt := r_txt || 'missing-no-error ';
+      exception when others then
+        if sqlerrm not like '%rate missing%' then r_txt := r_txt || 'missing-wrong-error ';  end if;
+      end;
+      reset role;
+      if (select count(*) from public.event_crew where event_id = r_e) <> r_n then r_txt := r_txt || 'missing-made-a-slot '; end if;
+    end;
+    if r_txt = '' then v_out := v_out || 'PASS 28f  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 28f add_crew_slot: ' || r_txt || E'\n'; end if;
+
+    delete from public.studios where id in (r_s, r_s2);
+    reset role;
+  end;
+
   -- summary first: long error messages can get cut off by the client
   -- LAST = the final 150 characters, repeated up front so a truncating client still shows the newest checks
   raise exception E'RESULTS (rolled back): %\nLAST: %\n%',

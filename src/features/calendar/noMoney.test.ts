@@ -24,7 +24,7 @@ function files(dir: string): string[] {
 const stripComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 
 const FORBIDDEN = [
-  /event_crew_private/, /payment_receipts/, /\bpayments\b/, /project_private/, /crew_payouts/, /\bexpenses\b/,
+  /event_crew_private/, /crew_role_rates/, /roleRates/, /payment_receipts/, /\bpayments\b/, /project_private/, /crew_payouts/, /\bexpenses\b/,
   /v_project_finance/, /total_amount/, /day_rate/, /full_day_rate/, /half_day_rate/, /\brate\b/, /\bamount\b/,
   /formatMoney/, /Money/, /₹/, /list_roster/, /\bphone\b/, /\bemail\b/,
 ];

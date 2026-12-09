@@ -51,6 +51,8 @@ export const crewRolesSchema = z.object({
         name: z.string().trim().min(1, "Enter a role name").max(60),
         full_day_rate: rupees("a full-day rate"),
         half_day_rate: rupees("a half-day rate"),
+        /** Display only: the role has no rate row yet. Saving writes one. */
+        rate_missing: z.boolean().optional(),
       }),
     )
     .max(50),

@@ -2,6 +2,7 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { formatPhone } from "@/lib/phone";
 import { callSheet } from "@/lib/whatsapp";
+import { listRolesWithRates } from "@/features/settings/roleRates";
 import { getCurrentStudio } from "@/features/studio/queries";
 import { getProject } from "../queries";
 import { sortEvents } from "../status";
@@ -39,7 +40,7 @@ export type CrewMember = {
   default_crew_role_id: string | null;
   active: boolean;
 };
-export type CrewRoleOption = { id: string; name: string; full_day_rate: number; half_day_rate: number };
+export type CrewRoleOption = { id: string; name: string; full_day_rate: number; half_day_rate: number; rate_missing: boolean };
 
 /**
  * Everything the Crew tab needs. Crew get names only: no rates, phones, clashes or
@@ -82,12 +83,12 @@ export async function getCrewBoard(projectId: string) {
       slotIds.length
         ? supabase.from("event_crew_private").select("event_crew_id, rate").eq("studio_id", studio.id).in("event_crew_id", slotIds)
         : Promise.resolve({ data: [] as { event_crew_id: string; rate: number }[] }),
-      supabase.from("crew_roles").select("id, name, full_day_rate, half_day_rate").eq("studio_id", studio.id).order("sort_order"),
+      listRolesWithRates(supabase, studio.id),
       ...events.map((e) => (e.date ? supabase.rpc("crew_conflicts", { p_event_id: e.id }) : Promise.resolve({ data: [] as Conflict[] }))),
     ]);
     for (const m of roster.data ?? []) phones.set(m.id, m.phone);
     for (const r of rateRows.data ?? []) rates.set(r.event_crew_id, Number(r.rate));
-    roles = (roleRows.data ?? []).map((r) => ({ ...r, full_day_rate: Number(r.full_day_rate), half_day_rate: Number(r.half_day_rate) }));
+    roles = roleRows;
     events.forEach((e, i) => conflictsByEvent.set(e.id, groupByMember((conflictRows[i]?.data ?? []) as Conflict[])));
   }
 

@@ -1,6 +1,6 @@
 import type { PackageItems } from "./schemas";
 
-export type CatalogRole = { id: string; name: string; full_day_rate: number; half_day_rate: number };
+export type CatalogRole = { id: string; name: string; full_day_rate: number; half_day_rate: number; rate_missing?: boolean };
 export type CatalogService = { id: string; name: string; input_type: string; price: number };
 export type CatalogDeliverable = { id: string; name: string; default_spec: string | null; price: number };
 

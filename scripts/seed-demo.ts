@@ -107,7 +107,11 @@ export async function seedDemo(env: LocalEnv, log: Log = console.log): Promise<{
   // ---------- 3. studio settings: rates, prices, packages -----------------
   const roles = (await db.from("crew_roles").select("id, name").eq("studio_id", studioId)).data ?? [];
   const roleId = (name: string) => roles.find((r) => r.name === name)?.id ?? (() => { throw new Error(`role ${name}`); })();
-  for (const [name, r] of Object.entries(ROLE_RATES)) await upd(db, "crew_roles", { full_day_rate: r.full, half_day_rate: r.half }, { studio_id: studioId, name });
+  for (const [name, r] of Object.entries(ROLE_RATES)) {
+    const rid = roleId(name);
+    const { error } = await db.from("crew_role_rates").update({ full_day_rate: r.full, half_day_rate: r.half }).eq("crew_role_id", rid).eq("studio_id", studioId);
+    if (error) throw new Error(`crew_role_rates ${name}: ${error.message}`);
+  }
   const services = (await db.from("services").select("id, name").eq("studio_id", studioId)).data ?? [];
   for (const [name, price] of Object.entries(SERVICE_PRICES)) await upd(db, "services", { price }, { studio_id: studioId, name });
   const dtypes = (await db.from("deliverable_types").select("id, name, default_spec, turnaround_days").eq("studio_id", studioId)).data ?? [];

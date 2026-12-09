@@ -82,6 +82,11 @@ export function CrewRolesForm({ defaults }: { defaults: CrewRolesInput }) {
                       <MoneyInput id={`cr-half-${i}`} {...register(`rows.${i}.half_day_rate`, { valueAsNumber: true })} aria-invalid={!!e?.half_day_rate} />
                     </Cell>
                   </div>
+                  {f.rate_missing && (
+                    <p role="status" className="mt-1 text-xs text-destructive">
+                      Rate missing for this role. Enter both rates and save.
+                    </p>
+                  )}
                 </SortableRow>
               );
             })}

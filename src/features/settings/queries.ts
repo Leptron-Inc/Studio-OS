@@ -2,6 +2,7 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/features/studio/queries";
 import { packageItemsSchema, type PackageItems } from "./schemas";
+import { listRolesWithRates } from "./roleRates";
 
 const MANAGERS = ["owner", "manager"] as const;
 
@@ -13,13 +14,7 @@ export async function getSettingsStudio() {
 export async function listCrewRoles() {
   const { studio } = await requireRole([...MANAGERS]);
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("crew_roles")
-    .select("id, name, full_day_rate, half_day_rate")
-    .eq("studio_id", studio.id)
-    .order("sort_order")
-    .order("created_at");
-  return data ?? [];
+  return listRolesWithRates(supabase, studio.id);
 }
 
 export async function listServices() {
@@ -138,8 +133,9 @@ export async function getPackageCatalog() {
     roles: roles.map((r) => ({
       id: r.id,
       name: r.name,
-      full_day_rate: Number(r.full_day_rate),
-      half_day_rate: Number(r.half_day_rate),
+      full_day_rate: r.full_day_rate,
+      half_day_rate: r.half_day_rate,
+      rate_missing: r.rate_missing,
     })),
     services: services.map((s) => ({ id: s.id, name: s.name, input_type: s.input_type, price: Number(s.price) })),
     deliverables: deliverables.map((d) => ({

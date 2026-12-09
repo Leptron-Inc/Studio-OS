@@ -120,6 +120,29 @@ select * from (
   select 'extension-in-public', 'WARN', e.extname, 'installed in schema public'
     from pg_extension e join pg_namespace n on n.oid = e.extnamespace where n.nspname = 'public'
   union all
+  -- 16. crew day rates (Day 14 step 5): every crew role has a crew_role_rates row (readers show "rate missing" otherwise),
+  --     anon touches nothing, and any money-like rate column that authenticated can still read is listed (the old crew_roles
+  --     columns stay as a WARN until the contract stage drops them)
+  select 'crew-role-without-rate', 'FAIL', r.id::text, 'crew role "' || r.name || '" has no crew_role_rates row'
+    from public.crew_roles r
+   where to_regclass('public.crew_role_rates') is not null
+     and not exists (select 1 from public.crew_role_rates q where q.crew_role_id = r.id)
+  union all
+  select 'crew-role-rates-missing-table', 'FAIL', 'crew_role_rates', 'table does not exist'
+   where to_regclass('public.crew_role_rates') is null
+  union all
+  select 'crew-role-rates-anon', 'FAIL', 'crew_role_rates', 'anon has a privilege'
+   where to_regclass('public.crew_role_rates') is not null
+     and has_table_privilege('anon', 'public.crew_role_rates', 'select,insert,update,delete,truncate,references,trigger')
+  union all
+  select 'rate-column-readable', case when c.table_name = 'crew_role_rates' then 'INFO' else 'WARN' end,
+         c.table_name || '.' || c.column_name,
+         case when c.table_name = 'crew_role_rates' then 'allowed: owner/manager only by policy' else 'readable by authenticated, crew included (dropped in step 5 stage 3)' end
+    from information_schema.columns c
+   where c.table_schema = 'public' and c.column_name ~ '(^|_)rate$|_rate$'
+     and c.table_name in ('crew_roles', 'crew_role_rates')
+     and has_column_privilege('authenticated', format('public.%I', c.table_name), c.column_name, 'select')
+  union all
   -- 15. totals, so a diff is easy
   select 'summary', 'INFO', 'tables', (select count(*) from tbl where relkind in ('r', 'p'))::text || ' tables, ' || (select count(*) from tbl where relkind = 'v') || ' views, ' || (select count(*) from fn) || ' functions, ' ||
          (select count(*) from pg_policies where schemaname = 'public') || ' policies'

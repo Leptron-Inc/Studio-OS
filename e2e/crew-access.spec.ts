@@ -240,6 +240,51 @@ test("crew cannot write the studio's storage folder; the manager can and still s
   await ctx.close();
 });
 
+test("crew day rates live in crew_role_rates: crew read nothing, the manager reads them, settings saves to the new table", async ({ browser }) => {
+  const roles = must("roles", await admin.from("crew_roles").select("id, name").eq("studio_id", studioId).order("sort_order"));
+  expect(roles.length).toBeGreaterThan(0);
+  const c1 = await login("c1");
+  const mine = await rest(c1.token, "crew_role_rates?select=crew_role_id,full_day_rate");
+  expect(mine.status).toBe(200);
+  expect((mine.body as unknown[]).length).toBe(0);
+  // Until the contract stage (step 5, stage 3) drops them, the old columns are still readable by crew. Flip this to 403 then.
+  expect((await rest(c1.token, "crew_roles?select=full_day_rate")).status).toBe(200);
+
+  const m = await login("manager");
+  expect(((await rest(m.token, "crew_role_rates?select=crew_role_id")).body as unknown[]).length).toBe(roles.length);
+
+  // settings round trip as the owner: edit the first role's rates, save, read them back from the new table
+  const ctx = await context(browser, "owner");
+  const page = await ctx.newPage();
+  const rateRow = async (roleId: string) => {
+    const r = (await admin.from("crew_role_rates").select("full_day_rate, half_day_rate").eq("crew_role_id", roleId).maybeSingle()).data;
+    return r ? [Number(r.full_day_rate), Number(r.half_day_rate)] : null;
+  };
+  /** Fill and save one role's row; retried as a whole because a dev server can hydrate after the first fill. */
+  const setRates = async (i: number, full: string, half: string, roleId: string) =>
+    expect(async () => {
+      await page.locator(`#cr-full-${i}`).fill(full);
+      await page.locator(`#cr-half-${i}`).fill(half);
+      await page.getByRole("button", { name: "Save crew roles" }).click({ timeout: 3000 });
+      await expect.poll(() => rateRow(roleId), { timeout: 4000 }).toEqual([Number(full), Number(half)]);
+    }).toPass({ timeout: 45_000 });
+  await page.goto("/app/settings/services");
+  await setRates(0, "27500", "16500", roles[0].id);
+  // and the old columns stay equal while the sync triggers exist
+  const old = (await admin.from("crew_roles").select("full_day_rate, half_day_rate").eq("id", roles[0].id).single()).data;
+  expect([Number(old?.full_day_rate), Number(old?.half_day_rate)]).toEqual([27500, 16500]);
+
+  // a role without a rate row shows "rate missing", never a silent 0; saving writes the row
+  must("drop rate row", await admin.from("crew_role_rates").delete().eq("crew_role_id", roles[1].id));
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByText("Rate missing for this role")).toHaveCount(1);
+  await setRates(1, "9000", "5000", roles[1].id);
+  await page.reload();
+  await expect(page.getByText("Rate missing for this role")).toHaveCount(0);
+  await ctx.close();
+});
+
 test("the seeded demo crew login (crew1) sees only their own events, if the demo is loaded", async () => {
   const jar = createClient<Database>(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth: { persistSession: false } });
   const { data, error } = await jar.auth.signInWithPassword({ email: "crew1@demo-studio.example.com", password: "demo-crew1-pass" });
