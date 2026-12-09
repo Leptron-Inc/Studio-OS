@@ -1045,6 +1045,12 @@ isOneToOne: false
 "import_leads":
 { Args: { "p_filename": string,"p_rows": Json,"p_studio_id": string }; Returns: Json
                            },
+"is_my_event":
+{ Args: { "p_event_id": string }; Returns: boolean
+                           },
+"is_my_project":
+{ Args: { "p_project_id": string }; Returns: boolean
+                           },
 "is_slug_available":
 { Args: { "p_slug": string }; Returns: boolean
                            },
@@ -1106,6 +1112,9 @@ isOneToOne: false
                            },
 "set_my_deliverable_status":
 { Args: { "p_id": string,"p_status": Database["public"]['Enums']["deliverable_status"] }; Returns: boolean
+                           },
+"shares_event_with":
+{ Args: { "p_member_id": string }; Returns: boolean
                            },
 "submit_enquiry":
 { Args: { "p_city"?: string,"p_client_key"?: string,"p_email"?: string,"p_message"?: string,"p_name": string,"p_phone": string,"p_slug": string,"p_wedding_date"?: string }; Returns: string

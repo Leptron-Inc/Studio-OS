@@ -249,7 +249,8 @@ begin
       (select count(*) from public.projects), (select count(*) from public.crew_roles),
       (select count(*) >= 0 from public.v_crew_clashes))
     into v_txt;
-    if v_txt = 'projects=1 roles=6 clashes_view_ok=t' then v_out := v_out || 'PASS 8b  ';
+    -- since Day 14 step 4 a crew login that is not assigned to anything reads no project (27a-g cover assigned crew)
+    if v_txt = 'projects=0 roles=6 clashes_view_ok=t' then v_out := v_out || 'PASS 8b  ';
     else v_fail := v_fail + 1; v_out := v_out || E'FAIL 8b crew operational read: ' || v_txt || E'\n'; end if;
   exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 8b crew operational read: ' || sqlerrm || E'\n';
   end;
@@ -993,7 +994,7 @@ begin
     exception when others then null; end;
     begin perform public.convert_quote_to_project(v_quote); v_txt := v_txt || ' convert';
     exception when insufficient_privilege then null; end;
-    if v_txt = 'projects=1 events=2 private=0 finance=0' then v_out := v_out || 'PASS 15d  ';
+    if v_txt = 'projects=0 events=0 private=0 finance=0' then v_out := v_out || 'PASS 15d  ';  -- unassigned crew read no project or event (Day 14 step 4)
     else v_fail := v_fail + 1; v_out := v_out || E'FAIL 15d crew projects: ' || v_txt || E'\n'; end if;
   exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 15d crew projects: ' || sqlerrm || E'\n';
   end;
@@ -1347,14 +1348,15 @@ begin
     if t_txt = '' then v_out := v_out || 'PASS 16g2  ';
     else v_fail := v_fail + 1; v_out := v_out || E'FAIL 16g2 reorder accepted:' || t_txt || E'\n'; end if;
 
-    -- 16h. crew: sees the roster names but no phone, no day rate, no slot rate; cannot write or call RPCs
+    -- 16h. crew: no roster rows when unassigned (teammates only on own events, see 27c), no phone, no day rate, no slot rate; cannot write or call RPCs
     reset role;
+    perform set_config('rpc.ec16', (select id::text from public.event_crew where event_id = e1 limit 1), true);  -- a real slot id this crew login can no longer read
     perform set_config('request.jwt.claims', json_build_object('sub', v_crew, 'role', 'authenticated')::text, true);
     set local role authenticated;
     t_txt := '';
     begin
       select count(*) into t_n from public.team_members where studio_id = v_studio;
-      if t_n < 14 then t_txt := t_txt || ' cannot-read-names'; end if;
+      if t_n <> 0 then t_txt := t_txt || ' reads-roster:' || t_n; end if;  -- Day 14 step 4: an unassigned crew login reads no team member rows (27c covers assigned crew)
     exception when others then t_txt := t_txt || ' names:' || sqlerrm; end;
     begin perform phone from public.team_members limit 1; t_txt := t_txt || ' phone';
     exception when insufficient_privilege then null; end;
@@ -1371,7 +1373,7 @@ begin
     select count(*) into t_n from public.event_crew_private;
     if t_n > 0 then t_txt := t_txt || ' slot-rates:' || t_n; end if;
     begin insert into public.event_crew_private (event_crew_id, studio_id, rate)
-            select id, studio_id, 1 from public.event_crew limit 1; t_txt := t_txt || ' ins-rate';
+            values (current_setting('rpc.ec16')::uuid, v_studio, 1); t_txt := t_txt || ' ins-rate';
     exception when others then null; end;
     begin perform public.add_crew_slot(e1, t_role, 'full'); t_txt := t_txt || ' add-slot';
     exception when others then null; end;
@@ -3096,6 +3098,189 @@ begin
     if g_txt = '' then v_out := v_out || 'PASS 26g  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 26g service_role behaviour: ' || g_txt || E'\n'; end if;
 
     delete from public.studios where id = g_s;
+    reset role;
+  end;
+
+  -- ---------- 27. Day 14 step 4: crew read access is limited by RLS (own rows only), storage writes are owner/manager ----------
+  declare
+    k_o uuid := gen_random_uuid(); k_m uuid := gen_random_uuid(); k_c1 uuid := gen_random_uuid(); k_c2 uuid := gen_random_uuid();
+    k_c3 uuid := gen_random_uuid(); k_c4 uuid := gen_random_uuid(); k_x uuid := gen_random_uuid();
+    k_s uuid; k_s2 uuid; k_t1 uuid; k_t2 uuid; k_t3 uuid; k_tm uuid; k_p1 uuid; k_p2 uuid; k_p3 uuid; k_px uuid;
+    k_e1 uuid; k_e2 uuid; k_e3 uuid; k_e4 uuid; k_ex uuid; k_ec1 uuid; k_ec2 uuid; k_ec3 uuid;
+    k_txt text; k_n int; k_u uuid; k_d date := current_date + 30;
+  begin
+    reset role;
+    insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at)
+    select u, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'rpc-cr-' || n || '@example.invalid', json_build_object('full_name', 'Crew RLS ' || n)::jsonb, now(), now()
+      from (values (k_o, 'owner'), (k_m, 'manager'), (k_c1, 'c1'), (k_c2, 'c2'), (k_c3, 'c3'), (k_c4, 'c4'), (k_x, 'other')) v(u, n);
+    perform set_config('request.jwt.claims', json_build_object('sub', k_o, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    k_s := public.create_studio('Crew RLS Test', 'rpc-cr-zz-a', '+919820012345', 'Jaipur');
+    perform set_config('request.jwt.claims', json_build_object('sub', k_x, 'role', 'authenticated')::text, true);
+    k_s2 := public.create_studio('Crew RLS Other', 'rpc-cr-zz-b', '+919820012346', 'Pune');
+    reset role;
+    insert into public.studio_members (studio_id, user_id, role) values (k_s, k_m, 'manager'), (k_s, k_c1, 'crew'), (k_s, k_c2, 'crew'), (k_s, k_c3, 'crew'), (k_s, k_c4, 'crew');
+    insert into public.team_members (studio_id, user_id, name, phone, role_title, member_type, day_rate) values (k_s, k_c1, 'Crew One', '+919800000001', 'Lead Candid', 'in_house', 5000) returning id into k_t1;
+    insert into public.team_members (studio_id, user_id, name, phone, role_title, member_type, day_rate) values (k_s, k_c2, 'Crew Two', '+919800000002', 'Videographer', 'in_house', 6000) returning id into k_t2;
+    insert into public.team_members (studio_id, user_id, name, phone, role_title, member_type, day_rate) values (k_s, k_c3, 'Crew Three', '+919800000003', 'Drone', 'in_house', 7000) returning id into k_t3;
+    insert into public.team_members (studio_id, name, phone, role_title, member_type, day_rate) values (k_s, 'Freelancer Four', '+919800000004', 'Assistant', 'freelancer', 800) returning id into k_tm;
+    insert into public.projects (studio_id, name) values (k_s, 'P1 Wedding') returning id into k_p1;
+    insert into public.projects (studio_id, name) values (k_s, 'P2 Deliverable Only') returning id into k_p2;
+    insert into public.projects (studio_id, name) values (k_s, 'P3 Nobody Of Ours') returning id into k_p3;
+    insert into public.projects (studio_id, name) values (k_s2, 'Other Studio Project') returning id into k_px;
+    insert into public.events (studio_id, project_id, name, date) values (k_s, k_p1, 'E1 Haldi', k_d) returning id into k_e1;
+    insert into public.events (studio_id, project_id, name, date) values (k_s, k_p3, 'E2 Sangeet', k_d) returning id into k_e2;
+    insert into public.events (studio_id, project_id, name, date) values (k_s, k_p2, 'E3 Reception', k_d + 1) returning id into k_e3;
+    insert into public.events (studio_id, project_id, name, date) values (k_s, k_p3, 'E4 Engagement', k_d) returning id into k_e4;
+    insert into public.events (studio_id, project_id, name, date) values (k_s2, k_px, 'EX Other', k_d) returning id into k_ex;
+    -- C1: E1 and E4 (same day: a clash). C2: E1 and E2 (same day: a clash). C3: E3 only.
+    insert into public.event_crew (studio_id, event_id, team_member_id, slot_label) values (k_s, k_e1, k_t1, 'Candid 1') returning id into k_ec1;
+    insert into public.event_crew (studio_id, event_id, team_member_id, slot_label) values (k_s, k_e4, k_t1, 'Candid 1');
+    insert into public.event_crew (studio_id, event_id, team_member_id, slot_label) values (k_s, k_e1, k_t2, 'Video 1') returning id into k_ec2;
+    insert into public.event_crew (studio_id, event_id, team_member_id, slot_label) values (k_s, k_e2, k_t2, 'Video 1');
+    insert into public.event_crew (studio_id, event_id, team_member_id, slot_label) values (k_s, k_e3, k_t3, 'Drone 1') returning id into k_ec3;
+    insert into public.event_crew_private (event_crew_id, studio_id, rate) values (k_ec1, k_s, 4000), (k_ec2, k_s, 4500);
+    insert into public.deliverables (studio_id, project_id, name, assigned_to) values (k_s, k_p2, 'Teaser for C1', k_t1);
+    insert into public.payments (studio_id, project_id, name, amount) values (k_s, k_p1, 'Advance', 50000);
+    insert into public.services (studio_id, name, input_type, price) values (k_s, 'Rls Drone', 'checkbox', 12345);
+    insert into public.deliverable_types (studio_id, name, price) values (k_s, 'Rls Album', 54321);
+
+    -- 27a. as crew C1: only OWN assignment rows; never a teammate's slot (event_crew)
+    k_txt := '';
+    perform set_config('request.jwt.claims', json_build_object('sub', k_c1, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    if (select count(*) from public.event_crew) <> 2 then k_txt := k_txt || 'own-count-' || (select count(*) from public.event_crew) || ' '; end if;
+    if exists (select 1 from public.event_crew where team_member_id is distinct from k_t1) then k_txt := k_txt || 'teammate-slot-visible '; end if;
+    if exists (select 1 from public.event_crew where id = k_ec2 or id = k_ec3) then k_txt := k_txt || 'foreign-slot-by-id '; end if;
+    reset role;
+    if k_txt = '' then v_out := v_out || 'PASS 27a  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 27a own slots: ' || k_txt || E'\n'; end if;
+
+    -- 27b. events: only the ones C1 is on; projects: those, plus the deliverable-linked project ROW (never its events)
+    k_txt := '';
+    set local role authenticated;
+    if (select string_agg(name, ',' order by name) from public.events) is distinct from 'E1 Haldi,E4 Engagement' then k_txt := k_txt || 'events-' || coalesce((select string_agg(name, ',' order by name) from public.events), 'none') || ' '; end if;
+    if (select string_agg(name, ',' order by name) from public.projects) is distinct from 'P1 Wedding,P2 Deliverable Only,P3 Nobody Of Ours' then k_txt := k_txt || 'projects-' || coalesce((select string_agg(name, ',' order by name) from public.projects), 'none') || ' '; end if;
+    if exists (select 1 from public.events where project_id = k_p2) then k_txt := k_txt || 'deliverable-project-events-visible '; end if;
+    if exists (select 1 from public.events where id in (k_e2, k_e3, k_ex)) then k_txt := k_txt || 'foreign-event-by-id '; end if;
+    if exists (select 1 from public.projects where id = k_px) then k_txt := k_txt || 'other-studio-project '; end if;
+    reset role;
+    if k_txt = '' then v_out := v_out || 'PASS 27b  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 27b events and projects: ' || k_txt || E'\n'; end if;
+
+    -- 27c. teammates: self and people on C1's own events only, names and role titles; phone and day rate are not selectable at all
+    k_txt := '';
+    set local role authenticated;
+    if (select string_agg(name, ',' order by name) from public.team_members) is distinct from 'Crew One,Crew Two' then k_txt := k_txt || 'members-' || coalesce((select string_agg(name, ',' order by name) from public.team_members), 'none') || ' '; end if;
+    if (select role_title from public.team_members where id = k_t2) is distinct from 'Videographer' then k_txt := k_txt || 'teammate-title '; end if;
+    begin perform phone from public.team_members; k_txt := k_txt || 'phone-readable '; exception when insufficient_privilege then null; end;
+    begin perform day_rate from public.team_members; k_txt := k_txt || 'rate-readable '; exception when insufficient_privilege then null; end;
+    reset role;
+    if k_txt = '' then v_out := v_out || 'PASS 27c  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 27c teammates: ' || k_txt || E'\n'; end if;
+
+    -- 27d. no money, no price lists, no tokens for crew
+    k_txt := '';
+    set local role authenticated;
+    if exists (select 1 from public.payments) then k_txt := k_txt || 'payments '; end if;
+    if exists (select 1 from public.event_crew_private) then k_txt := k_txt || 'slot-rates '; end if;
+    if exists (select 1 from public.project_private) then k_txt := k_txt || 'project-private '; end if;
+    if exists (select 1 from public.expenses) or exists (select 1 from public.crew_payouts) or exists (select 1 from public.payment_receipts) then k_txt := k_txt || 'expenses-payouts-receipts '; end if;
+    if exists (select 1 from public.quotes) or exists (select 1 from public.clients) or exists (select 1 from public.leads) then k_txt := k_txt || 'quotes-clients-leads '; end if;
+    if exists (select 1 from public.services) or exists (select 1 from public.deliverable_types) then k_txt := k_txt || 'price-lists '; end if;
+    if exists (select 1 from public.v_project_finance) then k_txt := k_txt || 'finance-view '; end if;
+    reset role;
+    if k_txt = '' then v_out := v_out || 'PASS 27d  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 27d money: ' || k_txt || E'\n'; end if;
+
+    -- 27e. clashes: a crew member sees only clashes between their OWN assignments, never another crew member's slot
+    k_txt := '';
+    set local role authenticated;
+    if (select count(*) from public.v_crew_clashes) < 1 then k_txt := k_txt || 'own-clash-missing '; end if;
+    if exists (select 1 from public.v_crew_clashes where team_member_id is distinct from k_t1) then k_txt := k_txt || 'other-members-clash '; end if;
+    if exists (select 1 from public.v_crew_clashes where event_id not in (k_e1, k_e4) or clashing_event_id not in (k_e1, k_e4)) then k_txt := k_txt || 'foreign-event-in-clash '; end if;
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', k_c2, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    if exists (select 1 from public.v_crew_clashes where team_member_id is distinct from k_t2) or (select count(*) from public.v_crew_clashes) < 1 then k_txt := k_txt || 'c2-clash-scope '; end if;
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', k_c3, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    if exists (select 1 from public.v_crew_clashes) then k_txt := k_txt || 'c3-sees-clash '; end if;
+    reset role;
+    if k_txt = '' then v_out := v_out || 'PASS 27e  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 27e clashes: ' || k_txt || E'\n'; end if;
+
+    -- 27f. members and emails: crew see only their own membership and profile; managers still see co-members
+    k_txt := '';
+    perform set_config('request.jwt.claims', json_build_object('sub', k_c1, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    if (select count(*) from public.studio_members) <> 1 then k_txt := k_txt || 'members-' || (select count(*) from public.studio_members) || ' '; end if;
+    if (select count(*) from public.profiles) <> 1 then k_txt := k_txt || 'profiles-' || (select count(*) from public.profiles) || ' '; end if;
+    if (select count(*) from public.studios where id = k_s) <> 1 then k_txt := k_txt || 'own-studio-lost '; end if;
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', k_m, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    if (select count(*) from public.studio_members where studio_id = k_s) <> 6 then k_txt := k_txt || 'manager-members-' || (select count(*) from public.studio_members where studio_id = k_s) || ' '; end if;
+    if (select count(*) from public.profiles where email like 'rpc-cr-%') <> 6 then k_txt := k_txt || 'manager-profiles-' || (select count(*) from public.profiles where email like 'rpc-cr-%') || ' '; end if;
+    reset role;
+    if k_txt = '' then v_out := v_out || 'PASS 27f  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 27f members and profiles: ' || k_txt || E'\n'; end if;
+
+    -- 27g. owner and manager still read everything in their studio and nothing in another; a crew login not linked to a team member reads nothing
+    k_txt := '';
+    foreach k_u in array array[k_o, k_m] loop
+      perform set_config('request.jwt.claims', json_build_object('sub', k_u, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      if (select count(*) from public.projects where studio_id = k_s) <> 3 then k_txt := k_txt || 'projects-' || (select count(*) from public.projects) || ' '; end if;
+      if (select count(*) from public.events where studio_id = k_s) <> 4 then k_txt := k_txt || 'events-' || (select count(*) from public.events) || ' '; end if;
+      if (select count(*) from public.event_crew where studio_id = k_s) <> 5 then k_txt := k_txt || 'slots-' || (select count(*) from public.event_crew) || ' '; end if;
+      if (select count(*) from public.team_members where studio_id = k_s) <> 4 then k_txt := k_txt || 'team-' || (select count(*) from public.team_members) || ' '; end if;
+      if (select count(*) from public.services where studio_id = k_s) < 1 or (select count(*) from public.deliverable_types where studio_id = k_s) < 1 then k_txt := k_txt || 'price-lists-lost '; end if;
+      if (select count(*) from public.payments where studio_id = k_s) <> 1 or (select count(*) from public.event_crew_private) <> 2 then k_txt := k_txt || 'money-lost '; end if;
+      if exists (select 1 from public.projects where studio_id = k_s2) or exists (select 1 from public.events where studio_id = k_s2) then k_txt := k_txt || 'other-studio '; end if;
+      reset role;
+    end loop;
+    perform set_config('request.jwt.claims', json_build_object('sub', k_x, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    if exists (select 1 from public.projects where studio_id = k_s) or exists (select 1 from public.events where studio_id = k_s) or exists (select 1 from public.event_crew where studio_id = k_s) or exists (select 1 from public.team_members where studio_id = k_s) then k_txt := k_txt || 'other-owner-sees-s1 '; end if;
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', k_c4, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    if exists (select 1 from public.projects) or exists (select 1 from public.events) or exists (select 1 from public.event_crew) or (select count(*) from public.team_members) <> 0 then k_txt := k_txt || 'unlinked-crew-reads '; end if;
+    reset role;
+    -- C3 (only E3 on P2): sees P2 via the event, E3, their slot and nobody else's
+    perform set_config('request.jwt.claims', json_build_object('sub', k_c3, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    if (select string_agg(name, ',') from public.events) is distinct from 'E3 Reception' or (select count(*) from public.event_crew) <> 1 or (select count(*) from public.team_members) <> 1 then k_txt := k_txt || 'c3-scope '; end if;
+    reset role;
+    if k_txt = '' then v_out := v_out || 'PASS 27g  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 27g owner, manager, other studio: ' || k_txt || E'\n'; end if;
+
+    -- 27h. storage: crew cannot write the studio's folder; owner and manager can; other studios cannot; the three helpers are hardened
+    k_txt := '';
+    perform set_config('request.jwt.claims', json_build_object('sub', k_c1, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    begin insert into storage.objects (bucket_id, name) values ('studio-assets', k_s::text || '/crew-logo.png'); k_txt := k_txt || 'crew-insert '; exception when insufficient_privilege then null; when others then k_txt := k_txt || 'crew-insert-code-' || sqlstate || ' '; end;
+    reset role;
+    insert into storage.objects (bucket_id, name) values ('studio-assets', k_s::text || '/existing.png');
+    set local role authenticated;
+    begin update storage.objects set name = k_s::text || '/hijack.png' where bucket_id = 'studio-assets' and name = k_s::text || '/existing.png'; get diagnostics k_n = row_count; if k_n > 0 then k_txt := k_txt || 'crew-update '; end if; exception when others then null; end;
+    begin delete from storage.objects where bucket_id = 'studio-assets' and name = k_s::text || '/existing.png'; get diagnostics k_n = row_count; if k_n > 0 then k_txt := k_txt || 'crew-delete '; end if; exception when others then null; end;
+    reset role;
+    foreach k_u in array array[k_o, k_m] loop
+      perform set_config('request.jwt.claims', json_build_object('sub', k_u, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      begin insert into storage.objects (bucket_id, name) values ('studio-assets', k_s::text || '/logo-' || left(k_u::text, 8) || '.png');
+      exception when others then k_txt := k_txt || 'manager-insert-' || sqlstate || ' '; end;
+      reset role;
+    end loop;
+    perform set_config('request.jwt.claims', json_build_object('sub', k_x, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    begin insert into storage.objects (bucket_id, name) values ('studio-assets', k_s::text || '/foreign.png'); k_txt := k_txt || 'other-studio-insert '; exception when insufficient_privilege then null; when others then k_txt := k_txt || 'other-code-' || sqlstate || ' '; end;
+    reset role;
+    if (select count(*) from storage.objects where bucket_id = 'studio-assets' and name like k_s::text || '/%') <> 3 then k_txt := k_txt || 'object-count-' || (select count(*) from storage.objects where bucket_id = 'studio-assets' and name like k_s::text || '/%') || ' '; end if;
+    if (select count(*) from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'studio_assets_write') <> 0 then k_txt := k_txt || 'old-policy-left '; end if;
+    -- helpers: security definer, empty search_path, authenticated only (not anon, not PUBLIC)
+    if (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('is_my_event', 'is_my_project', 'shares_event_with')
+          and p.prosecdef and 'search_path=""' = any (p.proconfig)
+          and has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute') and not has_function_privilege('public', p.oid, 'execute')) <> 3 then k_txt := k_txt || 'helper-hardening '; end if;
+    if k_txt = '' then v_out := v_out || 'PASS 27h  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 27h storage and helpers: ' || k_txt || E'\n'; end if;
+
+    delete from public.studios where id in (k_s, k_s2);
     reset role;
   end;
 

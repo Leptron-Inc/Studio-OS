@@ -52,3 +52,5 @@ next-env.d.ts
 /demo-shots/
 
 /test-results-flag-off/
+/test-results-demo/
+/.next-e2e/

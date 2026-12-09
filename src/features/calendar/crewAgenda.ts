@@ -15,9 +15,8 @@ import { todayIST } from "@/lib/dates";
  *   projects     : name                (filtered to active/completed)
  * No rates, payments, phones, client details, other crew, clashes or ids of other people.
  *
- * NOTE: today the database lets any studio member read all events and slots (members_all policy),
- * so this filter is the only thing limiting crew to their own rows. Restricting crew at RLS level
- * is a blocker before crew logins are enabled (CLAUDE.md Known gaps, Day 14 list).
+ * NOTE: since Day 14 step 4 RLS also limits crew to their own assignment rows, events and projects, so this
+ * query filter is a second layer, not the only one. Do not remove it.
  */
 export type AgendaItem = { slot_label: string; event: string; project: string; date: string; start_time: string | null; end_time: string | null; venue: string | null };
 

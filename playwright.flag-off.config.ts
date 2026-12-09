@@ -34,6 +34,6 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 180_000,
     // exactly the local test env; no AI variable of any kind
-    env: { ...env, AI_INTAKE_ENABLED: "", AI_INTAKE_MOCK: "" },
+    env: { ...env, AI_INTAKE_ENABLED: "", AI_INTAKE_MOCK: "", NEXT_DIST_DIR: ".next-e2e" },
   },
 });

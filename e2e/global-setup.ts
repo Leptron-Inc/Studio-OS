@@ -14,6 +14,12 @@ export default async function globalSetup() {
   const env = loadTestEnv(); // throws unless Supabase is local
   const admin = localAdmin();
   const run = Date.now().toString(36);
+  // Fresh rate-limit counters: a re-run within the hour must not trip the public pages' limits (local test database only).
+  for (const table of ["public_rate_limits", "enquiry_rate_limits", "portal_rate_limits"] as const) {
+    const cleared = await admin.from(table).delete().not("id", "is", null);
+    if (cleared.error) throw new Error(`clear ${table}: ${cleared.error.message}`);
+  }
+
   const email = `e2e-owner-${run}@example.test`;
   const password = `e2e-${run}-${Math.random().toString(36).slice(2)}`;
 

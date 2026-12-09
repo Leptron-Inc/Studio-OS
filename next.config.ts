@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // The Playwright servers set NEXT_DIST_DIR so they can run next to a `demo:dev` server (one .next folder = one dev server). Unset everywhere else.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   // cacheComponents (and partialPrefetching, which depends on it) are off:
   // pages are dynamic by default. See CLAUDE.md.
   // react-pdf ships its own fontkit/yoga builds; load them from node_modules at runtime.
