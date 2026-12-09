@@ -2,13 +2,16 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { EnquiryForm } from "@/features/enquiry-form/components/EnquiryForm";
 import { StudioHeader } from "@/features/enquiry-form/components/StudioHeader";
+import { RateLimitedNotice } from "@/components/app/RateLimitedNotice";
 import { getPublicStudio } from "@/features/enquiry-form/queries";
 
 export async function generateMetadata({ params }: PageProps<"/e/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const studio = await getPublicStudio(slug);
+  const lookup = await getPublicStudio(slug);
+  if (lookup.kind === "limited") return { title: { absolute: "Wedding enquiry" }, robots: { index: false, follow: false } };
   // notFound() in the page adds the noindex tag
-  if (!studio) return { title: "Enquiry form not found" };
+  if (lookup.kind === "missing") return { title: "Enquiry form not found" };
+  const studio = lookup.studio;
   const title = `${studio.name}: wedding enquiry`;
   const description = `Tell ${studio.name} about your wedding. They'll reply on WhatsApp.`;
   return {
@@ -25,8 +28,10 @@ export async function generateMetadata({ params }: PageProps<"/e/[slug]">): Prom
  */
 export default async function EnquiryPage({ params }: PageProps<"/e/[slug]">) {
   const { slug } = await params;
-  const studio = await getPublicStudio(slug);
-  if (!studio) notFound();
+  const lookup = await getPublicStudio(slug);
+  if (lookup.kind === "missing") notFound();
+  if (lookup.kind === "limited") return <RateLimitedNotice />;
+  const studio = lookup.studio;
 
   return (
     <main className="mx-auto w-full max-w-md px-4 py-8 sm:py-14">

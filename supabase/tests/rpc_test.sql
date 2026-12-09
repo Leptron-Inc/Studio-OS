@@ -60,7 +60,7 @@ begin
   select string_agg(c.relname, ', ') into v_txt
   from pg_class c join pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public' and c.relkind in ('r','v') and not has_any_column_privilege('authenticated', c.oid, 'SELECT')  -- team_members is column-level since day 7
-    and c.relname <> all (array['enquiry_rate_limits', 'portal_rate_limits']);  -- internal: only security-definer RPCs touch them
+    and c.relname <> all (array['enquiry_rate_limits', 'portal_rate_limits', 'public_rate_limits']);  -- internal: only security-definer RPCs touch them
   if v_txt is null then v_out := v_out || 'PASS 0c  ';
   else v_fail := v_fail + 1; v_out := v_out || E'FAIL 0c authenticated lacks SELECT on: ' || v_txt || E'\n'; end if;
 
@@ -295,8 +295,8 @@ begin
 
   -- ---------- 9. anon: public enquiry form ---------------------------
   reset role;
-  perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
-  set local role anon;
+  perform set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true);
+  set local role service_role;
 
   begin
     if (public.get_public_studio(' RPC-TEST-STUDIO-ZZ ') ->> 'name') = 'RPC Test'
@@ -332,6 +332,8 @@ begin
   exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 9d per-key limit: ' || sqlerrm || E'\n';
   end;
 
+  reset role;
+  set local role anon;  -- the public form's functions are server-only now; anon itself still can't read tables or run studio functions
   begin
     perform count(*) from public.leads;
     v_fail := v_fail + 1; v_out := v_out || E'FAIL 9e anon read leads\n';
@@ -346,7 +348,7 @@ begin
   -- per-studio cap (30/hour), which direct callers with made-up keys can't get around
   reset role;
   insert into public.enquiry_rate_limits (studio_id) select v_studio from generate_series(1, 30);
-  set local role anon;
+  set local role service_role;
   begin
     v_txt := public.submit_enquiry('rpc-test-studio-zz', 'Fresh', '+919811100000', null, null, null, null, 'key-b');
     if v_txt = 'rate_limited' then v_out := v_out || 'PASS 9f  ';
@@ -709,6 +711,9 @@ begin
     if public.get_public_quote((select public_token from public.quotes where id = v_draft)) is null then null; end if;
     v_fail := v_fail + 1; v_out := v_out || E'FAIL 14a anon read quotes table\n';
   exception when insufficient_privilege then
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true);
+    set local role service_role;
     if public.get_public_quote('zz') is null and public.get_public_quote(repeat('0', 32)) is null
        and public.get_public_quote(null) is null then v_out := v_out || 'PASS 14a  ';
     else v_fail := v_fail + 1; v_out := v_out || E'FAIL 14a bad token returned data\n'; end if;
@@ -717,7 +722,7 @@ begin
   -- draft token: read it as postgres, then call as anon
   reset role;
   select public_token into v_txt from public.quotes where id = v_draft;
-  set local role anon;
+  set local role service_role;
   begin
     if public.get_public_quote(v_txt) is null then v_out := v_out || 'PASS 14b  ';
     else v_fail := v_fail + 1; v_out := v_out || E'FAIL 14b draft visible on the public link\n'; end if;
@@ -754,7 +759,7 @@ begin
   begin
     reset role;
     select public_token into v_txt from public.quotes where id = v_q2;  -- 11j: override 50000
-    set local role anon;
+    set local role service_role;
     v_js := public.get_public_quote(v_txt);
     if (v_js #>> '{quote,package_price}') = 'true' and (v_js -> 'quote' -> 'breakdown') = 'null'::jsonb
        and (v_js #>> '{quote,total}') = '50000.00' then v_out := v_out || 'PASS 14d  ';
@@ -767,14 +772,14 @@ begin
     reset role;
     v_txt := (select (viewed_at is null)::text from public.quotes where id = v_quote);
     select public_token into v_tok3 from public.quotes where id = v_q5;
-    set local role anon;
+    set local role service_role;
     perform public.mark_quote_viewed(v_tok);
     perform public.mark_quote_viewed(v_tok);
     reset role;
     perform public.mark_quote_viewed((select public_token from public.quotes where id = v_draft));
     v_txt := v_txt || '/' || (select (viewed_at is not null)::text from public.quotes where id = v_quote)
                    || '/' || (select (viewed_at is null)::text from public.quotes where id = v_draft);
-    set local role anon;
+    set local role service_role;
     if v_txt = 'true/true/true' then v_out := v_out || 'PASS 14e  ';
     else v_fail := v_fail + 1; v_out := v_out || E'FAIL 14e viewed: ' || v_txt || E'\n'; end if;
   exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 14e viewed: ' || sqlerrm || E'\n';
@@ -817,7 +822,7 @@ begin
     reset role;
     v_txt := v_txt || '|' || (select accepted_via from public.quotes where id = v_quote)
                    || '|' || (select status from public.leads where id = v_asha);
-    set local role anon;
+    set local role service_role;
     if v_txt = 'changes_requested:Can we add a drone?|39329.00|true|accepted:Asha Rao|39329.00:due|none|client|won' then
       v_out := v_out || 'PASS 14h  ';
     else v_fail := v_fail + 1; v_out := v_out || E'FAIL 14h changes then accept: ' || v_txt || E'\n'; end if;
@@ -855,12 +860,12 @@ begin
   exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 14j expiry boundary: ' || sqlerrm || E'\n';
   end;
 
-  -- privileges: anon can call the four public RPCs and nothing studio-side
+  -- privileges: since Day 14 step 3 the four public quote RPCs are server-only (service_role); anon and authenticated can call none of them, nor anything studio-side
   reset role;
   select string_agg(f, ', ') into v_txt from (
     select f from unnest(array['public.get_public_quote(text)', 'public.mark_quote_viewed(text)',
       'public.accept_quote(text,text,numeric)', 'public.request_quote_changes(text,text)']) f
-     where not has_function_privilege('anon', f, 'EXECUTE')
+     where not has_function_privilege('service_role', f, 'EXECUTE') or has_function_privilege('anon', f, 'EXECUTE') or has_function_privilege('authenticated', f, 'EXECUTE')
     union all
     select f || ' (anon!)' from unnest(array['public.save_quote(uuid,jsonb,jsonb,jsonb)', 'public.send_quote(uuid)',
       'public.convert_quote_to_project(uuid)', 'public._convert_quote(uuid)']) f
@@ -1013,7 +1018,7 @@ begin
        where p.pronamespace = 'public'::regnamespace and p.prosrc ilike '%portal_token%'
          and has_function_privilege('authenticated', p.oid, 'EXECUTE'));
     v_txt := v_txt || format(' | quotes=%s private=%s', (select count(*) from public.quotes), (select count(*) from public.project_private));
-    if v_txt = 'project_private.portal_enabled,project_private.portal_token,project_private.portal_token_rotated_at | rpcs=accept_quote,get_public_quote,rotate_portal_token | quotes=0 private=0' then
+    if v_txt = 'project_private.portal_enabled,project_private.portal_token,project_private.portal_token_rotated_at | rpcs=rotate_portal_token | quotes=0 private=0' then
       v_out := v_out || 'PASS 15e  ';
     else v_fail := v_fail + 1; v_out := v_out || E'FAIL 15e crew portal_token: ' || v_txt || E'\n'; end if;
   exception when others then v_fail := v_fail + 1; v_out := v_out || E'FAIL 15e crew portal_token: ' || sqlerrm || E'\n';
@@ -1023,8 +1028,8 @@ begin
   reset role;
   select id into v_p4 from public.projects where quote_id = v_quote;
   select portal_token into v_tok2 from public.project_private where project_id = v_p4;
-  perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
-  set local role anon;
+  perform set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true);
+  set local role service_role;
   begin
     v_js := public.get_public_quote(v_tok);
     v_txt := format('quote_token_ok=%s', (v_js ->> 'portal_token') = v_tok2);
@@ -1048,12 +1053,12 @@ begin
   v_txt := '';
   if v_p4 is not null and exists (select 1 from public.project_private where project_id = v_p4) then
     select portal_token into v_tok3 from public.project_private where project_id = v_p4;
-    perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
-    set local role anon;
+    perform set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true);
+    set local role service_role;
     if (public.get_public_quote(v_tok) ->> 'portal_token') is distinct from v_tok3 then v_txt := v_txt || 'link-missing '; end if;
     reset role;
     update public.project_private set portal_enabled = false where project_id = v_p4;
-    set local role anon;
+    set local role service_role;
     if (public.get_public_quote(v_tok) ->> 'portal_token') is not null then v_txt := v_txt || 'link-shown-when-disabled '; end if;
     reset role;
     update public.project_private set portal_enabled = true where project_id = v_p4;
@@ -2454,7 +2459,7 @@ begin
     select public_token into d_tok from public.quotes where studio_id = d_s2;
     select public_token into d_t from public.quotes where id = d_q3;
     select portal_token into d_ptok from public.project_private where project_id = d_proj;
-    set local role anon;
+    set local role service_role;
     if public.get_public_quote(d_tok) is not null then d_txt := d_txt || 'demo-quote-link '; end if;
     if public.get_public_quote(d_t) is null then d_txt := d_txt || 'real-quote-link-broken '; end if;
     reset role;
@@ -2977,6 +2982,120 @@ begin
     if d_txt = '' then v_out := v_out || 'PASS 25e  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 25e crew: ' || d_txt || E'\n'; end if;
 
     delete from public.studios where id = d_s;
+    reset role;
+  end;
+
+  -- ---------- 26. Day 14 step 3: the six public functions are server-only, behind _public_allow ----------
+  declare
+    g_own uuid := gen_random_uuid(); g_s uuid; g_txt text; g_i int; g_n int; g_ok boolean; g_k record; g_f text;
+  begin
+    reset role;
+    insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at) values
+      (g_own, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'rpc-pub-own@example.invalid', '{"full_name":"Public Gate Owner"}', now(), now());
+    perform set_config('request.jwt.claims', json_build_object('sub', g_own, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    g_s := public.create_studio('Public Gate Test', 'rpc-pub-zz-a', '+919820012345', 'Jaipur');
+    reset role;
+
+    -- 26a. anon and authenticated cannot execute any of the six (privilege AND a real call), service_role can; the gate is service_role only
+    g_txt := '';
+    for g_k in select p.oid, p.oid::regprocedure::text sig from pg_proc p where p.pronamespace = 'public'::regnamespace
+               and p.proname in ('get_public_studio','submit_enquiry','get_public_quote','mark_quote_viewed','accept_quote','request_quote_changes','_public_allow') loop
+      if has_function_privilege('anon', g_k.oid, 'execute') or has_function_privilege('authenticated', g_k.oid, 'execute') then g_txt := g_txt || 'priv-' || g_k.sig || ' '; end if;
+      if not has_function_privilege('service_role', g_k.oid, 'execute') then g_txt := g_txt || 'svc-lost-' || g_k.sig || ' '; end if;
+    end loop;
+    if (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace
+          and p.proname in ('get_public_studio','submit_enquiry','get_public_quote','mark_quote_viewed','accept_quote','request_quote_changes','_public_allow')) <> 7 then g_txt := g_txt || 'overload-count '; end if;
+    foreach g_f in array array['anon', 'authenticated'] loop
+      perform set_config('request.jwt.claims', json_build_object('sub', g_own, 'role', g_f)::text, true);
+      execute 'set local role ' || g_f;
+      begin perform public.get_public_studio('rpc-pub-zz-a'); g_txt := g_txt || g_f || '-studio '; exception when insufficient_privilege then null; when others then g_txt := g_txt || g_f || '-studio-code '; end;
+      begin perform public.get_public_quote('x'); g_txt := g_txt || g_f || '-quote '; exception when insufficient_privilege then null; when others then g_txt := g_txt || g_f || '-quote-code '; end;
+      begin perform public.mark_quote_viewed('x'); g_txt := g_txt || g_f || '-viewed '; exception when insufficient_privilege then null; when others then g_txt := g_txt || g_f || '-viewed-code '; end;
+      begin perform public.accept_quote('x', 'y', 1); g_txt := g_txt || g_f || '-accept '; exception when insufficient_privilege then null; when others then g_txt := g_txt || g_f || '-accept-code '; end;
+      begin perform public.request_quote_changes('x', 'y'); g_txt := g_txt || g_f || '-changes '; exception when insufficient_privilege then null; when others then g_txt := g_txt || g_f || '-changes-code '; end;
+      begin perform public.submit_enquiry('rpc-pub-zz-a', 'A', '+919820011111', null, null, null, null, 'forged-key'); g_txt := g_txt || g_f || '-enquiry '; exception when insufficient_privilege then null; when others then g_txt := g_txt || g_f || '-enquiry-code '; end;
+      begin perform public._public_allow('quote_read', 'x', 'y'); g_txt := g_txt || g_f || '-gate '; exception when insufficient_privilege then null; when others then g_txt := g_txt || g_f || '-gate-code '; end;
+      reset role;
+    end loop;
+    if g_txt = '' then v_out := v_out || 'PASS 26a  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 26a execute: ' || g_txt || E'\n'; end if;
+
+    -- 26b. the table: RLS on, no policy, nothing for anon/authenticated, everything for service_role
+    g_txt := '';
+    if not (select relrowsecurity from pg_class where oid = 'public.public_rate_limits'::regclass) then g_txt := g_txt || 'rls-off '; end if;
+    if exists (select 1 from pg_policy where polrelid = 'public.public_rate_limits'::regclass) then g_txt := g_txt || 'policy '; end if;
+    if has_table_privilege('anon', 'public.public_rate_limits', 'SELECT,INSERT,UPDATE,DELETE') or has_table_privilege('authenticated', 'public.public_rate_limits', 'SELECT,INSERT,UPDATE,DELETE')
+       or has_any_column_privilege('anon', 'public.public_rate_limits', 'SELECT,INSERT,UPDATE') or has_any_column_privilege('authenticated', 'public.public_rate_limits', 'SELECT,INSERT,UPDATE') then g_txt := g_txt || 'grant '; end if;
+    if not has_table_privilege('service_role', 'public.public_rate_limits', 'SELECT,INSERT,UPDATE,DELETE') then g_txt := g_txt || 'svc '; end if;
+    if g_txt = '' then v_out := v_out || 'PASS 26b  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 26b table: ' || g_txt || E'\n'; end if;
+
+    -- 26c. per-key limits trip exactly at the number (different subjects, one key); refused calls are not logged
+    g_txt := '';
+    set local role service_role;
+    for g_k in select * from (values ('studio_read', 120), ('enquiry_submit', 10), ('quote_read', 300), ('quote_viewed', 60), ('quote_accept', 10), ('quote_changes', 5)) t(kind, n) loop
+      g_n := 0;
+      for g_i in 1 .. g_k.n + 3 loop
+        if public._public_allow(g_k.kind, 'subj-' || g_k.kind || '-' || g_i, 'key-' || g_k.kind) then g_n := g_n + 1; end if;
+      end loop;
+      if g_n <> g_k.n then g_txt := g_txt || g_k.kind || '-key-allowed-' || g_n || '-of-' || g_k.n || ' '; end if;
+      if public._public_allow(g_k.kind, 'subj-' || g_k.kind || '-other', 'other-key-' || g_k.kind) is not true then g_txt := g_txt || g_k.kind || '-other-key-blocked '; end if;
+    end loop;
+    reset role;
+    if (select count(*) from public.public_rate_limits where key_hash = 'key-quote_accept') <> 10 then g_txt := g_txt || 'refused-were-logged '; end if;
+    if g_txt = '' then v_out := v_out || 'PASS 26c  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 26c per-key: ' || g_txt || E'\n'; end if;
+
+    -- 26d. per-subject (token / slug) limits trip at the number across different keys: one bad actor can't hide behind many IPs
+    g_txt := '';
+    set local role service_role;
+    for g_k in select * from (values ('studio_read', 1200), ('enquiry_submit', 60), ('quote_read', 600), ('quote_viewed', 120), ('quote_accept', 10), ('quote_changes', 10)) t(kind, n) loop
+      g_n := 0;
+      for g_i in 1 .. g_k.n + 3 loop
+        if public._public_allow(g_k.kind, 'shared-token-' || g_k.kind, 'sk-' || g_k.kind || '-' || g_i) then g_n := g_n + 1; end if;
+      end loop;
+      if g_n <> g_k.n then g_txt := g_txt || g_k.kind || '-subject-allowed-' || g_n || '-of-' || g_k.n || ' '; end if;
+      if public._public_allow(g_k.kind, 'another-token-' || g_k.kind, 'sk-fresh-' || g_k.kind) is not true then g_txt := g_txt || g_k.kind || '-other-subject-blocked '; end if;
+    end loop;
+    reset role;
+    if g_txt = '' then v_out := v_out || 'PASS 26d  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 26d per-subject: ' || g_txt || E'\n'; end if;
+
+    -- 26e. no key (IP header or secret missing): shared "unknown" bucket at 4x the per-key number; per-subject limit still applies;
+    --      a normal keyed visitor is not affected by the unknown bucket being full
+    g_txt := '';
+    set local role service_role;
+    g_n := 0;
+    for g_i in 1 .. 30 loop
+      if public._public_allow('quote_changes', 'u-subj-' || g_i, null) then g_n := g_n + 1; end if;
+    end loop;
+    if g_n <> 20 then g_txt := g_txt || 'unknown-allowed-' || g_n || '-of-20 '; end if;
+    if public._public_allow('quote_changes', 'u-subj-keyed', 'a-normal-visitor') is not true then g_txt := g_txt || 'keyed-blocked-by-unknown '; end if;
+    g_n := 0;
+    for g_i in 1 .. 15 loop
+      if public._public_allow('quote_accept', 'u-same-token', '') then g_n := g_n + 1; end if;
+    end loop;
+    if g_n <> 10 then g_txt := g_txt || 'unknown-subject-limit-' || g_n || ' '; end if;
+    begin perform public._public_allow('not_a_kind', 'x', 'y'); g_txt := g_txt || 'bad-kind-allowed '; exception when others then null; end;
+    reset role;
+    if g_txt = '' then v_out := v_out || 'PASS 26e  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 26e unknown bucket: ' || g_txt || E'\n'; end if;
+
+    -- 26f. raw tokens and slugs are never stored; only their sha256
+    g_txt := '';
+    if exists (select 1 from public.public_rate_limits where token_hash like 'shared-token-%' or token_hash like 'subj-%' or token_hash like 'u-subj-%') then g_txt := g_txt || 'raw-subject-stored '; end if;
+    if not exists (select 1 from public.public_rate_limits where token_hash = encode(sha256(convert_to('shared-token-quote_accept', 'utf8')), 'hex')) then g_txt := g_txt || 'hash-missing '; end if;
+    if g_txt = '' then v_out := v_out || 'PASS 26f  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 26f hashes: ' || g_txt || E'\n'; end if;
+
+    -- 26g. the functions themselves are unchanged for the server: service_role still gets the same answers
+    g_txt := '';
+    set local role service_role;
+    if (public.get_public_studio('rpc-pub-zz-a') ->> 'name') is distinct from 'Public Gate Test' then g_txt := g_txt || 'studio-payload '; end if;
+    if public.get_public_studio('rpc-pub-zz-nope') is not null then g_txt := g_txt || 'studio-missing-not-null '; end if;
+    if public.get_public_quote('no-such-token-xxxxxxxxxxxxxxxxxxxx') is not null then g_txt := g_txt || 'quote-missing-not-null '; end if;
+    begin perform public.accept_quote('no-such-token-xxxxxxxxxxxxxxxxxxxx', 'A B', 1); g_txt := g_txt || 'accept-unknown-ok '; exception when others then if sqlerrm <> 'quote is not open for acceptance' then g_txt := g_txt || 'accept-msg-' || sqlerrm || ' '; end if; end;
+    if public.submit_enquiry('rpc-pub-zz-a', 'Gate Lead', '+919820011112', null, null, null, null, 'svc-key-1') <> 'ok' then g_txt := g_txt || 'enquiry-not-ok '; end if;
+    reset role;
+    if not exists (select 1 from public.leads where studio_id = g_s and name = 'Gate Lead') then g_txt := g_txt || 'lead-missing '; end if;
+    if g_txt = '' then v_out := v_out || 'PASS 26g  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 26g service_role behaviour: ' || g_txt || E'\n'; end if;
+
+    delete from public.studios where id = g_s;
     reset role;
   end;
 

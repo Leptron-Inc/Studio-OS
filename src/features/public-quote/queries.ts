@@ -1,20 +1,23 @@
 import "server-only";
 import { cache } from "react";
-import { createPublicClient } from "@/lib/supabase/public";
+import { rpcGetPublicQuote } from "@/lib/supabase/publicRpc";
 import { publicQuoteSchema, TOKEN_PATTERN, type PublicQuote } from "./schemas";
 
+export type QuoteLookup = { kind: "ok"; data: PublicQuote } | { kind: "missing" } | { kind: "limited" };
+
 /**
- * The quote behind /q/[token], via get_public_quote() only (anon, no cookies).
- * Null for unknown tokens and drafts. Read-only: viewed_at is set by the page's
+ * The quote behind /q/[token], via get_public_quote() through the server-only wrapper (rate limited).
+ * Missing for unknown tokens and drafts. Read-only: viewed_at is set by the page's
  * JavaScript (mark_quote_viewed), so link-preview bots don't count as a view.
- * Cached per request (metadata + page).
+ * Cached per request (metadata + page), so one page load is one rate-limit slot.
  */
-export const getPublicQuote = cache(async (token: string): Promise<PublicQuote | null> => {
-  if (!TOKEN_PATTERN.test(token)) return null;
-  const { data, error } = await createPublicClient().rpc("get_public_quote", { p_token: token });
-  if (error) throw new Error(`get_public_quote failed: ${error.message}`);
-  if (!data) return null;
-  const parsed = publicQuoteSchema.safeParse(data);
+export const getPublicQuote = cache(async (token: string): Promise<QuoteLookup> => {
+  if (!TOKEN_PATTERN.test(token)) return { kind: "missing" };
+  const res = await rpcGetPublicQuote(token);
+  if (res.status === "limited") return { kind: "limited" };
+  if (res.status === "error") throw new Error(`get_public_quote failed: ${res.message}`);
+  if (!res.data) return { kind: "missing" };
+  const parsed = publicQuoteSchema.safeParse(res.data);
   if (!parsed.success) throw new Error(`get_public_quote returned an unexpected shape: ${parsed.error.message}`);
-  return parsed.data;
+  return { kind: "ok", data: parsed.data };
 });

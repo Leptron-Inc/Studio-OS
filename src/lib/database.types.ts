@@ -745,6 +745,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"public_rate_limits": {
+                  Row: {
+                    "created_at": string,"id": number,"key_hash": string,"kind": string,"token_hash": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: never,"key_hash": string,"kind": string,"token_hash": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: never,"key_hash"?: string,"kind"?: string,"token_hash"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"quote_events": {
                   Row: {
                     "city": string | null,"date": string | null,"end_time": string | null,"id": string,"name": string,"quote_id": string,"sort_order": number,"start_time": string | null,"studio_id": string,"venue": string | null
@@ -966,6 +980,9 @@ isOneToOne: false
                            },
 "_portal_allow":
 { Args: { "p_key": string,"p_kind": string,"p_token": string }; Returns: boolean
+                           },
+"_public_allow":
+{ Args: { "p_key": string,"p_kind": string,"p_subject": string }; Returns: boolean
                            },
 "accept_quote":
 { Args: { "p_expected_total": number,"p_name": string,"p_token": string }; Returns: Json

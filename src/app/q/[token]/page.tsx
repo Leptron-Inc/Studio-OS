@@ -12,13 +12,17 @@ import { QuoteHero } from "@/features/public-quote/components/QuoteHero";
 import { StateNotice } from "@/features/public-quote/components/StateNotice";
 import { coupleName } from "@/features/public-quote/format";
 import { getPublicQuote } from "@/features/public-quote/queries";
+import { RateLimitedNotice } from "@/components/app/RateLimitedNotice";
 import { upiLink } from "@/lib/upi";
 import { paymentScreenshotToStudio, quoteQuestionToStudio } from "@/lib/whatsapp";
 
 export async function generateMetadata({ params }: PageProps<"/q/[token]">): Promise<Metadata> {
   const { token } = await params;
-  const data = await getPublicQuote(token);
-  if (!data) return { title: { absolute: "Quote not found" } };
+  const lookup = await getPublicQuote(token);
+  // Over a rate limit (e.g. a link-preview fetcher on a shared IP): a generic, unindexed title, never "not found"
+  if (lookup.kind === "limited") return { title: { absolute: "Your wedding quote" }, robots: { index: false, follow: false } };
+  if (lookup.kind === "missing") return { title: { absolute: "Quote not found" } };
+  const data = lookup.data;
   // No couple names or prices in link previews.
   const title = `Your wedding quote from ${data.studio.name}`;
   const description = `${data.studio.name} has prepared a quote for your wedding. View it, accept and book in a few taps.`;
@@ -30,15 +34,17 @@ export async function generateMetadata({ params }: PageProps<"/q/[token]">): Pro
 }
 
 /**
- * Public quote link. Data only through get_public_quote() with the anon client.
+ * Public quote link. Data only through get_public_quote() via the server-only, rate-limited wrapper.
  * Mobile-first (375px): one column, sticky actions at the bottom.
  */
 export default async function PublicQuotePage({ params, searchParams }: PageProps<"/q/[token]">) {
   const { token } = await params;
   // ?preview=1 from the studio's "Open client view": doesn't count as the couple viewing it
   const preview = (await searchParams).preview === "1";
-  const data = await getPublicQuote(token);
-  if (!data) notFound();
+  const lookup = await getPublicQuote(token);
+  if (lookup.kind === "missing") notFound();
+  if (lookup.kind === "limited") return <RateLimitedNotice />;
+  const data = lookup.data;
 
   const { quote, studio, advance } = data;
   const accepted = quote.status === "accepted";

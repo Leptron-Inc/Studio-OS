@@ -77,9 +77,7 @@ select * from (
          'PUBLIC can execute (acl is ' || coalesce(proacl::text, 'null = default') || '); ' || case when prosecdef then 'security definer' else 'not security definer' end
     from fn where has_function_privilege('public', oid, 'EXECUTE')
   union all
-  select 'function-anon-execute', case when proname in ('submit_enquiry', 'get_public_studio', 'get_public_quote', 'mark_quote_viewed', 'accept_quote', 'request_quote_changes') then 'INFO' else 'FAIL' end,
-         sig, case when proname in ('submit_enquiry', 'get_public_studio', 'get_public_quote', 'mark_quote_viewed', 'accept_quote', 'request_quote_changes')
-                   then 'allowed: anon-callable public RPC (Day 14 step 3 moves it behind a server-only wrapper)' else 'anon can execute' end
+  select 'function-anon-execute', 'FAIL', sig, 'anon can execute (no function may be anon-callable since Day 14 step 3; the six public ones are server-only)'
     from fn where has_function_privilege('anon', oid, 'EXECUTE') and not has_function_privilege('public', oid, 'EXECUTE')
   union all
   select 'function-authenticated-execute', 'INFO', sig, case when prosecdef then 'security definer' else 'invoker' end

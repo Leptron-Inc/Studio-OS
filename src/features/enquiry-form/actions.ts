@@ -1,12 +1,10 @@
 "use server";
 
-import { headers } from "next/headers";
 import { z } from "zod";
-import { createPublicClient } from "@/lib/supabase/public";
+import { rpcSubmitEnquiry } from "@/lib/supabase/publicRpc";
 import { toE164 } from "@/lib/phone";
 import { SLUG_PATTERN } from "@/lib/slug";
 import { firstIssue, type ActionResultWith } from "@/features/studio/auth";
-import { rateLimitKey } from "./clientKey";
 import { enquirySchema, type EnquiryInput, type EnquiryOutcome } from "./schemas";
 
 /** Faster than this from form shown to submit = a bot. */
@@ -14,7 +12,7 @@ const MIN_FILL_MS = 2000;
 
 /**
  * Public, no login: anyone can call this. Talks to the database only through
- * the submit_enquiry RPC as `anon`. Bots caught by the honeypot or the timing
+ * the server-only, rate-limited submit_enquiry wrapper. Bots caught by the honeypot or the timing
  * check get a normal-looking success and nothing is saved or counted.
  */
 export async function submitEnquiry(
@@ -32,27 +30,29 @@ export async function submitEnquiry(
     return { ok: true, data: { outcome: "sent" } };
   }
 
-  const { data, error } = await createPublicClient().rpc("submit_enquiry", {
-    p_slug: slug,
-    p_name: v.name,
-    p_phone: toE164(v.phone) ?? v.phone,
-    p_email: v.email || undefined,
-    p_wedding_date: v.wedding_date || undefined,
-    p_city: v.city || undefined,
-    p_message: v.message || undefined,
-    p_client_key: rateLimitKey(await headers()) ?? undefined,
+  const res = await rpcSubmitEnquiry({
+    slug,
+    name: v.name,
+    phone: toE164(v.phone) ?? v.phone,
+    email: v.email || undefined,
+    weddingDate: v.wedding_date || undefined,
+    city: v.city || undefined,
+    message: v.message || undefined,
   });
 
-  if (error) {
-    if (error.message === "invalid phone") {
+  // Over the per-IP / per-studio limit: the same friendly "try again later" outcome as before
+  if (res.status === "limited") return { ok: true, data: { outcome: "rate_limited" } };
+  if (res.status === "error") {
+    if (res.message === "invalid phone") {
       return { ok: false, error: "Please enter a valid mobile number", field: "phone" };
     }
-    if (error.message === "studio not found") {
+    if (res.message === "studio not found") {
       return { ok: false, error: "This enquiry form doesn't exist any more." };
     }
-    console.error("submit_enquiry failed", error.code, error.message);
+    console.error("submit_enquiry failed", res.message);
     return { ok: false, error: "Something went wrong. Please try again, or message the studio on WhatsApp." };
   }
+  const data = res.data;
 
   return { ok: true, data: { outcome: data === "rate_limited" ? "rate_limited" : "sent" } };
 }
