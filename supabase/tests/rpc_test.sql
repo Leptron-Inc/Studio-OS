@@ -2898,6 +2898,88 @@ begin
     reset role;
   end;
 
+  -- ---------- 25. Day 14: is_demo is not writable by authenticated (column-level grants) ---------------
+  declare
+    d_own uuid := gen_random_uuid(); d_crew uuid := gen_random_uuid();
+    d_s uuid; d_txt text; d_t text; d_lead uuid; d_client uuid;
+  begin
+    reset role;
+    insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at) values
+      (d_own,  '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'rpc-dm-own@example.invalid',  '{"full_name":"Demo Grant Owner"}', now(), now()),
+      (d_crew, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'rpc-dm-crew@example.invalid', '{"full_name":"Demo Grant Crew"}',  now(), now());
+    perform set_config('request.jwt.claims', json_build_object('sub', d_own, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    d_s := public.create_studio('Demo Grant Test', 'rpc-dm-zz-a', '+919820012345', 'Jaipur');
+    reset role;
+    insert into public.studio_members (studio_id, user_id, role) values (d_s, d_crew, 'crew');
+
+    -- 25a. no authenticated or anon write privilege on is_demo, on all five demo tables (privilege, not trigger)
+    d_txt := '';
+    foreach d_t in array array['leads', 'clients', 'quotes', 'projects', 'team_members'] loop
+      if has_column_privilege('authenticated', ('public.' || d_t)::regclass, 'is_demo', 'INSERT') then d_txt := d_txt || d_t || '-insert '; end if;
+      if has_column_privilege('authenticated', ('public.' || d_t)::regclass, 'is_demo', 'UPDATE') then d_txt := d_txt || d_t || '-update '; end if;
+      if has_column_privilege('anon', ('public.' || d_t)::regclass, 'is_demo', 'INSERT') or has_column_privilege('anon', ('public.' || d_t)::regclass, 'is_demo', 'UPDATE')
+         or has_column_privilege('anon', ('public.' || d_t)::regclass, 'is_demo', 'SELECT') then d_txt := d_txt || d_t || '-anon '; end if;
+    end loop;
+    if has_table_privilege('authenticated', 'public.leads', 'INSERT') or has_table_privilege('authenticated', 'public.leads', 'UPDATE')
+       or has_table_privilege('authenticated', 'public.clients', 'INSERT') or has_table_privilege('authenticated', 'public.clients', 'UPDATE') then d_txt := d_txt || 'table-level-write-left '; end if;
+    if d_txt = '' then v_out := v_out || 'PASS 25a  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 25a is_demo privileges: ' || d_txt || E'\n'; end if;
+
+    -- 25b. every other column the app writes is still writable (nothing else was lost), and nothing is writable that was not before
+    d_txt := '';
+    if exists (select 1 from unnest(array['name','partner_name','phone','email','city','wedding_date','budget','source','status','events_note','raw_message','notes','lost_reason','follow_up_on','client_id','studio_id'])
+                 c where not has_column_privilege('authenticated', 'public.leads'::regclass, c, 'INSERT') or not has_column_privilege('authenticated', 'public.leads'::regclass, c, 'UPDATE')) then d_txt := d_txt || 'leads-column-lost '; end if;
+    if exists (select 1 from unnest(array['name','partner_name','phone','email','city','notes','studio_id'])
+                 c where not has_column_privilege('authenticated', 'public.clients'::regclass, c, 'INSERT') or not has_column_privilege('authenticated', 'public.clients'::regclass, c, 'UPDATE')) then d_txt := d_txt || 'clients-column-lost '; end if;
+    if (select count(*) from information_schema.column_privileges where table_schema = 'public' and grantee = 'authenticated' and table_name = 'leads' and privilege_type = 'UPDATE') <> 18 then d_txt := d_txt || 'leads-update-count '; end if;
+    if (select count(*) from information_schema.column_privileges where table_schema = 'public' and grantee = 'authenticated' and table_name = 'clients' and privilege_type = 'UPDATE') <> 9 then d_txt := d_txt || 'clients-update-count '; end if;
+    if d_txt = '' then v_out := v_out || 'PASS 25b  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 25b other columns: ' || d_txt || E'\n'; end if;
+
+    -- 25c. behaviour as a real owner: normal writes work; setting is_demo is refused with a permission error
+    d_txt := '';
+    perform set_config('request.jwt.claims', json_build_object('sub', d_own, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    insert into public.clients (studio_id, name, phone) values (d_s, 'Grant Client', '+919820099001') returning id into d_client;
+    insert into public.leads (studio_id, name, phone, source) values (d_s, 'Grant Lead', '+919820099002', 'manual') returning id into d_lead;
+    update public.leads set status = 'contacted', notes = 'worked' where id = d_lead;
+    update public.clients set city = 'Pune' where id = d_client;
+    begin insert into public.leads (studio_id, name, phone, is_demo) values (d_s, 'Sneaky', '+919820099003', true); d_txt := d_txt || 'lead-insert-demo '; exception when insufficient_privilege then null; when others then d_txt := d_txt || 'lead-insert-code-' || sqlstate || ' '; end;
+    begin insert into public.clients (studio_id, name, is_demo) values (d_s, 'Sneaky', true); d_txt := d_txt || 'client-insert-demo '; exception when insufficient_privilege then null; when others then d_txt := d_txt || 'client-insert-code-' || sqlstate || ' '; end;
+    begin update public.leads set is_demo = true where id = d_lead; d_txt := d_txt || 'lead-update-demo '; exception when insufficient_privilege then null; when others then d_txt := d_txt || 'lead-update-code-' || sqlstate || ' '; end;
+    begin update public.clients set is_demo = true where id = d_client; d_txt := d_txt || 'client-update-demo '; exception when insufficient_privilege then null; when others then d_txt := d_txt || 'client-update-code-' || sqlstate || ' '; end;
+    begin update public.leads set is_demo = false where id = d_lead; d_txt := d_txt || 'lead-update-demo-false '; exception when insufficient_privilege then null; when others then null; end;
+    reset role;
+    if (select status::text from public.leads where id = d_lead) <> 'contacted' or (select city from public.clients where id = d_client) <> 'Pune' then d_txt := d_txt || 'normal-write-lost '; end if;
+    if exists (select 1 from public.leads where studio_id = d_s and is_demo) or exists (select 1 from public.clients where studio_id = d_s and is_demo) then d_txt := d_txt || 'demo-flag-set '; end if;
+    if d_txt = '' then v_out := v_out || 'PASS 25c  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 25c behaviour: ' || d_txt || E'\n'; end if;
+
+    -- 25d. the definer paths that legitimately set is_demo still work (demo load and remove), and the import and public form still insert
+    d_txt := '';
+    perform set_config('request.jwt.claims', json_build_object('sub', d_own, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    delete from public.leads where studio_id = d_s;       -- the demo can only load into a studio with no real lead
+    delete from public.clients where studio_id = d_s;
+    begin perform public.load_demo_wedding(d_s); exception when others then d_txt := d_txt || 'load-demo-' || sqlstate || ' '; end;
+    if (select count(*) from public.leads where studio_id = d_s and is_demo) < 1 then d_txt := d_txt || 'demo-not-marked '; end if;
+    begin perform public.remove_demo_wedding(d_s); exception when others then d_txt := d_txt || 'remove-demo-' || sqlstate || ' '; end;
+    if exists (select 1 from public.leads where studio_id = d_s and is_demo) then d_txt := d_txt || 'demo-left '; end if;
+    begin perform public.import_leads(d_s, 'g.csv', '[{"name":"Grant Import","phone":"+919820099004"}]'); exception when others then d_txt := d_txt || 'import-' || sqlstate || ' '; end;
+    reset role;
+    if d_txt = '' then v_out := v_out || 'PASS 25d  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 25d definer paths: ' || d_txt || E'\n'; end if;
+
+    -- 25e. crew can't write leads or clients at all (RLS), and still can't touch is_demo
+    d_txt := '';
+    perform set_config('request.jwt.claims', json_build_object('sub', d_crew, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    begin insert into public.leads (studio_id, name, phone) values (d_s, 'Crew Try', '+919820099005'); d_txt := d_txt || 'crew-insert '; exception when others then null; end;
+    begin update public.leads set is_demo = true where studio_id = d_s; d_txt := d_txt || 'crew-update-demo '; exception when others then null; end;
+    reset role;
+    if d_txt = '' then v_out := v_out || 'PASS 25e  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 25e crew: ' || d_txt || E'\n'; end if;
+
+    delete from public.studios where id = d_s;
+    reset role;
+  end;
+
   -- summary first: long error messages can get cut off by the client
   -- LAST = the final 150 characters, repeated up front so a truncating client still shows the newest checks
   raise exception E'RESULTS (rolled back): %\nLAST: %\n%',
