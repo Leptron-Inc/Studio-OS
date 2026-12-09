@@ -126,3 +126,34 @@ Carried over from Day 5 (not yet run): the Playwright tests (`e2e/quote-flow.spe
 3. A review of the privacy text (the Bedrock paragraph in `/privacy` shows only while the flag is on).
 
 **Next:** Day 14 (hardening list above).
+
+## Day 14: approved plan and progress (2026-12-10)
+
+**Order (approved):** 1 audit baseline, 2 `is_demo` column grants, 3 public RPC wrappers (code first, then the revoke), 4 crew-read RLS, 5 `crew_roles` rates (expand, code, contract), 6 crew 404s (`/app/enquiries`, `/app/quotes`, `/app/team`, `/app/settings`), 7 link-button role fix, 8 no demo route in production builds, 9 CSV upload route handler with its own limit (restore the Server Action default), 10 security headers (CSP report-only first), 11 Sentry with the privacy text, 12 responsive pass and final checks.
+**Rules:** one migration per production step (backup, apply only that migration, read-only checks, rollback-only `rpc_test`, stop, then push); each migration has a down script in `supabase/rollbacks/`; never push a migration in the step that writes it; items that must not ship together: crew-read RLS with `crew_roles` rates, RPC wrappers with headers/CSP, CSP with HSTS or Sentry. AI intake code, migration, tests and docs stay untouched. No S3 backup job for now.
+**Crew decision:** crew see teammate names and role titles on their own events, nothing else (no phone, rates or money).
+**Backups:** the Supabase free plan has no point-in-time recovery. The owner will upgrade Supabase to Pro (daily backups) personally; until then take a `supabase db dump` before every production change, as we do now.
+
+**Progress:** step 1 (audit baseline) done: `supabase/tests/audit.sql`, run on local and production (read-only). Step 2 (`20261212100000_day14_is_demo_column_grants.sql` plus its down script) built and tested locally, **not yet on production**.
+
+### Day 14 audit baseline (findings, 2026-12-10)
+`npm audit`: 0 vulnerabilities. Supabase advisors on production: 53 warnings, 0 errors. `audit.sql` on production: 4 FAIL (all `is_demo` writable on `leads` and `clients`, fixed by step 2), 16 WARN, 114 INFO.
+Open, **not on the original list** (decide where each goes):
+1. **Storage write policy is for every studio member.** `studio_assets_write` lets crew upload, overwrite and delete anything under their studio's folder (for example the logo). Restrict it to owner and manager (add to the crew-read step). The bucket is public by design (logos by URL).
+2. **Six anon-callable RPCs, not five:** `get_public_studio(text)` is also executable by `anon` (the `/e` page's studio lookup). Include it in the step 3 wrappers.
+3. **Eight older security-definer functions have `search_path=public`** instead of an empty path: `_convert_quote`, `accept_quote`, `convert_quote_to_project`, `create_studio`, `handle_new_user`, `has_studio_role`, `is_slug_available`, `is_studio_member`. Low risk but not the project standard. Set `search_path=''` and schema-qualify their bodies (do `accept_quote` in step 3, the rest in a hardening migration with tests).
+4. **Three functions are executable by PUBLIC by default:** `today_ist()` (also flagged by the advisor for a mutable search_path), `new_token()` and the trigger function `event_crew_check_member()`. Harmless but revoke from PUBLIC and pin the search_path.
+5. **Platform default privileges:** objects created by `supabase_admin` in `public` (anything made in the Supabase dashboard) start with full privileges for `anon` and `authenticated`. Never create tables in the dashboard; every migration revokes explicitly. (Locally only, the `postgres` role also defaults sequences to `w` for `anon`/`authenticated`; production does not.)
+6. **Advisors, performance:** `auth_rls_initplan` on `profiles` (two policies: wrap `auth.uid()` in `(select auth.uid())`), and `multiple_permissive_policies` on `client_requests`, `crew_roles`, `deliverable_types`, `deliverables`, `footage_logs`, `services`, `studio_members` and `team_members`. Merge them when each table is touched in the crew-read and rates steps.
+7. **Advisors, auth:** leaked-password protection is off. The app is Google-only, so it does not apply today.
+8. **35 authenticated-callable security-definer functions** are flagged by the advisor. By design (each checks the caller's role inside); the audit lists them so a new one shows up as a diff.
+9. `profiles_update` has no studio scope: it is self-only by id, which is correct. `portal_rate_limits` and `enquiry_rate_limits` have RLS on and no policy, so only the server can use them (correct).
+
+### Pre-launch checklist (for the owner)
+- [ ] Publish the Google OAuth consent screen to production (out of "testing" mode).
+- [ ] Turn on 2FA for the Vercel account.
+- [ ] Set the real UPI ID and studio logo (Settings, then Payments and Studio).
+- [ ] Delete the "ZZ Day9 Test" project. **Only with the owner's explicit yes**, and check it exists on production first.
+- [ ] Fill the `[placeholders]` in `/privacy` and `/terms` (entity name, contact email, address, date, governing law).
+- [ ] Upgrade Supabase to Pro (daily backups; consider the point-in-time recovery add-on).
+- [ ] Do not set any `AI_INTAKE_*` variable (AI intake is deferred to v2).
