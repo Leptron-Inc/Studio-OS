@@ -121,7 +121,7 @@ Carried over from Day 5 (not yet run): the Playwright tests (`e2e/quote-flow.spe
 **Production is at Day 12** (`0e98e1c` plus the docs commit `18a71a7`).
 
 **Still to do:**
-1. Fix the `/app/enquiries` overflow at 1024px (the leads table is wider than the page) and the cramped Add-enquiry drawer at 390px.
+1. ~~Fix the `/app/enquiries` overflow at 1024px and the cramped Add-enquiry drawer at 390px.~~ Done: scrollers need `relative` (absolutely positioned children escape an unpositioned `overflow` box), and side sheets need `data-[side=right]:w-full` (the sheet's own `data-[side=right]:w-3/4` outranks a plain `w-full`).
 2. The owner checks Part B (CSV import, done) and Part C (AI intake, not yet) locally.
 3. Roll out each feature separately:
    - **CSV import first:** backup (`supabase db dump`, schema and data, report sizes), migration `20261210100000`, read-only checks, rollback-only `rpc_test` (ALL PASSED, row counts unchanged), then push up to `e0dfc10`.
