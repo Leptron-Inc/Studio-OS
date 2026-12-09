@@ -1,5 +1,7 @@
 # AI intake ("Paste a chat")
 
+> **Status: deferred to v2.** Deployed to production with the flag off; owners and managers see a disabled "Coming soon" button. Do not set any `AI_INTAKE_*` variable until the AWS setup, a real-chat test and a privacy text review are done.
+
 Reads a pasted WhatsApp chat and **pre-fills** the enquiry form. A person reviews it and presses Add; nothing is saved or sent by the model.
 
 ## Turning it on (server env only, never `NEXT_PUBLIC_`)
@@ -41,3 +43,8 @@ The app uses the Bedrock `Converse` call, which is authorised by `bedrock:Invoke
 
 - 8,000 characters per paste; 15 s per model attempt, one retry only on a 5xx.
 - 20 per rolling hour and 100 per rolling 24 hours per studio (`ai_intake_allow`, checked before the model is called).
+
+## Tests
+
+- `npx playwright test` runs with the flag ON and the mock model (`e2e/ai-intake.spec.ts`).
+- `npx playwright test -c playwright.flag-off.config.ts` runs with NO `AI_INTAKE_*` variable, like production (`e2e/ai-intake-off.spec.ts`): the disabled "Coming soon" button for owners and managers, nothing for crew, no dialog, no server call. Run it after the main suite, not at the same time.

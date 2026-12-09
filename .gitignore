@@ -50,3 +50,5 @@ next-env.d.ts
 
 # demo screenshots (local, generated)
 /demo-shots/
+
+/test-results-flag-off/

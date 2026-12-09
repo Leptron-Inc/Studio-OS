@@ -12,9 +12,12 @@ import { loadTestEnv, OWNER_STATE } from "./e2e/env";
  */
 const env = loadTestEnv();
 const PORT = 3100;
+/** Specs that need AI intake OFF (the way production runs) live in playwright.flag-off.config.ts. */
+export const FLAG_OFF_SPEC = /ai-intake-off\.spec\.ts$/;
 
 export default defineConfig({
   testDir: "./e2e",
+  testIgnore: FLAG_OFF_SPEC,
   outputDir: process.env.E2E_OUTPUT_DIR ?? "test-results",
   globalSetup: "./e2e/global-setup.ts",
   fullyParallel: false,

@@ -4,7 +4,7 @@ For the separate Leptron site. This app has no landing or pricing page of its ow
 Everything below is written from what the product does today. **[Brackets] are for you to fill in.**
 Screenshots are of the fake demo studio only (made with `node scripts/marketing-shots.ts`, local stack only).
 
-Do not add AI features to this copy until the AI intake feature is live in production.
+Do not describe AI intake ("Paste a chat") as available anywhere in this copy. It is deferred to v2; the only mention is the one line under **Upcoming** below.
 
 ---
 
@@ -39,6 +39,10 @@ Each booked wedding gets a private page: their payment schedule with a UPI butto
 - CSV import for your existing enquiries *(include this line once CSV import is live in production)*.
 
 Dashboard: `screenshots/dashboard-1440.png`, `screenshots/dashboard-390.png`. Enquiries board: `screenshots/enquiries-board-1440.png`, `screenshots/enquiries-board-390.png`.
+
+## Upcoming
+
+- **Paste a chat:** paste a WhatsApp conversation and get the enquiry filled in. Coming soon.
 
 ---
 

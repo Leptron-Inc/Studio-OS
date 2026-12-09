@@ -114,13 +114,15 @@ Carried over from Day 5 (not yet run): the Playwright tests (`e2e/quote-flow.spe
 
 **Day 14: CSV import body limit.** `serverActions.bodySizeLimit` is global (3 MB). If that is too loose for other actions, move the upload to a dedicated route handler with its own limit and restore the default.
 
-## Day 13: where we stopped (2026-12-09)
+## Day 13: where we stopped (2026-12-10)
 
-**Live on production (`0e58b99`):** the landing change (`/` redirects to `/login`), `/privacy`, `/terms`, `robots.txt` and `sitemap.xml`; CSV import of enquiries; and the layout fix (enquiries overflow at 1024px, full-width side drawers on phones). Migration `20261210100000` (CSV import) is applied. Production is verified: rollback-only `rpc_test` passed, GET checks passed, and no data was created.
+**Day 13 is done and live on production:** the landing change (`/` redirects to `/login`), `/privacy`, `/terms`, `robots.txt` and `sitemap.xml`; CSV import of enquiries (migration `20261210100000`); the enquiries layout fix; and the AI intake code and migration (`20261211100000`, the `ai_usage` table and its two functions), deployed with the feature **off**.
 
-**Built and tested locally, not pushed:** AI intake "Paste a chat" (`2fc5a3a`). Its migration `20261211100000` is **not** on production, and `AI_INTAKE_ENABLED` is off there. Local `main` is 3 commits ahead of `origin/main` (the AI commit and two docs commits).
+**AI intake ("Paste a chat") is deferred to v2.** The code, the `ai_usage` migration and the `AI_INTAKE_ENABLED` flag stay as they are, with the flag off in production. No AWS keys and no `AI_INTAKE_*` variable are set anywhere in Vercel. Owners and managers see a disabled "Paste a chat" button with a "Coming soon" badge on the Enquiries page; it opens nothing and calls no server code. When the flag is on, the real button replaces it.
 
-**Next, in order:**
-1. **AI rollout:** production backup (`supabase db dump`, schema and data, report sizes) and stop; apply only `20261211100000` (a plain `db push` applies everything pending); read-only checks (table, RLS, grants, function hashes, row counts); full `rpc_test.sql` rollback on production, which includes sections 24a-f; push with the flag off; GET checks.
-2. **AWS Bedrock setup:** dedicated IAM user limited to `bedrock:InvokeModel` on one model (see `docs/AI_INTAKE.md`), set the four `AI_INTAKE_*` values in Vercel and `.env.local`, and update the privacy text before `AI_INTAKE_ENABLED` is turned on. Test it with the owner before the flag stays on.
-3. **Day 14** (hardening list above).
+**Before the flag ever goes on (v2):**
+1. AWS Bedrock setup: dedicated IAM user limited to `bedrock:InvokeModel` on one model, and the four `AI_INTAKE_*` values (see `docs/AI_INTAKE.md`).
+2. A test with real WhatsApp chats (not only the mock model).
+3. A review of the privacy text (the Bedrock paragraph in `/privacy` shows only while the flag is on).
+
+**Next:** Day 14 (hardening list above).
