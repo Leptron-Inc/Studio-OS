@@ -5,7 +5,6 @@ import { CheckCircle2, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { formatDate } from "@/lib/dates";
 import { cn } from "@/lib/utils";
@@ -18,7 +17,7 @@ export function RequestsCard({ token, studioName, requests }: { token: string; s
   const [error, setError] = useState<string | null>(null);
   const { register, handleSubmit, control, reset, formState } = useForm<RequestFormValues>({
     resolver: zodResolver(requestFormSchema),
-    defaultValues: { category: "photos", description: "", company: "" },
+    defaultValues: { category: "photos", description: "", hp_ref: "" },
   });
   const left = REQUEST_MAX - (useWatch({ control, name: "description" })?.length ?? 0);
 
@@ -27,7 +26,7 @@ export function RequestsCard({ token, studioName, requests }: { token: string; s
     const res = await submitPortalRequest(token, v);
     if (!res.ok) return setError(res.error);
     setSent(true);
-    reset({ category: v.category, description: "", company: "" });
+    reset({ category: v.category, description: "", hp_ref: "" });
   }
 
   return (
@@ -80,9 +79,11 @@ export function RequestsCard({ token, studioName, requests }: { token: string; s
             <span>{left} left</span>
           </span>
         </label>
-        {/* Honeypot: hidden from people and screen readers; bots that fill it are ignored. */}
-        <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
-          <label>Company <Input tabIndex={-1} autoComplete="off" {...register("company")} /></label>
+        {/* Honeypot: off-screen and `inert` (no focus, no clicks, not in the accessibility tree). Named hp_ref, not
+            "company", so browser autofill never fills it for a real visitor. See lib/honeypot.ts. */}
+        <div inert aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+          <label htmlFor="portal-hp-ref">Leave this empty</label>
+          <input id="portal-hp-ref" type="text" tabIndex={-1} autoComplete="off" {...register("hp_ref")} />
         </div>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <Button type="submit" size="lg" className="h-12" disabled={formState.isSubmitting}>

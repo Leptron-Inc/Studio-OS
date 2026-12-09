@@ -1,5 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 import type { Database } from "../src/lib/database.types";
 import { addDays, todayIST } from "../scripts/dates";
 import { loadTestEnv, readTestStudio } from "./env";
@@ -142,15 +142,65 @@ test("a request from the portal reaches the studio's requests page", async ({ br
   expect((await admin.from("client_requests").select("source, category").eq("project_id", projectId).eq("description", note).single()).data).toEqual({ source: "portal", category: "album" });
 });
 
+/** A bot fills every field it finds. The trap is inert, so Playwright's fill() cannot write into it (like a person); set the value the way a script would. */
+async function botFill(page: Page, value: string) {
+  await page.locator("#portal-hp-ref").evaluate((el, v) => {
+    // the native setter, so React's value tracker sees the change
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(el, v);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  }, value);
+}
+
 test("the honeypot saves nothing", async ({ browser }) => {
   const anon = await (await browser.newContext({ storageState: { cookies: [], origins: [] } })).newPage();
   await anon.goto(`/p/${token}`);
   const note = `Bot text ${run}`;
   await anon.getByLabel("What would you like?").fill(note);
-  await anon.locator('input[name="company"]').fill("Spam Inc", { force: true });
+  await botFill(anon, "Spam Inc");
   await anon.getByRole("button", { name: /^Send to/ }).click();
   await expect(anon.getByTestId("portal-request-sent")).toBeVisible();
   expect((await admin.from("client_requests").select("id").eq("project_id", projectId).eq("description", note)).data).toHaveLength(0);
+});
+
+test("the portal honeypot is invisible, inert and has no autofill-recognised name", async ({ browser }) => {
+  const anon = await (await browser.newContext({ storageState: { cookies: [], origins: [] } })).newPage();
+  await anon.goto(`/p/${token}`);
+  const hp = anon.locator("#portal-hp-ref");
+  await expect(hp).toHaveAttribute("tabindex", "-1");
+  await expect(anon.locator("[inert]:has(#portal-hp-ref)")).toHaveCount(1);
+  const box = await hp.boundingBox();
+  expect(box && box.x + box.width).toBeLessThan(0); // off-screen
+  await expect(anon.getByRole("textbox", { name: "Leave this empty" })).toHaveCount(0);
+  await expect(anon.locator('input[name="company"], [autocomplete="organization"]')).toHaveCount(0);
+  await expect(anon.getByText("Company", { exact: true })).toHaveCount(0);
+});
+
+/** A page cached across a deploy still posts the old field name: rename the key in the real Server Action request. */
+async function sendWithOldName(browser: Browser, note: string, trap: string) {
+  const anon = await (await browser.newContext({ storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { "x-forwarded-for": `203.0.113.${1 + Math.floor(Math.random() * 250)}` } })).newPage();
+  await anon.route("**/p/**", async (route) => {
+    const req = route.request();
+    const body = req.postData();
+    if (req.method() === "POST" && body && body.includes('"hp_ref"')) await route.continue({ postData: body.replace('"hp_ref"', '"company"') });
+    else await route.continue();
+  });
+  await anon.goto(`/p/${token}`);
+  await anon.getByLabel("What would you like?").fill(note);
+  if (trap) await botFill(anon, trap);
+  await anon.getByRole("button", { name: /^Send to/ }).click();
+  await expect(anon.getByTestId("portal-request-sent")).toBeVisible();
+}
+
+test("a cached portal page posting the OLD field name: a filled trap is still a bot", async ({ browser }) => {
+  const note = `Legacy bot ${run}`;
+  await sendWithOldName(browser, note, "Spam Inc");
+  expect((await admin.from("client_requests").select("id").eq("project_id", projectId).eq("description", note)).data).toHaveLength(0);
+});
+
+test("a cached portal page posting the OLD field name with it empty: a real request is saved", async ({ browser }) => {
+  const note = `Legacy visitor ${run}`;
+  await sendWithOldName(browser, note, "");
+  expect((await admin.from("client_requests").select("id").eq("project_id", projectId).eq("description", note)).data).toHaveLength(1);
 });
 
 test("finances: tabs, custom range, company expense, CSV export", async ({ page }) => {

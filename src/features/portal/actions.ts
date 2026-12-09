@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { rateLimitKey } from "@/features/enquiry-form/clientKey";
+import { honeypotTripped } from "@/lib/honeypot";
 import { rpcSubmitPortalRequest } from "@/lib/supabase/portalRpc";
 import { firstIssue, type ActionResult } from "@/features/studio/auth";
 import { PORTAL_TOKEN, requestFormSchema, type RequestFormValues } from "./schemas";
@@ -17,7 +18,7 @@ export async function submitPortalRequest(token: string, input: RequestFormValue
   const parsed = requestFormSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
   const v = parsed.data;
-  if (v.company !== "") return { ok: true };
+  if (honeypotTripped(v)) return { ok: true };
 
   const { data, error } = await rpcSubmitPortalRequest(token, v.category, v.description, rateLimitKey(await headers()));
   if (error) {

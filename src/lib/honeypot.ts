@@ -1,5 +1,5 @@
 /**
- * The enquiry form's honeypot. Pure (no imports), so node:test loads it as is.
+ * The honeypot of the public enquiry form and of the client-portal request form. Pure (no imports), so node:test loads it as is.
  *
  * The trap field is called `hp_ref`. Until the rename it was `company`, and a page cached in a browser or by a CDN
  * during a deploy still posts `company`, so BOTH names count as the trap on the server. An empty value on either is

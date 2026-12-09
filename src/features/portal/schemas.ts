@@ -32,11 +32,12 @@ export const portalSchema = z.object({
 });
 export type Portal = z.infer<typeof portalSchema>;
 
-/** The request form. `company` is the honeypot: real visitors never see or fill it. */
+/** The request form. `hp_ref` is the honeypot (`company` is its old name, still accepted from cached pages; see lib/honeypot.ts). */
 export const requestFormSchema = z.object({
   category: z.enum(REQUEST_CATEGORIES, { error: "Choose what this is about" }),
   description: z.string().trim().min(1, "Tell us what you need").max(REQUEST_MAX, `Please keep it under ${REQUEST_MAX} characters`),
-  company: z.string().max(200),
+  hp_ref: z.string().max(200).optional(),
+  company: z.string().max(200).optional(),
 });
 export type RequestFormValues = z.input<typeof requestFormSchema>;
 

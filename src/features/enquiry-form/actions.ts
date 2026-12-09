@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { rpcSubmitEnquiry } from "@/lib/supabase/publicRpc";
-import { honeypotTripped } from "./honeypot";
+import { honeypotTripped } from "@/lib/honeypot";
 import { toE164 } from "@/lib/phone";
 import { SLUG_PATTERN } from "@/lib/slug";
 import { firstIssue, type ActionResultWith } from "@/features/studio/auth";
