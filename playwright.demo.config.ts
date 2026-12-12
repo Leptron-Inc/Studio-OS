@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 import { loadTestEnv } from "./e2e/env";
 
 /**
- * Runs the crew-access spec against the demo dev server that `npm run demo:dev` already started on :3200
+ * Runs the crew-access and demo-link-dev specs against the demo dev server that `npm run demo:dev` already started on :3200
  * (same local Supabase stack, same code). It does not start a server and needs no global setup: the spec builds its
  * own throwaway studio and signs in with real password logins.
  *   npx playwright test -c playwright.demo.config.ts
@@ -12,7 +12,7 @@ loadTestEnv();
 
 export default defineConfig({
   testDir: "./e2e",
-  testMatch: /crew-access\.spec\.ts$/,
+  testMatch: /(crew-access|demo-link-dev)\.spec\.ts$/,
   outputDir: "test-results-demo",
   fullyParallel: false,
   workers: 1,
