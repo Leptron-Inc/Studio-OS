@@ -13,11 +13,13 @@ import { updateSession } from "@/lib/supabase/middleware";
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   // Content-Security-Policy-Report-Only with a fresh nonce for every page (never enforced here; see src/lib/securityHeaders.ts).
-  // Next reads the nonce from the request's CSP header and puts it on its own inline scripts.
+  // Next reads the nonce from the request's CSP header and puts it on its own inline scripts; x-nonce carries the same value for
+  // the root layout (production on Vercel did not apply the CSP request header alone).
+  const nonce = btoa(crypto.randomUUID());
   const csp = isDocumentPath(pathname)
-    ? reportOnlyCsp({ nonce: btoa(crypto.randomUUID()), supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL, dev: process.env.NODE_ENV !== "production" })
+    ? reportOnlyCsp({ nonce, supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL, dev: process.env.NODE_ENV !== "production" })
     : null;
-  const { supabase, user, response: plain } = await updateSession(request, csp ? { "content-security-policy": csp } : {});
+  const { supabase, user, response: plain } = await updateSession(request, csp ? { "content-security-policy": csp, "x-nonce": nonce } : {});
   const response = () => {
     const res = plain();
     if (csp) res.headers.set("Content-Security-Policy-Report-Only", csp);
@@ -63,7 +65,7 @@ export async function proxy(request: NextRequest) {
       ? NextResponse.rewrite(new URL("/app/not-found-for-crew", request.url), {
           status: 404,
           // the rewritten request needs the nonce header too, or Next cannot put the nonce on its scripts
-          request: { headers: withCsp(request.headers, csp) },
+          request: { headers: withCsp(request.headers, csp, nonce) },
           ...(csp ? { headers: { "Content-Security-Policy-Report-Only": csp } } : {}),
         })
       : new NextResponse("Not found", { status: 404, headers: { "Cache-Control": "no-store", "Content-Type": "text/plain; charset=utf-8" } });
@@ -81,8 +83,11 @@ export const config = {
   ],
 };
 
-function withCsp(source: Headers, csp: string | null): Headers {
+function withCsp(source: Headers, csp: string | null, nonce: string): Headers {
   const headers = new Headers(source);
-  if (csp) headers.set("content-security-policy", csp);
+  if (csp) {
+    headers.set("content-security-policy", csp);
+    headers.set("x-nonce", nonce);
+  }
   return headers;
 }

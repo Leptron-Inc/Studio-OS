@@ -89,6 +89,12 @@ async function visit(page: Page, path: string, { status = 200, html = true }: Vi
     const nonce = /'nonce-([^']+)'/.exec(ro)?.[1];
     const withNonce = await page.evaluate((n) => [...document.scripts].filter((s) => s.nonce === n).length, nonce);
     expect(withNonce, `${path} scripts carrying the nonce`).toBeGreaterThan(0);
+    // every script tag Next rendered carries it (none without, none with another), and the layout exposes the same value
+    // (checked on the HTML the server sent, like curl; scripts added later by the page are allowed by 'strict-dynamic')
+    const sent = [...(await res!.text()).matchAll(/<script\b[^>]*>/g)].map((m) => m[0]);
+    expect(sent.length, `${path} script tags in the HTML`).toBeGreaterThan(0);
+    expect(sent.filter((t) => !t.includes(`nonce="${nonce}"`)), `${path} script tags without this request's nonce`).toEqual([]);
+    expect(await page.locator("meta[name='csp-nonce']").getAttribute("content"), `${path} x-nonce meta`).toBe(nonce);
   }
   await sweep(page, path);
   return res!;

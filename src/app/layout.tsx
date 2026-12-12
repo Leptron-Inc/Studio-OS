@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
@@ -15,12 +16,21 @@ export const metadata: Metadata = {
 // cover: lets fixed bars use env(safe-area-inset-bottom) above the iPhone home indicator
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // The proxy sets a fresh CSP nonce per request (src/proxy.ts). Reading the request headers makes every page render per request,
+  // which is what lets Next put that nonce on its own scripts; x-nonce is the same value; it is also exposed
+  // as <meta name="csp-nonce"> (the documented way for client code that adds its own scripts to read it).
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html
       lang="en"
       className={cn("h-full antialiased font-sans", inter.variable)}
     >
+      {nonce && (
+        <head>
+          <meta name="csp-nonce" content={nonce} />
+        </head>
+      )}
       <body className="min-h-full flex flex-col">
         <ZodJitless />
         {children}

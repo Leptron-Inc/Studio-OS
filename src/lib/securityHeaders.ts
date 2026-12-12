@@ -75,7 +75,7 @@ export function reportOnlyCsp({ nonce, supabaseUrl, dev }: { nonce: string; supa
     "default-src 'self'",
     list("script-src 'self'", `'nonce-${nonce}'`, "'strict-dynamic'", dev && "'unsafe-eval'"),
     "style-src 'self' 'unsafe-inline'",
-    list("img-src 'self' data: blob:", supabase),
+    list("img-src 'self' data: blob: https://lh3.googleusercontent.com", supabase),
     "font-src 'self'",
     list("connect-src 'self'", supabase, dev && "ws://localhost:* ws://127.0.0.1:*"),
     "frame-src 'none'",

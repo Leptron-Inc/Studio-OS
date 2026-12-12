@@ -75,7 +75,7 @@ describe("report-only CSP", () => {
     assert.ok(directive(dev, "script-src").includes("'unsafe-eval'"));
   });
   it("lists exactly the sources the app needs: Supabase origin (no path) for images and connections, data: and blob: images, self fonts", () => {
-    assert.equal(directive(prod, "img-src"), "img-src 'self' data: blob: https://abcd.supabase.co");
+    assert.equal(directive(prod, "img-src"), "img-src 'self' data: blob: https://lh3.googleusercontent.com https://abcd.supabase.co");
     assert.equal(directive(prod, "connect-src"), "connect-src 'self' https://abcd.supabase.co");
     assert.equal(directive(prod, "font-src"), "font-src 'self'");
     assert.equal(directive(prod, "style-src"), "style-src 'self' 'unsafe-inline'");
@@ -85,7 +85,7 @@ describe("report-only CSP", () => {
     assert.ok(directive(dev, "connect-src").includes("ws://localhost:*"));
   });
   it("copes with a missing or broken Supabase URL (no extra origin, still a valid policy)", () => {
-    for (const url of [undefined, "", "not a url"]) assert.equal(directive(reportOnlyCsp({ nonce: "n", supabaseUrl: url, dev: false }), "img-src"), "img-src 'self' data: blob:");
+    for (const url of [undefined, "", "not a url"]) assert.equal(directive(reportOnlyCsp({ nonce: "n", supabaseUrl: url, dev: false }), "img-src"), "img-src 'self' data: blob: https://lh3.googleusercontent.com");
   });
   it("is not part of the enforced header and does not repeat frame-ancestors (ignored in report-only)", () => {
     assert.ok(!prod.includes("frame-ancestors"));
