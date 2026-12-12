@@ -65,13 +65,14 @@ describe("header table (next.config headers())", () => {
 });
 
 describe("report-only CSP", () => {
-  const prod = reportOnlyCsp({ nonce: "NONCE123", supabaseUrl: "https://abcd.supabase.co/rest/v1?x=1", dev: false });
-  const dev = reportOnlyCsp({ nonce: "NONCE123", supabaseUrl: "http://127.0.0.1:54321", dev: true });
+  const prod = reportOnlyCsp({ supabaseUrl: "https://abcd.supabase.co/rest/v1?x=1", dev: false });
+  const dev = reportOnlyCsp({ supabaseUrl: "http://127.0.0.1:54321", dev: true });
   const directive = (csp: string, name: string) => csp.split("; ").find((d) => d.startsWith(name + " ")) ?? "";
-  it("scripts: self, the nonce and strict-dynamic, never unsafe-inline or eval in production", () => {
+  it("scripts: self and unsafe-inline (the nonce policy does not work on Vercel's Next 16 build); no nonce, no strict-dynamic, no eval in production", () => {
     const s = directive(prod, "script-src");
-    assert.equal(s, "script-src 'self' 'nonce-NONCE123' 'strict-dynamic'");
-    assert.ok(!/unsafe-inline|unsafe-eval/.test(s));
+    assert.equal(s, "script-src 'self' 'unsafe-inline'");
+    assert.ok(!prod.includes("nonce-") && !prod.includes("strict-dynamic"), "no nonce and no strict-dynamic anywhere");
+    assert.ok(!s.includes("unsafe-eval"));
     assert.ok(directive(dev, "script-src").includes("'unsafe-eval'"));
   });
   it("lists exactly the sources the app needs: Supabase origin (no path) for images and connections, data: and blob: images, self fonts", () => {
@@ -85,7 +86,7 @@ describe("report-only CSP", () => {
     assert.ok(directive(dev, "connect-src").includes("ws://localhost:*"));
   });
   it("copes with a missing or broken Supabase URL (no extra origin, still a valid policy)", () => {
-    for (const url of [undefined, "", "not a url"]) assert.equal(directive(reportOnlyCsp({ nonce: "n", supabaseUrl: url, dev: false }), "img-src"), "img-src 'self' data: blob: https://lh3.googleusercontent.com");
+    for (const url of [undefined, "", "not a url"]) assert.equal(directive(reportOnlyCsp({ supabaseUrl: url, dev: false }), "img-src"), "img-src 'self' data: blob: https://lh3.googleusercontent.com");
   });
   it("is not part of the enforced header and does not repeat frame-ancestors (ignored in report-only)", () => {
     assert.ok(!prod.includes("frame-ancestors"));

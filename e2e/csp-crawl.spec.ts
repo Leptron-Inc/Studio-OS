@@ -65,6 +65,12 @@ async function sweep(page: Page, label: string) {
   for (const v of found) violations.push(`${label}: ${v}`);
 }
 function watchConsole(page: Page, label: () => string) {
+  // any script request to a host other than the app's own fails the test, wherever it comes from
+  page.on("request", (r) => {
+    if (r.resourceType() !== "script") return;
+    const u = new URL(r.url());
+    if (u.origin !== new URL(page.url() === "about:blank" ? r.url() : page.url()).origin) violations.push(`${label()} (script from another host): ${u.origin}${u.pathname.slice(0, 60)}`);
+  });
   page.on("console", (m) => {
     const t = m.text();
     if (/Content Security Policy|\[Report Only\]/i.test(t)) violations.push(`${label()} (console): ${t.slice(0, 220)}`);
@@ -83,18 +89,16 @@ async function visit(page: Page, path: string, { status = 200, html = true }: Vi
   expect(h["content-security-policy"], `${path} enforced CSP`).toBe("frame-ancestors 'none'; base-uri 'self'; object-src 'none'");
   if (html) {
     const ro = h["content-security-policy-report-only"] ?? "";
-    expect(ro, `${path} report-only CSP`).toMatch(/script-src 'self' 'nonce-[^']+' 'strict-dynamic'/);
+    expect(ro, `${path} report-only CSP`).toMatch(/script-src 'self' 'unsafe-inline'(;|$)/);
+    expect(ro, `${path} no nonce and no strict-dynamic (a nonce policy does not work on Vercel's Next 16 build)`).not.toMatch(/nonce-|strict-dynamic/);
     expect(h["content-security-policy"] ?? "", `${path} the enforced header must not hold the full policy`).not.toContain("script-src");
-    // the framework's own inline scripts carry this request's nonce
-    const nonce = /'nonce-([^']+)'/.exec(ro)?.[1];
-    const withNonce = await page.evaluate((n) => [...document.scripts].filter((s) => s.nonce === n).length, nonce);
-    expect(withNonce, `${path} scripts carrying the nonce`).toBeGreaterThan(0);
-    // every script tag Next rendered carries it (none without, none with another), and the layout exposes the same value
-    // (checked on the HTML the server sent, like curl; scripts added later by the page are allowed by 'strict-dynamic')
-    const sent = [...(await res!.text()).matchAll(/<script\b[^>]*>/g)].map((m) => m[0]);
-    expect(sent.length, `${path} script tags in the HTML`).toBeGreaterThan(0);
-    expect(sent.filter((t) => !t.includes(`nonce="${nonce}"`)), `${path} script tags without this request's nonce`).toEqual([]);
-    expect(await page.locator("meta[name='csp-nonce']").getAttribute("content"), `${path} x-nonce meta`).toBe(nonce);
+    // no script from any other host: every script tag in the HTML sent, and every script element now in the page
+    const own = new URL(page.url()).origin;
+    const sent = [...(await res!.text()).matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
+    expect(sent.length, `${path} external script tags in the HTML`).toBeGreaterThan(0);
+    expect(sent.filter((u) => new URL(u, own).origin !== own), `${path} script tags from another host`).toEqual([]);
+    const live = await page.evaluate(() => [...document.scripts].map((s) => s.src).filter(Boolean));
+    expect(live.filter((u) => new URL(u).origin !== own), `${path} scripts from another host in the page`).toEqual([]);
   }
   await sweep(page, path);
   return res!;
@@ -293,7 +297,7 @@ test("crew: their pages, and the real 404 on the ones they may not open", async 
   const chip = page.getByText("Crawl Haldi").first();
   await go("/app/calendar");
   if (await chip.isVisible()) { await chip.click(); await page.waitForTimeout(500); await sweep(page, "crew calendar drawer"); }
-  // the 404 page is a page too: same headers, same nonce, no violation
+  // the 404 page is a page too: same headers, no violation
   for (const p of ["/app/enquiries", "/app/finances", `/app/quotes/${ids.qSent}`, "/app/team", "/app/settings/studio", "/app/projects/new"]) await go(p, { status: 404 });
   await ctx.close();
 });
@@ -306,7 +310,7 @@ test("onboarding: the slug check (a fetch to the Supabase origin) and the form",
   const res = await page.goto("/onboarding", { waitUntil: "domcontentloaded" });
   await page.waitForLoadState("networkidle");
   expect(res?.status()).toBe(200);
-  expect(res!.headers()["content-security-policy-report-only"]).toMatch(/nonce-/);
+  expect(res!.headers()["content-security-policy-report-only"]).toMatch(/script-src \'self\' \'unsafe-inline\'/);
   await sweep(page, "/onboarding");
   const slugBox = page.locator("input[name='slug'], #slug").first();
   if (await slugBox.count()) {

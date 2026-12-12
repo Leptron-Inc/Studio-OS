@@ -1,9 +1,6 @@
 import type { Metadata } from "next";
 import { LEGAL, LegalDoc } from "@/features/legal/LegalDoc";
 
-// Dynamic on purpose: the Content-Security-Policy nonce is made per request, so a page cannot be prerendered.
-export const dynamic = "force-dynamic";
-
 export const metadata: Metadata = {
   title: "Terms",
   description: "The terms for using Studio OS.",
