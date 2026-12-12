@@ -28,15 +28,16 @@ function dayWord(date: string, today: string): string {
   return date === t.toISOString().slice(0, 10) ? "Tomorrow" : formatDate(date);
 }
 
-function Chip({ icon, label, value, sub, className }: { icon: ReactNode; label: string; value: string; sub?: string; className: string }) {
+function Chip({ icon, label, value, sub }: { icon: ReactNode; label: string; value: string; sub?: string }) {
+  // No truncation: long names and venues wrap, so nothing is cut off at any width.
   return (
-    <div className={`glass absolute flex w-[47%] min-w-0 flex-col gap-0.5 rounded-2xl p-2.5 ${className}`}>
+    <div className="glass flex min-w-0 flex-col gap-0.5 rounded-2xl p-3">
       <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-        <span aria-hidden className="text-gold-ink-soft [&_svg]:size-3.5">{icon}</span>
+        <span aria-hidden className="text-foreground [&_svg]:size-3.5">{icon}</span>
         {label}
       </p>
-      <p className="truncate text-sm leading-snug font-semibold">{value}</p>
-      {sub && <p className="truncate text-xs text-muted-foreground">{sub}</p>}
+      <p className="text-sm leading-snug font-semibold break-words">{value}</p>
+      {sub && <p className="text-xs leading-snug break-words text-muted-foreground">{sub}</p>}
     </div>
   );
 }
@@ -52,93 +53,97 @@ export function StudioPulse({ p }: { p: PulseInput }) {
   const venue = next?.venue ?? null;
 
   return (
-    <section aria-labelledby="pulse-title" className="mesh grad-amber relative overflow-hidden rounded-card p-4 shadow-card">
-      <div className="flex items-center justify-between gap-2">
+    <section aria-labelledby="pulse-title" className="pulse-surface rounded-card border p-4 shadow-card">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="pulse-title" className="text-base font-bold tracking-tight">Studio Pulse</h2>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/70 px-2.5 py-1 text-xs font-semibold text-status-green-fg">
-          <span aria-hidden className="live-dot size-2 rounded-full bg-[#2EA05A]" />
+        <span className="inline-flex items-center gap-1.5 rounded-full border bg-white px-2.5 py-1 text-xs font-semibold text-status-green-fg">
+          <span aria-hidden className="live-dot size-2 rounded-full bg-[var(--dot-green)]" />
           Live · as of {asOf}
         </span>
       </div>
 
-      <div className="relative mx-auto mt-2 aspect-[5/6] w-full max-w-[420px]">
-        {/* hairlines from each callout to the orbit ring */}
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden className="absolute inset-0 size-full">
-          {[["44", "17", "39", "36"], ["56", "17", "61", "36"], ["44", "83", "39", "64"], ["56", "83", "61", "64"]].map(([x1, y1, x2, y2]) => (
-            <line key={`${x1}${y1}`} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#231A10" strokeOpacity="0.28" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-          ))}
-        </svg>
-        <Aperture className="absolute top-1/2 left-1/2 w-[68%] -translate-x-1/2 -translate-y-1/2" />
+      <div className="mt-3 flex flex-col gap-2">
+        <div className="grid grid-cols-2 gap-2">
+          <Chip
+            icon={<CalendarClock />}
+            label="Next event"
+            value={next ? next.name : "Nothing this week"}
+            sub={next ? `${dayWord(next.date, p.today)}${next.start_time ? ` · ${clock(next.start_time)}` : ""}` : "Enjoy the quiet"}
+          />
+          {studio ? (
+            <Chip
+              icon={<Users />}
+              label="Crew on site"
+              value={todays.length === 0 ? "No shoots today" : `${p.crewToday ?? 0} ${p.crewToday === 1 ? "person" : "people"}`}
+              sub={todays.length === 0 ? "Crew free" : `${todays.length} ${todays.length === 1 ? "event" : "events"} today`}
+            />
+          ) : (
+            <Chip
+              icon={<Users />}
+              label="Your day"
+              value={todays.length === 0 ? "No shoots today" : `${todays.length} ${todays.length === 1 ? "event" : "events"}`}
+              sub={todays.length === 0 ? "Day off" : todays[0].name}
+            />
+          )}
+        </div>
 
-        <Chip
-          className="top-0 left-0"
-          icon={<CalendarClock />}
-          label="Next event"
-          value={next ? next.name : "Nothing this week"}
-          sub={next ? `${dayWord(next.date, p.today)}${next.start_time ? ` · ${clock(next.start_time)}` : ""}` : "Enjoy the quiet"}
-        />
-        {venue && next && (
-          <span className="sr-only">Venue: {venue}</span>
-        )}
-        {studio ? (
+        <div className="relative mx-auto h-60 w-full max-w-[22rem]">
+          {/* faint warm glow behind the lens, and hairlines from each callout to the orbit ring */}
+          <div aria-hidden className="absolute top-1/2 left-1/2 aspect-square h-[110%] -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ background: "radial-gradient(circle, var(--gold-glow), transparent 66%)" }} />
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden className="absolute inset-0 size-full">
+            {[["25", "0", "37", "33"], ["75", "0", "63", "33"], ["25", "100", "37", "67"], ["75", "100", "63", "67"]].map(([x1, y1, x2, y2]) => (
+              <line key={`${x1}${y1}`} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#B9B1A4" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+            ))}
+          </svg>
+          <Aperture className="absolute top-1/2 left-1/2 aspect-square h-full -translate-x-1/2 -translate-y-1/2" />
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          {studio ? (
+            <Chip icon={<Wallet />} label="Balance due" value={formatMoney(p.balanceDue ?? 0)} sub="across active projects" />
+          ) : (
+            <Chip icon={<Package />} label="Open work" value={`${(p.openDeliverables ?? 0) >= 8 ? "8+" : (p.openDeliverables ?? 0)} ${p.openDeliverables === 1 ? "deliverable" : "deliverables"}`} sub="assigned to you" />
+          )}
           <Chip
-            className="top-0 right-0"
-            icon={<Users />}
-            label="Crew on site"
-            value={todays.length === 0 ? "No shoots today" : `${p.crewToday ?? 0} ${p.crewToday === 1 ? "person" : "people"}`}
-            sub={todays.length === 0 ? "Crew free" : `${todays.length} ${todays.length === 1 ? "event" : "events"} today`}
+            icon={<Package />}
+            label="Next delivery due"
+            value={p.nextDelivery ? p.nextDelivery.name : "Nothing due"}
+            sub={p.nextDelivery ? `${formatDate(p.nextDelivery.due_date)}${p.nextDelivery.project ? ` · ${p.nextDelivery.project}` : ""}` : "All clear"}
           />
-        ) : (
-          <Chip
-            className="top-0 right-0"
-            icon={<Users />}
-            label="Your day"
-            value={todays.length === 0 ? "No shoots today" : `${todays.length} ${todays.length === 1 ? "event" : "events"}`}
-            sub={todays.length === 0 ? "Day off" : todays[0].name}
-          />
-        )}
-        {studio ? (
-          <Chip className="bottom-0 left-0" icon={<Wallet />} label="Balance due" value={formatMoney(p.balanceDue ?? 0)} sub="across active projects" />
-        ) : (
-          <Chip className="bottom-0 left-0" icon={<Package />} label="Open work" value={`${(p.openDeliverables ?? 0) >= 8 ? "8+" : (p.openDeliverables ?? 0)} ${p.openDeliverables === 1 ? "deliverable" : "deliverables"}`} sub="assigned to you" />
-        )}
-        <Chip
-          className="right-0 bottom-0"
-          icon={<Package />}
-          label="Next delivery due"
-          value={p.nextDelivery ? p.nextDelivery.name : "Nothing due"}
-          sub={p.nextDelivery ? `${formatDate(p.nextDelivery.due_date)}${p.nextDelivery.project ? ` · ${p.nextDelivery.project}` : ""}` : "All clear"}
-        />
+        </div>
       </div>
 
       {venue && next && (
-        <p className="mt-1 flex items-center gap-1.5 truncate text-xs font-medium text-gold-ink-soft">
-          <MapPin aria-hidden className="size-3.5 shrink-0" />
-          <span className="truncate">{next.name} at {venue}</span>
+        <p className="mt-2 flex items-start gap-1.5 text-xs font-medium break-words text-muted-foreground">
+          <MapPin aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+          <span>{next.name} at {venue}</span>
         </p>
       )}
 
       <div className="mt-3">
-        <p className="mb-1 text-xs font-medium text-gold-ink-soft">{markers.length === 0 ? "No events today" : `Today · ${markers.length} ${markers.length === 1 ? "event" : "events"}`}</p>
-        <div className="relative h-9 rounded-full bg-white/60 px-3">
-          <div aria-hidden className="absolute inset-x-3 top-1/2 h-px bg-[#231A10]/20" />
-          {[6, 9, 12, 15, 18, 21].map((h) => (
-            <span key={h} aria-hidden className="absolute top-full -mt-[1.05rem] text-[10px] text-gold-ink-soft" style={{ left: `calc(0.75rem + (100% - 1.5rem) * ${(h - DAY_FROM_HOUR) / (DAY_TO_HOUR - DAY_FROM_HOUR)})`, transform: "translateX(-50%)" }}>
-              {h > 12 ? h - 12 : h}
-              {h >= 12 ? "p" : "a"}
-            </span>
-          ))}
+        <p className="mb-1.5 text-xs font-medium text-muted-foreground">{markers.length === 0 ? "No events today" : `Today · ${markers.length} ${markers.length === 1 ? "event" : "events"}`}</p>
+        <div className="relative h-8 rounded-full bg-chart-track">
+          <div aria-hidden className="absolute inset-x-3 top-1/2 h-px bg-border" />
           <ul aria-label="Today's events on the day strip" className="absolute inset-x-3 inset-y-0">
             {markers.map((m, i) => (
               <li key={i} className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ left: `${m.timed ? m.percent : 4 + i * 3}%` }}>
-                <span className="block size-3 rounded-full bg-[#231A10] ring-2 ring-white" title={m.label} />
+                <span className="block size-3 rounded-full bg-primary ring-2 ring-white" title={m.label} />
                 <span className="sr-only">{m.label}</span>
               </li>
             ))}
           </ul>
-          <div aria-hidden className="absolute inset-y-1 w-0.5 rounded-full bg-[#C43D2E]" style={{ left: `calc(0.75rem + (100% - 1.5rem) * ${nowPct / 100})` }}>
-            <span className="absolute -top-0.5 left-1/2 size-1.5 -translate-x-1/2 rounded-full bg-[#C43D2E]" />
+          <div aria-hidden className="absolute inset-y-0 inset-x-3">
+            <div className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-gold ring-2 ring-white" style={{ left: `${nowPct}%` }} />
           </div>
+        </div>
+        {/* hour labels sit under the strip, so the first one never collides with the "now" marker */}
+        <div aria-hidden className="relative mx-3 mt-1 h-3.5">
+          {[6, 9, 12, 15, 18, 21].map((h) => (
+            <span key={h} className="absolute top-0 text-[10px] leading-none text-muted-foreground" style={{ left: `${((h - DAY_FROM_HOUR) / (DAY_TO_HOUR - DAY_FROM_HOUR)) * 100}%`, transform: "translateX(-50%)" }}>
+              {h > 12 ? h - 12 : h}
+              {h >= 12 ? "p" : "a"}
+            </span>
+          ))}
         </div>
         <p className="sr-only">Now: {asOf}</p>
       </div>

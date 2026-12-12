@@ -18,7 +18,7 @@ export function StudioRow({ current }: { current: CurrentStudio }) {
           // eslint-disable-next-line @next/next/no-img-element -- Supabase public URL
           <img src={logoUrl} alt="" className="size-8 shrink-0 rounded-full border bg-white object-contain" />
         ) : (
-          <div aria-hidden className="grad-amber flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold">
+          <div aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full border bg-gold-tint text-sm font-bold">
             {name.charAt(0).toUpperCase()}
           </div>
         )}

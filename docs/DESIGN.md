@@ -7,23 +7,45 @@ All values below live as CSS variables in `src/app/globals.css` (`:root` + `@the
 
 ## Golden hour redesign (in progress, batch by batch)
 
-The app is being restyled batch by batch (dashboard and shell first). **Where this section and the older sections below disagree, this section wins**; the older ones are updated as each batch lands. The look is matched to two third-party references that live in `docs/design/` (git-ignored, never committed): warm canvas, big rounded white cards, soft shadows, a dark primary button, gradient KPI cards, dot-matrix headline numbers. Our own name, mark, icons, copy and information design; no copied assets, no photos.
+The app is being restyled batch by batch (dashboard and shell first). **Where this section and the older sections below disagree, this section wins**; the older ones are updated as each batch lands. The look is matched to the calm feel of two third-party references in `docs/design/` (git-ignored, never committed). Our own name, mark, icons, copy and information design; no copied assets, no photos.
 
+### Palette rules (the owner's: "subtle, balanced and calm")
+1. **White cards on a warm off-white canvas**, a 1px warm-grey hairline and a very soft shadow. Most cards are plain white.
+2. **One accent: gold** (`--gold`). Only for the highlighted bar, the active ring, the "now" marker, the aperture glow and small status dots.
+3. **Tint only on the hero.** At most one card per screen (revenue) gets the barely-there `--gold-tint`. No other card is tinted and **no card has a gradient**. Meaning is carried by a small icon chip or a dot, never by the card fill.
+4. **Status colours are muted and small**: pills, dots and small text only, never card fills.
+5. **Charts are neutral** (`--chart-neutral` bars, `--chart-grid` lines) with the single highlighted element in gold. The heatmap is one hue, lightest step `#F1EDE5` (visible on white).
+6. **Dot-matrix numerals and all text are ink** on light surfaces.
+7. No rainbow: rose, sage and lavender tokens, gradient cards, the mesh and the grain are removed. `goldenHour.test.ts` fails if they come back, and checks every pair below.
+
+| Token | Value | Use / contrast |
+|---|---|---|
+| `--background` | `#F8F5EF` | Canvas |
+| `--card` | `#FFFFFF` | Every card (plus `--border` `#E9E4DA` hairline) |
+| `--subcard` | `#F7F4EE` | Rows inside a white card |
+| `--foreground` | `#1B1713` | Text, Doto, dark primary button, dark aperture; 7:1+ on every surface |
+| `--muted-foreground` | `#6A6259` | Secondary text; 4.5:1+ on every surface |
+| `--gold` | `#C27A12` | The accent, for fills and graphics (3:1+ on white, canvas and tint) |
+| `--gold-deep` | `#7F4F0B` | The rare accent text (AA) |
+| `--gold-tint` | `#FAF3E4` | Hero card and the top of Studio Pulse only |
+| `--gold-glow` | `rgba(194,122,18,.16)` | Faint glow behind the lens |
+| `--chart-neutral` / `--chart-track` / `--chart-grid` | `#DDD6CA` / `#F1EDE5` / `#EEE9E0` | Bars, tracks, gridlines |
+| `--chart-ring-1..4` | `#C27A12` `#8A8176` `#B9B1A4` `#DDD6CA` | Ring charts: gold plus warm greys |
+| `--chart-heat-0..4` | `#F1EDE5` `#F4E3BF` `#EBC77F` `#D9A042` `#C27A12` | Heatmap, one hue |
+| Status pills | grey `#F0ECE4`/`#57504A`, amber `#FBF0D9`/`#7A4B00`, blue `#E8EDF7`/`#2D4780`, green `#EAF3E6`/`#2F5E24`, red `#FBE9E6`/`#A3261B`, purple `#EEE9F8`/`#55309E` | bg / text, 4.5:1+. Dots: `--dot-green` `#3E9A5B`, `--dot-red` `#C4483A`, amber = gold |
+
+### Everything else
 | Thing | Value |
 |---|---|
 | Fonts | Plus Jakarta Sans (UI and headings, tabular numerals in tables and KPIs). Doto 700/900 for at most 3 or 4 headline numbers, 40px and up, **digits only** (the ₹ sign and units are set beside it in Plus Jakarta Sans); the dots are `aria-hidden` and the real number is `sr-only` text (`DotNumber`). Fraunces stays on `/q` and `/p`. All through `next/font`. |
-| Canvas / card | `--background` `#F6F2EB`, `--card` white, `--subcard` `#F7F3EC` (the `subcard` utility). Cards have a soft shadow (`--shadow-card`), radius 24px (`--radius-card`), sub-cards 16px, pills fully round. |
-| Primary | Ink `#1B1713` with white text (dark button, dark active nav pill). Focus ring `#B96F14`. Blue is no longer the primary. |
-| Golden hour family | `--gold-amber-*`, `--gold-rose-*`, `--gold-lavender-*`, `--gold-sage-*` (light stop 1, deeper stop 2). Gradient cards use `.grad-amber/rose/lavender/sage` with `--gold-ink` text. `goldenHour.test.ts` reads these tokens from `globals.css` and fails if ink or soft ink drop under 4.5:1 on any stop, if body or muted text drop under AA on the canvas and cards, if the focus ring is under 3:1, or if a status chip pair is under 4.5:1. |
-| Status colours | Same meaning as before (grey / amber / blue / green / red), re-tinted warm. Chips are pills. |
-| Mesh | `.mesh` on a gradient card adds blurred colour blobs and a light grain (data-URI SVG, allowed by `img-src data:`). Cheap fallback: with `prefers-reduced-transparency`, `prefers-reduced-data` or a slow display (`update: slow`) the card is the flat gradient. |
-| Glass | `.glass` chips (Studio Pulse): translucent with blur, solid white where `backdrop-filter` is missing or transparency is reduced. |
-| Motion | CSS only: bars and rings grow in (`.bar-grow`, `.ring-grow`), card hover lift (`.lift`), pulsing live dot, iris breath and orbit drift on the lens, a client `CountUp` tween (the server renders the final number, so no layout shift). One `prefers-reduced-motion` block turns all of it off. |
-| Components | `src/components/app/viz/`: `KpiCard`, `DotNumber`, `CountUp`, `Sparkline`, `RingGauge`. `BrandMark` (our aperture mark). Dashboard: `StudioPulse`, `Aperture`, `DashboardKpis`. Link-styled buttons stay `LinkButton` (never `role="button"` on a link). |
-| Sidebar | Our mark and name, the studio as a pill card with its badge, grouped nav (Main, Operations, Money) with a dark active pill, Settings and the user card at the bottom. There is no global search in the top bar (each list has its own search); a global one would need a new query, so it is not built. |
+| Shape | Cards 24px radius (`--radius-card`), sub-cards 16px, pills fully round, soft shadow (`--shadow-card`). Primary is ink (dark button, dark active nav pill); focus ring is gold. |
+| Glass | `.glass` chips (Studio Pulse): white, hairline border; solid white where `backdrop-filter` is missing or transparency is reduced. |
+| Motion | CSS only: bars and rings grow in, card hover lift (`.lift`), pulsing live dot, iris breath and orbit drift on the lens, a client `CountUp` tween (the server renders the final number, so no layout shift). One `prefers-reduced-motion` block turns all of it off. |
+| Components | `src/components/app/viz/`: `KpiCard` (white; `hero` adds the tint), `DotNumber`, `CountUp`, `Sparkline` (gold, 2px+), `RingGauge`. `BrandMark` (our aperture mark). Dashboard: `StudioPulse`, `Aperture`, `DashboardKpis`. Link-styled buttons stay `LinkButton` (never `role="button"` on a link). |
+| Sidebar | Our mark and name, the studio as a pill card with a cream badge, grouped nav (Main, Operations, Money) with a dark active pill, Settings and the user card at the bottom. No global search in the top bar (each list has its own search); a global one would need a new query. |
 
 ### Studio Pulse (dashboard)
-A camera-aperture SVG (breathing iris, orbit ring with drifting dots), four glass callouts joined to it by hairlines, and a day strip with a "now" marker. Uses only what the dashboard already loads, plus `venue` on the week's events and the next delivery due derived from the post-production rows already read (no new query, RPC or migration). Owner and manager: next event, crew on site today (distinct assigned crew), balance due, next delivery due. **Crew: only their own events and deliverables, never money** (next event, their day, open work, next delivery). The "Live" pill shows the time the page was rendered (IST), not a stream.
+A dark camera-aperture SVG (breathing gold iris, orbit ring with a few drifting dots) on a cream-to-white surface with a faint warm glow, four white glass callouts joined to it by hairlines, and a day strip with a gold "now" marker (hour labels sit under the strip). Callout text wraps; it is never truncated. Uses only what the dashboard already loads, plus `venue` on the week's events and the next delivery due derived from the post-production rows already read (no new query, RPC or migration). Owner and manager: next event, crew on site today (distinct assigned crew), balance due, next delivery due. **Crew: only their own events and deliverables, never money.** The "Live" pill shows the time the page was rendered (IST), not a stream.
 
 ## Foundations
 
@@ -141,7 +163,7 @@ One palette for every chart. No chart library: charts are plain SVG / CSS.
 
 | Token | Value | Use |
 |---|---|---|
-| `--chart-lime` | `#9BE20E` | Capsule bars (fill) |
+| `--chart-fill` | `#C27A12` | Capsule and progress bars (fill) |
 | `--chart-track` | `#E9E9E9` | Capsule track behind the bar |
 | `--chart-ring-1` … `-4` | amber `#F5B800`, pink `#F25CC1`, purple `#9B5CF6`, green `#84CC16` | Concentric ring segments (expense categories) |
 | `--chart-heat-0` … `-4` | `#EAF0FD`, `#C3D6FB`, `#8FB2F8`, `#5B8EF4`, `#2F6BFF` | Heatmap, least to most |

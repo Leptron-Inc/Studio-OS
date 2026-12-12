@@ -21,7 +21,7 @@ export function PaymentsCard({ p }: { p: Data["payments"] }) {
         <ul className="flex flex-col gap-1.5">
           {p.top.map((o) => (
             <li key={o.payment_id} className="subcard flex items-center justify-between gap-2 p-3">
-              <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-status-red-fg" />
+              <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-[var(--dot-red)]" />
               <Link href={`/app/projects/${o.project_id}/payments`} className="min-w-0 flex-1 hover:underline">
                 <span className="block truncate text-sm font-medium">{o.project_name}</span>
                 <span className="block truncate text-xs text-muted-foreground">{o.instalment} · {formatMoney(o.balance)} · due {formatDate(o.due_date)}</span>

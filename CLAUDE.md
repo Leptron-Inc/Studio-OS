@@ -88,7 +88,7 @@ docs/PRD.md  docs/SESSIONS.md
 
 ### UI
 - shadcn/ui components + our tokens in `globals.css`. Don't invent new colours inline.
-- Look and feel: **`docs/DESIGN.md` is the source of truth** (tokens live in `globals.css`; primary is blue `#2F6BFF`, grey cards, floating sidebar). Font: Inter (UI), and optionally a serif (e.g. Fraunces) for headings on client-facing pages only.
+- Look and feel: **`docs/DESIGN.md` is the source of truth** (tokens live in `globals.css`). Calm "golden hour": warm off-white canvas, white cards with a hairline border, ink primary, **one gold accent**, tint only on one hero card, muted status colours, neutral charts. No gradient cards. Font: Plus Jakarta Sans (UI), Doto for at most 3 or 4 headline numbers, and Fraunces for headings on client-facing pages only.
 - **Client- and crew-facing pages (`/q`, `/p`, crew schedule) are mobile-first** and must work great at 375px wide.
 - Studio app: left sidebar on desktop, bottom sheet/drawer navigation on mobile.
 - Every list has: search, the filters the PRD lists, an empty state with one clear action, and a loading skeleton.

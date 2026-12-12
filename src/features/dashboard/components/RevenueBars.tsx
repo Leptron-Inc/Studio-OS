@@ -29,7 +29,7 @@ export function RevenueBars({ months, thisMonth, delta }: { months: MonthTotal[]
                 <div className="relative w-full max-w-7 flex-1">
                   <div className="absolute inset-0 overflow-hidden rounded-full bg-chart-track">
                     <div
-                      className={`bar-grow absolute inset-x-0 bottom-0 rounded-full ${last ? "bg-primary" : "bg-chart-lime"}`}
+                      className={`bar-grow absolute inset-x-0 bottom-0 rounded-full ${last ? "bg-gold" : "bg-chart-neutral"}`}
                       style={{ height: `${h}%`, ["--i" as string]: i }}
                     />
                   </div>

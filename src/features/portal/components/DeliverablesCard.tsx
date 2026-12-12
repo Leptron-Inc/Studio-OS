@@ -40,7 +40,7 @@ export function DeliverablesCard({ deliverables }: { deliverables: Portal["deliv
               <ol className="flex gap-1" aria-label={`Progress: ${DELIVERABLE_STATUS_LABELS[d.status]}`}>
                 {DELIVERABLE_STATUSES.map((s, n) => (
                   <li key={s} className="flex-1" aria-current={n === step ? "step" : undefined}>
-                    <span className={cn("block h-2 rounded-pill", n <= step ? "bg-chart-lime" : "bg-chart-track")} />
+                    <span className={cn("block h-2 rounded-pill", n <= step ? "bg-chart-fill" : "bg-chart-track")} />
                     <span className={cn("mt-1 block text-center text-[11px]", n === step ? "font-medium text-foreground" : "text-muted-foreground")}>{DELIVERABLE_STATUS_LABELS[s]}</span>
                   </li>
                 ))}

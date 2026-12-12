@@ -1,16 +1,24 @@
+import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-export type KpiTone = "amber" | "rose" | "lavender" | "sage";
-
-/** Gradient KPI card: dark ink on a light golden-hour gradient (AA, see goldenHour.test.ts). `mesh` adds the blurred blobs and grain. */
-export function KpiCard({ tone, title, mesh, className, children }: { tone: KpiTone; title: string; mesh?: boolean; className?: string; children: ReactNode }) {
+/**
+ * KPI card: white, hairline border, very soft shadow, a small neutral icon chip and a muted title. `hero` (at most one per screen)
+ * gets the barely-there gold tint; every other card stays plain white. Meaning is carried by the icon chip and small status dots,
+ * never by the card fill (docs/DESIGN.md).
+ */
+export function KpiCard({ title, icon: Icon, hero, className, children }: { title: string; icon: LucideIcon; hero?: boolean; className?: string; children: ReactNode }) {
   return (
     <section
       aria-label={title}
-      className={cn(`grad-${tone}`, mesh && "mesh", "lift relative flex min-h-40 flex-col justify-between gap-3 overflow-hidden rounded-card p-5 shadow-card", className)}
+      className={cn("lift flex min-h-40 flex-col justify-between gap-3 rounded-card border p-5 shadow-card", hero ? "bg-gold-tint" : "bg-card", className)}
     >
-      <p className="text-sm font-semibold text-gold-ink-soft">{title}</p>
+      <div className="flex items-center gap-2.5">
+        <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full border bg-white text-foreground">
+          <Icon className="size-4" />
+        </span>
+        <p className="text-sm font-semibold text-muted-foreground">{title}</p>
+      </div>
       {children}
     </section>
   );

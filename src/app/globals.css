@@ -62,7 +62,6 @@
   --radius-subcard: var(--radius-subcard);
   --radius-pill: var(--radius-pill);
   --radius-sidebar: var(--radius-sidebar);
-  --color-chart-lime: var(--chart-lime);
   --color-chart-track: var(--chart-track);
   --color-chart-ring-1: var(--chart-ring-1);
   --color-chart-ring-2: var(--chart-ring-2);
@@ -80,15 +79,19 @@
   --shadow-card-hover: var(--shadow-card-hover);
   --font-dot: var(--font-doto);
   --color-subcard: var(--subcard);
-  --color-gold-ink: var(--gold-ink);
-  --color-gold-ink-soft: var(--gold-ink-soft);
+  --color-gold: var(--gold);
+  --color-gold-deep: var(--gold-deep);
+  --color-gold-tint: var(--gold-tint);
+  --color-chart-neutral: var(--chart-neutral);
+  --color-chart-grid: var(--chart-grid);
+  --color-chart-fill: var(--chart-fill);
   --shadow-nav-active: var(--shadow-nav-active);
   --shadow-button: var(--shadow-button);
 }
 
 :root {
   /* Golden hour (docs/DESIGN.md): warm canvas, white cards, ink primary. Gradient stops below are read by the contrast unit test. */
-  --background: #F6F2EB;
+  --background: #F8F5EF;
   --foreground: #1B1713;
   --card: #FFFFFF;
   --card-foreground: #1B1713;
@@ -103,9 +106,9 @@
   --accent: #F1ECE3;
   --accent-foreground: #1B1713;
   --destructive: oklch(0.577 0.245 27.325);
-  --border: #E8E1D6;
-  --input: #E8E1D6;
-  --ring: #B96F14;
+  --border: #E9E4DA;
+  --input: #E9E4DA;
+  --ring: #C27A12;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -116,8 +119,8 @@
   --radius-subcard: 1rem;
   --radius-pill: 999px;
   --radius-sidebar: 1.75rem;
-  --shadow-card: 0 1px 2px rgba(60, 40, 10, 0.04), 0 8px 24px -8px rgba(60, 40, 10, 0.10);
-  --shadow-card-hover: 0 2px 4px rgba(60, 40, 10, 0.05), 0 14px 32px -10px rgba(60, 40, 10, 0.16);
+  --shadow-card: 0 1px 2px rgba(40, 30, 15, 0.04), 0 8px 24px -14px rgba(40, 30, 15, 0.10);
+  --shadow-card-hover: 0 2px 4px rgba(40, 30, 15, 0.05), 0 12px 28px -14px rgba(40, 30, 15, 0.14);
   --shadow-sidebar: 0 1px 2px rgba(60, 40, 10, 0.05), 0 10px 30px -10px rgba(60, 40, 10, 0.14);
   --shadow-button: 0 1px 2px rgba(60, 40, 10, 0.08);
   --shadow-nav-active: inset 0 1px 0 rgba(255, 255, 255, 0.16);
@@ -128,30 +131,29 @@
   --sidebar-accent: #F1ECE3;
   --sidebar-accent-foreground: #1B1713;
   --sidebar-border: #FFFFFF;
-  --sidebar-ring: #B96F14;
-  --subcard: #F7F3EC;
+  --sidebar-ring: #C27A12;
+  --subcard: #F7F4EE;
 
-  /* Brand accent (marigold). shadcn --accent stays a neutral hover tint. */
-  --brand-accent: #E8A33D;
-  --brand-accent-foreground: #3b2a07;
-  /* Golden hour family: amber, rose, lavender, sage. 1 = light stop, 2 = deep stop of each gradient card. */
-  --gold-amber-1: #FBE3B0;    --gold-amber-2: #F4B96A;
-  --gold-rose-1: #FBD3D0;     --gold-rose-2: #EFA3A0;
-  --gold-lavender-1: #E4DBFA; --gold-lavender-2: #BFB0EE;
-  --gold-sage-1: #DDEBD3;     --gold-sage-2: #A9CBA7;
-  --gold-ink: #231A10;        /* text on every gradient card (AA, checked in goldenHour.test.ts) */
-  --gold-ink-soft: #4A3B2A;   /* secondary text on gradient cards */
-  /* Status colours: grey / amber / blue / green / red (CLAUDE.md) */
-  --status-grey: #EEE9E0;   --status-grey-fg: #57504A;
-  --status-amber: #FFEBC2;  --status-amber-fg: #7A4B00;
-  --status-blue: #DCE5F8;   --status-blue-fg: #27437F;
-  --status-green: #DCEFD2;  --status-green-fg: #2C5A1C;
-  --status-red: #FFDFDA;    --status-red-fg: #A3261B;
-  --status-purple: #E7DEFA; --status-purple-fg: #55309E;
-  /* Chart palette (DESIGN.md) */
-  --chart-lime: #F0B45A;    --chart-track: #F0EADF;
-  --chart-ring-1: #E8A33D;  --chart-ring-2: #E58A8A;  --chart-ring-3: #A592E6;  --chart-ring-4: #86B686;
-  --chart-heat-0: #F6EFE3;  --chart-heat-1: #F8DEB0;  --chart-heat-2: #F2C377;  --chart-heat-3: #E39B3E;  --chart-heat-4: #BF6D14;
+  /* ONE accent: gold. Used sparingly: the highlighted bar, active ring, "now" marker, aperture glow, small status dots.
+     Everything else is white, warm grey and ink. Tint only on the hero card (docs/DESIGN.md). Read by goldenHour.test.ts. */
+  --gold: #C27A12;            /* fills and graphics (>= 3:1 on white) */
+  --gold-deep: #7F4F0B;       /* the rare accent text (AA) */
+  --gold-tint: #FAF3E4;       /* hero-card tint and the top of the Studio Pulse surface */
+  --gold-glow: rgba(194, 122, 18, 0.16);
+  --brand-accent: #C27A12;
+  --brand-accent-foreground: #FFFFFF;
+  /* Status colours: muted, for pills, dots and small text only, never card fills (CLAUDE.md meanings) */
+  --status-grey: #F0ECE4;   --status-grey-fg: #57504A;
+  --status-amber: #FBF0D9;  --status-amber-fg: #7A4B00;
+  --status-blue: #E8EDF7;   --status-blue-fg: #2D4780;
+  --status-green: #EAF3E6;  --status-green-fg: #2F5E24;
+  --status-red: #FBE9E6;    --status-red-fg: #A3261B;
+  --status-purple: #EEE9F8; --status-purple-fg: #55309E;
+  --dot-green: #3E9A5B;     --dot-red: #C4483A;
+  /* Charts: neutral bars, gold for the one highlight, muted gridlines. Heatmap: one hue, lightest step visible on white. */
+  --chart-neutral: #DDD6CA; --chart-track: #F1EDE5; --chart-grid: #EEE9E0; --chart-fill: #C27A12;
+  --chart-ring-1: #C27A12;  --chart-ring-2: #8A8176;  --chart-ring-3: #B9B1A4;  --chart-ring-4: #DDD6CA;
+  --chart-heat-0: #F1EDE5;  --chart-heat-1: #F4E3BF;  --chart-heat-2: #EBC77F;  --chart-heat-3: #D9A042;  --chart-heat-4: #C27A12;
 
   --font-dot: var(--font-doto);
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
@@ -243,6 +245,7 @@ textarea[data-slot="textarea"] {
 /* ---------- Cards: white, soft shadow, hover lift (only where the card is a link or has data-lift) ---------- */
 [data-slot="card"] {
   box-shadow: var(--shadow-card);
+  border: 1px solid var(--border);
 }
 .lift {
   transition: transform 220ms var(--ease-out-soft), box-shadow 220ms var(--ease-out-soft);
@@ -252,54 +255,21 @@ textarea[data-slot="textarea"] {
   box-shadow: var(--shadow-card-hover);
 }
 
-/* ---------- Gradient cards: dark ink on light golden-hour stops (AA, see goldenHour.test.ts) ---------- */
-.grad-amber { background: linear-gradient(135deg, var(--gold-amber-1), var(--gold-amber-2)); }
-.grad-rose { background: linear-gradient(135deg, var(--gold-rose-1), var(--gold-rose-2)); }
-.grad-lavender { background: linear-gradient(135deg, var(--gold-lavender-1), var(--gold-lavender-2)); }
-.grad-sage { background: linear-gradient(135deg, var(--gold-sage-1), var(--gold-sage-2)); }
-.grad-amber, .grad-rose, .grad-lavender, .grad-sage { color: var(--gold-ink); }
-
-/* Mesh: soft blurred colour blobs plus a light grain. Cheap fallback = the flat gradient above (no blobs, no grain). */
-.mesh { position: relative; isolation: isolate; }
-.mesh::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background:
-    radial-gradient(60% 70% at 15% 10%, rgba(255, 255, 255, 0.55), transparent 60%),
-    radial-gradient(50% 60% at 90% 20%, rgba(239, 163, 160, 0.55), transparent 65%),
-    radial-gradient(60% 70% at 70% 100%, rgba(191, 176, 238, 0.45), transparent 65%);
-  filter: blur(14px);
-}
-.mesh::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  opacity: 0.18;
-  mix-blend-mode: multiply;
-  pointer-events: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.6'/%3E%3C/svg%3E");
-}
-@media (prefers-reduced-transparency: reduce), (prefers-reduced-data: reduce), (update: slow) {
-  .mesh::before, .mesh::after { display: none; }
-}
-
-/* Glass chips (Studio Pulse). Solid fill where backdrop-filter is missing or transparency is reduced. */
+/* Glass chips (Studio Pulse): white, subtle border. Solid white where backdrop-filter is missing or transparency is reduced. */
 .glass {
-  background: rgba(255, 255, 255, 0.86);
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  box-shadow: 0 1px 2px rgba(60, 40, 10, 0.06), 0 8px 20px -10px rgba(60, 40, 10, 0.2);
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 2px rgba(40, 30, 15, 0.04), 0 6px 16px -10px rgba(40, 30, 15, 0.14);
 }
 @supports (backdrop-filter: blur(1px)) {
-  .glass { background: rgba(255, 255, 255, 0.62); backdrop-filter: blur(12px) saturate(1.2); }
+  .glass { background: rgba(255, 255, 255, 0.72); backdrop-filter: blur(10px); }
 }
 @media (prefers-reduced-transparency: reduce) {
   .glass { background: #fff; backdrop-filter: none; }
 }
+
+/* Studio Pulse surface: cream fading to white; the faint warm glow behind the lens is drawn by the component */
+.pulse-surface { background: linear-gradient(180deg, var(--gold-tint) 0%, #fff 72%); }
 
 /* ---------- Motion (all CSS; one reduced-motion switch below) ---------- */
 @keyframes grow-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }

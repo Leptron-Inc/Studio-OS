@@ -12,7 +12,7 @@ export function FootageProgress({ progress, label = "recorded" }: { progress: Pr
         aria-label={`${progress.recorded} of ${progress.total} ${label}`}
         className="h-2 min-w-16 flex-1 overflow-hidden rounded-full bg-chart-track"
       >
-        <div className="h-full rounded-full bg-chart-lime" style={{ width: `${progress.percent}%` }} />
+        <div className="h-full rounded-full bg-chart-fill" style={{ width: `${progress.percent}%` }} />
       </div>
       <span className="text-sm font-medium whitespace-nowrap tabular-nums">
         {progress.recorded}/{progress.total} {label}

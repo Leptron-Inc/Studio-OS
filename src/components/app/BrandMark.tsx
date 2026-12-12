@@ -6,7 +6,7 @@ export function BrandMark({ className = "size-8" }: { className?: string }) {
       {Array.from({ length: 8 }, (_, i) => (
         <path key={i} d="M16 5.5 L21.2 9.2 L16 16 Z" fill="#3A3027" stroke="#524437" strokeWidth="0.4" transform={`rotate(${i * 45} 16 16)`} />
       ))}
-      <circle cx="16" cy="16" r="4" fill="#F4B96A" />
+      <circle cx="16" cy="16" r="4" fill="#C27A12" />
     </svg>
   );
 }
