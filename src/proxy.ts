@@ -26,6 +26,10 @@ export async function proxy(request: NextRequest) {
     return res;
   };
 
+  // The import upload is called by fetch(): a signed-out call gets a plain 401 (the route says the same), not a redirect to /login.
+  if (!user && pathname === "/app/enquiries/import/upload") {
+    return new NextResponse("Unauthorized", { status: 401, headers: { "Cache-Control": "no-store", "Content-Type": "text/plain; charset=utf-8" } });
+  }
   if (!user) return isLogin ? response() : redirect("/login");
 
   const { data: membership } = await supabase
@@ -42,7 +46,11 @@ export async function proxy(request: NextRequest) {
   // Crew never see money, leads, quotes, team rates or settings: answer with a real 404 before the page starts streaming.
   // The reply is the same one a page that does not exist gets, so it does not say the page is there.
   if (isApp && membership?.role === "crew" && isCrewBlockedPath(pathname)) {
-    const res = NextResponse.rewrite(new URL("/app/not-found-for-crew", request.url), { status: 404 });
+    // A page view gets the app's not-found page (the same one a missing page shows); anything else (a POST of a form, a Server
+    // Action or the CSV upload) gets a bare 404 and never reaches the page or route.
+    const res = request.method === "GET" || request.method === "HEAD"
+      ? NextResponse.rewrite(new URL("/app/not-found-for-crew", request.url), { status: 404 })
+      : new NextResponse("Not found", { status: 404, headers: { "Cache-Control": "no-store", "Content-Type": "text/plain; charset=utf-8" } });
     response().cookies.getAll().forEach((c) => res.cookies.set(c));
     return res;
   }

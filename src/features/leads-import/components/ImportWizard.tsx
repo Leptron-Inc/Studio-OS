@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { analyzeCsv, confirmImport, previewImport, type Analysis, type Preview } from "../actions";
+import { postImportStep } from "../client";
+import type { Analysis, ConfirmResult, Preview } from "../types";
 import { FIELD_LABELS, IMPORT_FIELDS, mappingProblem, type ImportField, type Mapping } from "../fields";
 import { MAX_BYTES } from "../limits";
 import { LinkButton } from "@/components/app/LinkButton";
@@ -17,48 +18,44 @@ export function ImportWizard() {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState<Step>({ name: "upload" });
-  const [csvText, setCsvText] = useState("");
-  const [filename, setFilename] = useState("");
+  const [file, setFile] = useState<File | null>(null);
   const [mapping, setMapping] = useState<Mapping | null>(null);
   const [pending, start] = useTransition();
 
   function reset() {
     setStep({ name: "upload" });
-    setCsvText("");
-    setFilename("");
+    setFile(null);
     setMapping(null);
     if (fileRef.current) fileRef.current.value = "";
   }
 
-  async function onFile(file: File | undefined) {
-    if (!file) return;
-    if (file.size > MAX_BYTES) return void toast.error("That file is too big (2 MB is the limit).");
-    const text = await file.text();
+  async function onFile(picked: File | undefined) {
+    if (!picked) return;
+    if (picked.size > MAX_BYTES) return void toast.error("That file is too big (2 MB is the limit).");
     start(async () => {
-      const res = await analyzeCsv({ csvText: text });
+      const res = await postImportStep<Analysis>("analyze", picked);
       if (!res.ok) return void toast.error(res.error);
-      setCsvText(text);
-      setFilename(file.name);
+      setFile(picked);
       setMapping(res.data.mapping);
       setStep({ name: "map", analysis: res.data });
     });
   }
 
   function runPreview(analysis: Analysis) {
-    if (!mapping) return;
+    if (!mapping || !file) return;
     const problem = mappingProblem(mapping);
     if (problem) return void toast.error(problem);
     start(async () => {
-      const res = await previewImport({ csvText, mapping });
+      const res = await postImportStep<Preview>("preview", file, mapping);
       if (!res.ok) return void toast.error(res.error);
       setStep({ name: "preview", analysis, preview: res.data });
     });
   }
 
   function runConfirm() {
-    if (!mapping) return;
+    if (!mapping || !file) return;
     start(async () => {
-      const res = await confirmImport({ csvText, mapping, filename });
+      const res = await postImportStep<ConfirmResult>("confirm", file, mapping);
       if (!res.ok) return void toast.error(res.error);
       toast.success(`${res.data.imported} enquiries imported.`);
       setStep({ name: "done", imported: res.data.imported, skipped: res.data.skipped });
@@ -95,7 +92,7 @@ export function ImportWizard() {
       <section className="flex flex-col gap-4 rounded-xl bg-card p-5">
         <div>
           <h2 className="text-base font-medium">2. Match the columns</h2>
-          <p className="text-sm text-muted-foreground">{filename} · {analysis.rowCount} rows. We guessed; change anything that&apos;s wrong.</p>
+          <p className="text-sm text-muted-foreground">{file?.name} · {analysis.rowCount} rows. We guessed; change anything that&apos;s wrong.</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           {IMPORT_FIELDS.map((f: ImportField) => (

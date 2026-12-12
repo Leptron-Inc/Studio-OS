@@ -121,6 +121,8 @@ Photo/video storage or galleries (gallery-link field only) · OTP e-signing · c
 - shadcn uses the Base UI preset, so use the render prop, not asChild.
 - A link that looks like a button is `<LinkButton href=...>` (`src/components/app/LinkButton.tsx`, a plain styled `<Link>`). Never `<Button render={<Link />} nativeButton={false}>`: it gives the link `role="button"` (a unit test fails on it).
 - Next.js 16 generated AGENTS.md; follow it for Next-specific conventions.
+- Server Actions keep the default 1 MB body limit; never raise it. Anything that carries a file (the CSV import) is a route handler with its own size limit, a same-origin check and a plain 401 without a session (`/app/enquiries/import/upload`).
+- The demo sign-in route is `src/app/auth/demo/route.demo.ts`: a route only on a development server (`next.config.ts`, by phase). Do not rename it back to `route.ts`.
 - cacheComponents is off; pages are dynamic by default. Don't add Suspense just for cookies or Date.now().
 
 ## Known gaps

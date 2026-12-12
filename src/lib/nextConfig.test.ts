@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import nextConfig from "../../next.config.ts";
 
@@ -29,5 +29,20 @@ describe("next.config page extensions", () => {
     const dir = join(import.meta.dirname, "..", "app", "auth", "demo");
     assert.ok(existsSync(join(dir, "route.demo.ts")));
     for (const ext of ["ts", "tsx", "js", "jsx"]) assert.ok(!existsSync(join(dir, `route.${ext}`)), `route.${ext}`);
+  });
+
+  it("keeps the framework's default Server Action body limit (no bodySizeLimit override); the CSV import is a route handler", () => {
+    for (const phase of ["phase-development-server", "phase-production-build", "phase-production-server"]) {
+      const cfg = nextConfig(phase);
+      assert.equal(cfg.experimental?.serverActions?.bodySizeLimit, undefined, phase);
+    }
+    const src = readFileSync(join(import.meta.dirname, "..", "..", "next.config.ts"), "utf8");
+    assert.ok(!/bodySizeLimit\s*:/.test(src));
+  });
+  it("the import route and service never log (no console.*), so no CSV text, row or lead data can reach a log", () => {
+    for (const f of [["app", "app", "enquiries", "import", "upload", "route.ts"], ["features", "leads-import", "service.ts"], ["features", "leads-import", "client.ts"]]) {
+      const text = readFileSync(join(import.meta.dirname, "..", ...f), "utf8");
+      assert.ok(!/console\.|logger|Sentry/.test(text), f.join("/"));
+    }
   });
 });

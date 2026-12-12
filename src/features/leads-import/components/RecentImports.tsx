@@ -9,6 +9,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/dates";
 import { undoImport } from "../actions";
+import { RELOAD_MESSAGE } from "../client";
 import type { ImportBatch } from "../queries";
 
 export function RecentImports({ batches }: { batches: ImportBatch[] }) {
@@ -22,7 +23,8 @@ export function RecentImports({ batches }: { batches: ImportBatch[] }) {
     if (!target) return;
     const id = target.id;
     start(async () => {
-      const res = await undoImport({ batchId: id });
+      // a page from before a deploy calls an action that no longer exists: the call throws, so say what to do
+      const res = await undoImport({ batchId: id }).catch(() => ({ ok: false as const, error: RELOAD_MESSAGE }));
       if (res.ok) {
         toast.success(`Undone. ${res.data.deleted} enquiries removed.`);
         setTarget(null);

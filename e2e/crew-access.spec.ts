@@ -333,10 +333,13 @@ test("crew C1 get a real 404 on every owner/manager page, the same as a page tha
     expect(got.text, `${path} shows the same page as a missing one`).toBe(missing.text);
     expect(got.text, `${path} leaks nothing`).not.toMatch(SECRETS);
   }
-  // a POST (what a Server Action sends) to a blocked page is refused and never runs anything: Next answers 400 for an unknown action id.
+  // the CSV upload route, with the headers a browser sends: still a 404 for crew
+  const up = await ctx.request.post("/app/enquiries/import/upload", { headers: { origin: new URL(page.url()).origin, "sec-fetch-site": "same-origin" }, multipart: { step: "analyze", file: { name: "x.csv", mimeType: "text/csv", buffer: Buffer.from("Name,Phone\nA,+919811100099\n") } }, maxRedirects: 0 });
+  expect(up.status(), "crew POST to the import upload").toBe(404);
+  // a POST (what a Server Action or a form sends) to a blocked page is a bare 404 from the proxy and never reaches the page.
   // (Every real action also checks the role with getActionContext and the database checks it again with RLS.)
   const post = await ctx.request.post("/app/settings/studio", { data: "{}", headers: { "content-type": "text/plain", "next-action": "00" }, maxRedirects: 0 });
-  expect([400, 404], "POST to a blocked page").toContain(post.status());
+  expect(post.status(), "POST to a blocked page").toBe(404);
   expect(await post.text()).not.toMatch(SECRETS);
   await ctx.close();
 });
