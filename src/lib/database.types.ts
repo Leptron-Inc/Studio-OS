@@ -179,14 +179,14 @@ isOneToOne: false
                   ]
                 },"crew_roles": {
                   Row: {
-                    "created_at": string,"full_day_rate": number,"half_day_rate": number,"id": string,"name": string,"sort_order": number,"studio_id": string
+                    "created_at": string,"id": string,"name": string,"sort_order": number,"studio_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"full_day_rate"?: number,"half_day_rate"?: number,"id"?: string,"name": string,"sort_order"?: number,"studio_id": string
+                    "created_at"?: string,"id"?: string,"name": string,"sort_order"?: number,"studio_id": string
                   }
                   Update: {
-                    "created_at"?: string,"full_day_rate"?: number,"half_day_rate"?: number,"id"?: string,"name"?: string,"sort_order"?: number,"studio_id"?: string
+                    "created_at"?: string,"id"?: string,"name"?: string,"sort_order"?: number,"studio_id"?: string
                   }
                   Relationships: [
                     {

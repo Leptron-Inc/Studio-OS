@@ -1135,7 +1135,7 @@ begin
     perform set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
     set local role authenticated;
     select id into t_role from public.crew_roles where studio_id = v_studio order by sort_order limit 1;
-    update public.crew_roles set full_day_rate = 3000, half_day_rate = 1500 where id = t_role;
+    update public.crew_role_rates set full_day_rate = 3000, half_day_rate = 1500 where crew_role_id = t_role;
 
     -- members (owner writes directly)
     insert into public.team_members (studio_id, name, phone, member_type, day_rate)
@@ -3284,11 +3284,10 @@ begin
     reset role;
   end;
 
-  -- ---------- 28. Day 14 step 5: crew_role_rates (owner/manager only), insert trigger, temporary two-way sync with recursion guard ----------
+  -- ---------- 28. Day 14 step 5 (contract done): crew_role_rates (owner/manager only), insert trigger, old crew_roles rate columns and sync triggers gone ----------
   declare
     r_o uuid := gen_random_uuid(); r_m uuid := gen_random_uuid(); r_c uuid := gen_random_uuid(); r_x uuid := gen_random_uuid();
     r_s uuid; r_s2 uuid; r_role uuid; r_role2 uuid; r_xrole uuid; r_txt text; r_n int; r_t timestamptz; r_f numeric; r_h numeric;
-    r_old timestamptz := '2020-01-01 00:00:00+00';
   begin
     reset role;
     insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at)
@@ -3305,7 +3304,7 @@ begin
     select id into r_role2 from public.crew_roles where studio_id = r_s order by sort_order offset 1 limit 1;
     select id into r_xrole from public.crew_roles where studio_id = r_s2 limit 1;
 
-    -- 28a. catalog: RLS on, one policy, grants as planned, trigger functions hardened
+    -- 28a. catalog: RLS on, one policy, grants as planned, the insert trigger function hardened
     r_txt := '';
     if not (select relrowsecurity from pg_class where oid = 'public.crew_role_rates'::regclass) then r_txt := r_txt || 'rls-off '; end if;
     if (select count(*) from pg_policies where schemaname = 'public' and tablename = 'crew_role_rates') <> 1
@@ -3314,9 +3313,9 @@ begin
     if not has_table_privilege('authenticated', 'public.crew_role_rates', 'select') or has_table_privilege('authenticated', 'public.crew_role_rates', 'delete') or has_table_privilege('authenticated', 'public.crew_role_rates', 'insert') or has_table_privilege('authenticated', 'public.crew_role_rates', 'update') then r_txt := r_txt || 'auth-table-grant '; end if;
     if not has_column_privilege('authenticated', 'public.crew_role_rates', 'full_day_rate', 'update') or not has_column_privilege('authenticated', 'public.crew_role_rates', 'half_day_rate', 'update') or has_column_privilege('authenticated', 'public.crew_role_rates', 'studio_id', 'update') or has_column_privilege('authenticated', 'public.crew_role_rates', 'crew_role_id', 'update') then r_txt := r_txt || 'auth-column-update '; end if;
     if not has_table_privilege('service_role', 'public.crew_role_rates', 'select,insert,update,delete') then r_txt := r_txt || 'service-role '; end if;
-    if (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('crew_roles_default_rate', 'crew_roles_rates_sync', 'crew_role_rates_sync')
+    if (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'crew_roles_default_rate'
           and p.prosecdef and 'search_path=""' = any (p.proconfig)
-          and not has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute') and not has_function_privilege('public', p.oid, 'execute')) <> 3 then r_txt := r_txt || 'trigger-fn-hardening '; end if;
+          and not has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute') and not has_function_privilege('public', p.oid, 'execute')) <> 1 then r_txt := r_txt || 'trigger-fn-hardening '; end if;
     if r_txt = '' then v_out := v_out || 'PASS 28a  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 28a catalog: ' || r_txt || E'\n'; end if;
 
     -- 28b. 1:1 invariant: every role has a rate row; create_studio's roles got zero rows; a new role gets one
@@ -3328,40 +3327,39 @@ begin
     if not exists (select 1 from public.crew_role_rates where crew_role_id = r_role2 and full_day_rate = 0 and half_day_rate = 0) then r_txt := r_txt || 'new-role-row '; end if;
     delete from public.crew_roles where id = r_role2;
     if exists (select 1 from public.crew_role_rates where crew_role_id = r_role2) then r_txt := r_txt || 'cascade '; end if;
-    -- a role inserted with explicit old-column rates ends equal on both sides
-    insert into public.crew_roles (studio_id, name, sort_order, full_day_rate, half_day_rate) values (r_s, 'Rates Explicit', 98, 7000, 4000) returning id into r_role2;
-    if not exists (select 1 from public.crew_role_rates q join public.crew_roles r on r.id = q.crew_role_id where q.crew_role_id = r_role2 and q.full_day_rate = 7000 and q.half_day_rate = 4000 and r.full_day_rate = 7000 and r.half_day_rate = 4000) then r_txt := r_txt || 'explicit-insert '; end if;
-    delete from public.crew_roles where id = r_role2;
     if r_txt = '' then v_out := v_out || 'PASS 28b  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 28b one row per role: ' || r_txt || E'\n'; end if;
 
-    -- 28c. sync old -> new, with the recursion guard
+    -- 28c. contract: crew_roles has no rate column, the two temporary sync triggers and functions are gone, the insert trigger stays
     r_txt := '';
-    update public.crew_role_rates set updated_at = r_old where crew_role_id = r_role;
-    update public.crew_roles set full_day_rate = full_day_rate where id = r_role;            -- same value
-    select updated_at into r_t from public.crew_role_rates where crew_role_id = r_role;
-    if r_t <> r_old then r_txt := r_txt || 'same-value-touched '; end if;
-    update public.crew_roles set full_day_rate = 12345, half_day_rate = 6789 where id = r_role;  -- new value
-    select full_day_rate, half_day_rate, updated_at into r_f, r_h, r_t from public.crew_role_rates where crew_role_id = r_role;
-    if (r_f, r_h) <> (12345, 6789) then r_txt := r_txt || 'not-copied-forward '; end if;
-    if r_t = r_old then r_txt := r_txt || 'updated_at-not-set '; end if;
-    select full_day_rate, half_day_rate into r_f, r_h from public.crew_roles where id = r_role;
-    if (r_f, r_h) <> (12345, 6789) then r_txt := r_txt || 'old-changed '; end if;
-    if r_txt = '' then v_out := v_out || 'PASS 28c  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 28c old to new sync: ' || r_txt || E'\n'; end if;
+    if (select string_agg(column_name::text, ',' order by column_name) from information_schema.columns where table_schema = 'public' and table_name = 'crew_roles')
+         is distinct from 'created_at,id,name,sort_order,studio_id' then r_txt := r_txt || 'columns-' || coalesce((select string_agg(column_name::text, ',' order by column_name) from information_schema.columns where table_schema = 'public' and table_name = 'crew_roles'), 'none') || ' '; end if;
+    if exists (select 1 from pg_trigger where not tgisinternal and tgname in ('crew_roles_rates_sync', 'crew_role_rates_sync')) then r_txt := r_txt || 'sync-trigger-left '; end if;
+    if exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname in ('crew_roles_rates_sync', 'crew_role_rates_sync')) then r_txt := r_txt || 'sync-function-left '; end if;
+    if not exists (select 1 from pg_trigger where not tgisinternal and tgname = 'crew_roles_default_rate' and tgrelid = 'public.crew_roles'::regclass) then r_txt := r_txt || 'default-rate-trigger-missing '; end if;
+    -- no function body still reads the old columns through crew_roles
+    if exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and pg_get_functiondef(p.oid) ~ '\mcrew_roles\M[^;]*\M(full|half)_day_rate') then r_txt := r_txt || 'function-reads-old-column '; end if;
+    if r_txt = '' then v_out := v_out || 'PASS 28c  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 28c contract: ' || r_txt || E'\n'; end if;
 
-    -- 28d. sync new -> old, with the recursion guard (a bounce back would reset updated_at)
+    -- 28d. nobody can read a rate from crew_roles: crew and manager both get "column does not exist"; crew still read the role list
     r_txt := '';
-    update public.crew_role_rates set updated_at = r_old where crew_role_id = r_role;
+    perform set_config('request.jwt.claims', json_build_object('sub', r_c, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    begin execute 'select full_day_rate from public.crew_roles'; r_txt := r_txt || 'crew-reads-full '; exception when undefined_column then null; when others then r_txt := r_txt || 'crew-full-code-' || sqlstate || ' '; end;
+    begin execute 'select half_day_rate from public.crew_roles'; r_txt := r_txt || 'crew-reads-half '; exception when undefined_column then null; when others then r_txt := r_txt || 'crew-half-code-' || sqlstate || ' '; end;
+    select count(*) into r_n from public.crew_roles where studio_id = r_s; if r_n = 0 then r_txt := r_txt || 'crew-cannot-list-roles '; end if;
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', r_m, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    begin execute 'select full_day_rate from public.crew_roles'; r_txt := r_txt || 'manager-reads-old '; exception when undefined_column then null; when others then r_txt := r_txt || 'manager-code-' || sqlstate || ' '; end;
+    begin execute 'update public.crew_roles set half_day_rate = 1'; r_txt := r_txt || 'manager-writes-old '; exception when undefined_column then null; when others then r_txt := r_txt || 'manager-write-code-' || sqlstate || ' '; end;
+    reset role;
+    -- a write to crew_role_rates does not touch crew_roles (no sync any more) and keeps its own updated_at
+    update public.crew_role_rates set updated_at = '2020-01-01 00:00:00+00' where crew_role_id = r_role;
     update public.crew_role_rates set full_day_rate = 22222, half_day_rate = 11111 where crew_role_id = r_role;
-    select full_day_rate, half_day_rate into r_f, r_h from public.crew_roles where id = r_role;
-    if (r_f, r_h) <> (22222, 11111) then r_txt := r_txt || 'not-copied-back '; end if;
-    select updated_at into r_t from public.crew_role_rates where crew_role_id = r_role;
-    if r_t <> r_old then r_txt := r_txt || 'bounced '; end if;
-    update public.crew_role_rates set full_day_rate = 22222 where crew_role_id = r_role;      -- same value
-    select full_day_rate, half_day_rate into r_f, r_h from public.crew_role_rates where crew_role_id = r_role;
-    if (r_f, r_h) <> (22222, 11111) then r_txt := r_txt || 'same-value-changed '; end if;
+    select full_day_rate, half_day_rate, updated_at into r_f, r_h, r_t from public.crew_role_rates where crew_role_id = r_role;
+    if (r_f, r_h) <> (22222, 11111) then r_txt := r_txt || 'rate-write-lost '; end if;
     update public.crew_role_rates set full_day_rate = 0, half_day_rate = 0 where crew_role_id = r_role;
-    if exists (select 1 from public.crew_roles where id = r_role and (full_day_rate, half_day_rate) <> (0, 0)) then r_txt := r_txt || 'reset '; end if;
-    if r_txt = '' then v_out := v_out || 'PASS 28d  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 28d new to old sync: ' || r_txt || E'\n'; end if;
+    if r_txt = '' then v_out := v_out || 'PASS 28d  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 28d old columns gone: ' || r_txt || E'\n'; end if;
 
     -- 28e. access: crew and other studios read nothing; owner/manager read and write their own rates only
     r_txt := '';
@@ -3385,7 +3383,7 @@ begin
     begin update public.crew_role_rates set studio_id = r_s2 where crew_role_id = r_role; r_txt := r_txt || 'studio_id-update '; exception when insufficient_privilege then null; when others then r_txt := r_txt || 'studio_id-code-' || sqlstate || ' '; end;
     begin delete from public.crew_role_rates where crew_role_id = r_role; r_txt := r_txt || 'delete '; exception when insufficient_privilege then null; when others then r_txt := r_txt || 'delete-code-' || sqlstate || ' '; end;
     reset role;
-    if exists (select 1 from public.crew_roles where id = r_role and (full_day_rate, half_day_rate) <> (31000, 19000)) then r_txt := r_txt || 'manager-write-not-synced '; end if;
+    if (select full_day_rate from public.crew_role_rates where crew_role_id = r_role) <> 31000 then r_txt := r_txt || 'manager-write-not-saved '; end if;
     if r_txt = '' then v_out := v_out || 'PASS 28e  '; else v_fail := v_fail + 1; v_out := v_out || E'FAIL 28e access: ' || r_txt || E'\n'; end if;
 
     -- 28f. add_crew_slot reads the new table; a missing rate row raises "rate missing" and never prices at 0
