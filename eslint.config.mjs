@@ -10,6 +10,7 @@ const eslintConfig = defineConfig([
     // Default ignores of eslint-config-next:
     ".next/**",
     ".next-e2e/**", // Playwright servers and the verification build (NEXT_DIST_DIR)
+    ".next-csp/**", // the production build the CSP crawl runs against
     "out/**",
     "build/**",
     "next-env.d.ts",

@@ -14,10 +14,12 @@ const env = loadTestEnv();
 const PORT = 3100;
 /** Specs that need AI intake OFF (the way production runs) live in playwright.flag-off.config.ts. */
 export const FLAG_OFF_SPEC = /ai-intake-off\.spec\.ts$/;
+/** The CSP crawl needs a production build and has its own config (playwright.csp.config.ts). */
+export const CSP_SPEC = /csp-crawl\.spec\.ts$/;
 
 export default defineConfig({
   testDir: "./e2e",
-  testIgnore: FLAG_OFF_SPEC,
+  testIgnore: [FLAG_OFF_SPEC, CSP_SPEC],
   outputDir: process.env.E2E_OUTPUT_DIR ?? "test-results",
   globalSetup: "./e2e/global-setup.ts",
   fullyParallel: false,

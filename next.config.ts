@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants.js";
+import { headerRules } from "./src/lib/securityHeaders.ts";
 
 /**
  * Route files that exist only on a development server. `src/app/auth/demo/route.demo.ts` (the local demo sign-in link, used by
@@ -29,30 +30,9 @@ function buildConfig(pageExtensions: string[]): NextConfig {
     outputFileTracingIncludes: {
       "/app/quotes/[id]/pdf": ["./src/features/quotes/pdf/fonts/*.ttf"],
     },
-    // Quote and portal links carry a secret token: never index them, never leak it as a referrer.
+    // Every security header (and the quote/portal/enquiry-form ones) lives in src/lib/securityHeaders.ts.
     async headers() {
-      return [
-        {
-          source: "/q/:path*",
-          headers: [
-            { key: "Referrer-Policy", value: "no-referrer" },
-            { key: "X-Robots-Tag", value: "noindex, nofollow" },
-            { key: "Cache-Control", value: "private, no-store" },
-          ],
-        },
-        {
-          source: "/e/:path*",
-          headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
-        },
-        {
-          source: "/p/:path*",
-          headers: [
-            { key: "Referrer-Policy", value: "no-referrer" },
-            { key: "X-Robots-Tag", value: "noindex, nofollow" },
-            { key: "Cache-Control", value: "private, no-store" },
-          ],
-        },
-      ];
+      return headerRules();
     },
     turbopack: {
       rules: {

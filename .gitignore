@@ -53,4 +53,6 @@ next-env.d.ts
 
 /test-results-flag-off/
 /test-results-demo/
+/test-results-csp/
 /.next-e2e/
+/.next-csp/

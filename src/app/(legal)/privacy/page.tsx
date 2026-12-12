@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import { LEGAL, LegalDoc } from "@/features/legal/LegalDoc";
 import { aiIntakeEnabled } from "@/lib/flags";
 
+// Dynamic on purpose: the Content-Security-Policy nonce is made per request, so a page cannot be prerendered.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Privacy",
   description: "What Studio OS collects, why, who processes it, and how to reach us.",

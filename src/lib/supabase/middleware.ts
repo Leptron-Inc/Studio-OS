@@ -6,8 +6,14 @@ import type { Database } from "@/lib/database.types";
  * Refreshes the Supabase session cookie and returns the response, the user
  * and the Supabase client. Used by src/proxy.ts (Next 16's name for middleware).
  */
-export async function updateSession(request: NextRequest) {
-  let response = NextResponse.next({ request });
+export async function updateSession(request: NextRequest, extraRequestHeaders: Record<string, string> = {}) {
+  // The headers the page sees: the request's own plus the CSP nonce headers (set after the cookies, so a refreshed session cookie is included).
+  const next = () => {
+    const headers = new Headers(request.headers);
+    for (const [k, v] of Object.entries(extraRequestHeaders)) headers.set(k, v);
+    return NextResponse.next({ request: { headers } });
+  };
+  let response = next();
 
   const supabase = createServerClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -17,7 +23,7 @@ export async function updateSession(request: NextRequest) {
         getAll: () => request.cookies.getAll(),
         setAll(cookiesToSet) {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-          response = NextResponse.next({ request });
+          response = next();
           cookiesToSet.forEach(({ name, value, options }) =>
             response.cookies.set(name, value, options),
           );
