@@ -77,7 +77,7 @@ test.describe.serial("demo wedding", () => {
 
     // 1. empty studio: both actions are offered
     await page.goto("/app", { waitUntil: "networkidle" });
-    await expect(page.getByRole("button", { name: "Add your first enquiry" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Add your first enquiry" })).toBeVisible();
     await page.getByRole("button", { name: "Load demo wedding" }).click();
     await expect(page.getByText("You're looking at a demo wedding")).toBeVisible();
 

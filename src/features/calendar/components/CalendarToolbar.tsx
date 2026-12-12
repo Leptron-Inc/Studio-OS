@@ -1,9 +1,9 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { shiftAnchor, monthTitle, weekTitle } from "../range";
 import { calendarHref, type CalendarParams } from "../schemas";
+import { LinkButton } from "@/components/app/LinkButton";
 
 /** Prev / next / Today, the title, Month | Week, and the archived toggle. All links, so it works without client state. */
 export function CalendarToolbar({ params, today, extra }: { params: CalendarParams; today: string; extra?: React.ReactNode }) {
@@ -16,15 +16,15 @@ export function CalendarToolbar({ params, today, extra }: { params: CalendarPara
           {title}
         </h2>
         <div className="flex items-center gap-1">
-          <Button variant="outline" size="icon" nativeButton={false} render={<Link href={href({ date: shiftAnchor(params.view, params.date, -1) })} />} aria-label="Previous">
+          <LinkButton href={href({ date: shiftAnchor(params.view, params.date, -1) })} variant="outline" size="icon" aria-label="Previous">
             <ChevronLeft />
-          </Button>
-          <Button variant="outline" nativeButton={false} render={<Link href={href({ date: today })} />}>
+          </LinkButton>
+          <LinkButton href={href({ date: today })} variant="outline">
             Today
-          </Button>
-          <Button variant="outline" size="icon" nativeButton={false} render={<Link href={href({ date: shiftAnchor(params.view, params.date, 1) })} />} aria-label="Next">
+          </LinkButton>
+          <LinkButton href={href({ date: shiftAnchor(params.view, params.date, 1) })} variant="outline" size="icon" aria-label="Next">
             <ChevronRight />
-          </Button>
+          </LinkButton>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">

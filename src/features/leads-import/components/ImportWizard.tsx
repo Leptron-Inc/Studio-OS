@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -8,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { analyzeCsv, confirmImport, previewImport, type Analysis, type Preview } from "../actions";
 import { FIELD_LABELS, IMPORT_FIELDS, mappingProblem, type ImportField, type Mapping } from "../fields";
 import { MAX_BYTES } from "../limits";
+import { LinkButton } from "@/components/app/LinkButton";
 
 type Step = { name: "upload" } | { name: "map"; analysis: Analysis } | { name: "preview"; analysis: Analysis; preview: Preview } | { name: "done"; imported: number; skipped: number };
 
@@ -176,7 +176,7 @@ export function ImportWizard() {
         <h2 className="text-base font-medium">Done</h2>
         <p className="text-sm">{step.imported} enquiries imported{step.skipped > 0 ? `, ${step.skipped} duplicates skipped` : ""}. You can undo this below for 7 days.</p>
         <div className="flex gap-2">
-          <Button render={<Link href="/app/enquiries" />} nativeButton={false}>See enquiries</Button>
+          <LinkButton href="/app/enquiries">See enquiries</LinkButton>
           <Button variant="outline" onClick={reset}>Import another file</Button>
         </div>
       </section>

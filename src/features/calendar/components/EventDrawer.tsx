@@ -1,12 +1,10 @@
 "use client";
 
 import { AlertTriangle, Clock, ExternalLink, Loader2, MapPin } from "lucide-react";
-import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { OptionSelect, type Option } from "@/components/app/OptionSelect";
-import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { assignCrew } from "@/features/projects/crew/actions";
 import { UNASSIGNED } from "@/features/projects/crew/constants";
@@ -17,6 +15,7 @@ import { sortForAssignment } from "@/features/team/sort";
 import { CHIP_CLASS, CHIP_LABEL } from "../chips";
 import type { CalendarEvent, CalendarMember, CalendarSlot } from "../queries";
 import { cn } from "@/lib/utils";
+import { LinkButton } from "@/components/app/LinkButton";
 
 /**
  * Event details with inline crew assignment. No money anywhere: no slot rates, payments or
@@ -76,10 +75,10 @@ function DrawerBody({ event, members }: { event: CalendarEvent; members: Calenda
             ))}
           </ul>
         )}
-        <Button className="mt-4" variant="outline" nativeButton={false} render={<Link href={`/app/projects/${event.project.id}/crew`} />}>
+        <LinkButton href={`/app/projects/${event.project.id}/crew`} className="mt-4" variant="outline">
           <ExternalLink />
           Open project crew
-        </Button>
+        </LinkButton>
       </div>
     </>
   );

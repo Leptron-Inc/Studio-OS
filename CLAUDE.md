@@ -119,15 +119,12 @@ Photo/video storage or galleries (gallery-link field only) · OTP e-signing · c
 
 ## Notes from setup
 - shadcn uses the Base UI preset, so use the render prop, not asChild.
-- When a Button renders a link via render, also set nativeButton={false}.
+- A link that looks like a button is `<LinkButton href=...>` (`src/components/app/LinkButton.tsx`, a plain styled `<Link>`). Never `<Button render={<Link />} nativeButton={false}>`: it gives the link `role="button"` (a unit test fails on it).
 - Next.js 16 generated AGENTS.md; follow it for Next-specific conventions.
 - cacheComponents is off; pages are dynamic by default. Don't add Suspense just for cookies or Date.now().
 
 ## Known gaps
 - **Crew reads are limited at RLS level (Day 14 step 4, `20261214100000_day14_crew_read_rls.sql`).** Crew read only their own `event_crew` rows, the events they are assigned to, the projects they have an event, deliverable or client request on (the project row only), themselves and teammates on their own events (`team_members`; names and role titles, no phone or rate), their own `studio_members` row and profile; `services` and `deliverable_types` (price lists) and writes to `studio-assets` are owner/manager only. `v_crew_clashes` follows automatically (own double-bookings only). The crew calendar still filters by `team_members.user_id` as a second layer. Open: crew can still read the `studios` row (GSTIN, UPI id, plan, survey, default terms); see `docs/SESSIONS.md`. Crew day rates live in `crew_role_rates` (owner/manager only); `crew_roles` has no rate columns (Day 14 step 5).
-
-
-- **Day 14 hardening: link-styled buttons expose `role="button"`.** `Button` with `render={<Link />}` and `nativeButton={false}` gets `role="button"` from Base UI, so screen readers announce a link as a button and `getByRole("link")` misses it (e.g. "Jump to ..." in the calendar empty state). Pick: drop the role on link renders, or restyle links with `buttonVariants` on a plain `<Link>`.
 
 - **AI intake (`src/features/ai-intake/`, `docs/AI_INTAKE.md`)** is behind `AI_INTAKE_ENABLED=1` (off in production until the owner turns it on). The model sees only the pasted text, has no tools and its reply only pre-fills the enquiry form; a person saves through `createLead`. Never log the pasted text, keys or model output. The mock model works only on a local Supabase URL and never in a production build.
 

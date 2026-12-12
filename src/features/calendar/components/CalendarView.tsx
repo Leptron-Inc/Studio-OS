@@ -1,10 +1,8 @@
 "use client";
 
 import { CalendarSearch } from "lucide-react";
-import Link from "next/link";
 import { useState } from "react";
 import { EmptyState } from "@/components/app/EmptyState";
-import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/dates";
 import type { CalendarData } from "../queries";
 import { monthGrid, weekRange } from "../range";
@@ -16,6 +14,7 @@ import { ExportLink } from "./ExportLink";
 import { MemberFilter } from "./MemberFilter";
 import { MonthGrid } from "./MonthGrid";
 import { WeekView } from "./WeekView";
+import { LinkButton } from "@/components/app/LinkButton";
 
 /** Manager calendar: toolbar, month grid or week list, the tapped day's events, and the empty-month shortcut. */
 export function CalendarView({ data, params }: { data: CalendarData; params: CalendarParams }) {
@@ -49,9 +48,9 @@ export function CalendarView({ data, params }: { data: CalendarData; params: Cal
             description={nextDate ? `Your next event is on ${formatDate(nextDate)}.` : "No upcoming events. Add events on a project's Events tab."}
           >
             {nextDate && (
-              <Button nativeButton={false} render={<Link href={calendarHref({ ...params, date: nextDate }, today)} />}>
+              <LinkButton href={calendarHref({ ...params, date: nextDate }, today)}>
                 Jump to {formatDate(nextDate)}
-              </Button>
+              </LinkButton>
             )}
           </EmptyState>
         </div>

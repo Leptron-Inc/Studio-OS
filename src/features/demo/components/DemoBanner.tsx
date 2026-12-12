@@ -1,13 +1,13 @@
 "use client";
 
 import { FlaskConical } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { removeDemoWedding } from "../actions";
+import { LinkButton } from "@/components/app/LinkButton";
 
 /** Shown on the dashboard while a demo wedding exists. One click removes it (after a confirm). */
 export function DemoBanner({ projectId, hidden }: { projectId: string; hidden: boolean }) {
@@ -26,7 +26,7 @@ export function DemoBanner({ projectId, hidden }: { projectId: string; hidden: b
         </p>
       </div>
       <div className="flex shrink-0 gap-2">
-        <Button variant="outline" size="sm" nativeButton={false} render={<Link href={`/app/projects/${projectId}`} />}>Open demo</Button>
+        <LinkButton href={`/app/projects/${projectId}`} variant="outline" size="sm">Open demo</LinkButton>
         <Button variant="destructive" size="sm" disabled={pending} onClick={() => setOpen(true)}>Remove demo</Button>
       </div>
       <ConfirmDialog

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Inbox, SearchX, Upload } from "lucide-react";
-import Link from "next/link";
 import { Suspense } from "react";
 import { z } from "zod";
 import { CopyButton } from "@/components/app/CopyButton";
@@ -9,7 +8,6 @@ import { PageHeader } from "@/components/app/PageHeader";
 import { SegmentedLinks } from "@/components/app/SegmentedLinks";
 import { Skeleton } from "@/components/ui/skeleton";
 import { enquiryFormUrl } from "@/lib/slug";
-import { Button } from "@/components/ui/button";
 import { requireRole } from "@/features/studio/queries";
 import { AddLeadButton } from "@/features/leads/components/AddLeadButton";
 import { PasteChatButton } from "@/features/ai-intake/components/PasteChatButton";
@@ -23,6 +21,7 @@ import { LeadsBoard } from "@/features/leads/components/LeadsBoard";
 import { LeadsTable } from "@/features/leads/components/LeadsTable";
 import { getLead, hasAnyLeads, listLeads } from "@/features/leads/queries";
 import { parseLeadFilters } from "@/features/leads/schemas";
+import { LinkButton } from "@/components/app/LinkButton";
 
 export const metadata: Metadata = { title: "Enquiries" };
 
@@ -97,9 +96,9 @@ export default async function EnquiriesPage({ searchParams }: PageProps<"/app/en
         description="Every lead, from first message to booked."
         actions={
           <>
-            <Button variant="outline" render={<Link href="/app/enquiries/import" />} nativeButton={false}>
+            <LinkButton href="/app/enquiries/import" variant="outline">
               <Upload className="size-4" /> Import CSV
-            </Button>
+            </LinkButton>
             {aiIntakeEnabled() ? <PasteChatButton /> : <PasteChatComingSoon />}
             <ExportCsvButton />
             <AddLeadButton />

@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Inbox } from "lucide-react";
 import { PageHeader } from "@/components/app/PageHeader";
 import { EmptyState } from "@/components/app/EmptyState";
-import { Button } from "@/components/ui/button";
 import { CrewDashboard } from "@/features/dashboard/components/CrewDashboard";
 import { PostProductionCard, RequestsCard, ThisMonthCard } from "@/features/dashboard/components/CountsCards";
 import { EnquiriesCard } from "@/features/dashboard/components/EnquiriesCard";
@@ -17,6 +15,7 @@ import { deltaPercent } from "@/features/dashboard/stats";
 import { DemoBanner } from "@/features/demo/components/DemoBanner";
 import { LoadDemoButton } from "@/features/demo/components/LoadDemoButton";
 import { getCurrentStudio } from "@/features/studio/queries";
+import { LinkButton } from "@/components/app/LinkButton";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -40,7 +39,7 @@ export default async function DashboardPage() {
         <PageHeader title="Dashboard" description={studio.name} />
         <EmptyState icon={Inbox} title="Nothing here yet" description="Add your first enquiry, or load a sample wedding to see how a booking runs from enquiry to final payment. You can remove the sample in one click.">
           <div className="flex flex-wrap justify-center gap-2">
-            <Button nativeButton={false} render={<Link href="/app/enquiries" />}>Add your first enquiry</Button>
+            <LinkButton href="/app/enquiries">Add your first enquiry</LinkButton>
             <LoadDemoButton variant="outline" />
           </div>
         </EmptyState>
@@ -54,10 +53,10 @@ export default async function DashboardPage() {
         title="Dashboard"
         description={studio.name}
         actions={
-          <Button nativeButton={false} render={<Link href="/app/enquiries" />}>
+          <LinkButton href="/app/enquiries">
             <Inbox />
             Enquiries
-          </Button>
+          </LinkButton>
         }
       />
       <div className="flex flex-col gap-3">

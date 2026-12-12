@@ -1,18 +1,17 @@
-import Link from "next/link";
 import { CalendarDays } from "lucide-react";
 import { EmptyState } from "@/components/app/EmptyState";
 import { StatusBadge } from "@/components/app/StatusBadge";
-import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/dates";
 import type { CrewDashboardData } from "../crewQueries";
 import { DashCard, EmptyLine } from "./DashCard";
+import { LinkButton } from "@/components/app/LinkButton";
 
 /** Crew version: my next events and my deliverables. Nothing about money. */
 export function CrewDashboard({ data }: { data: CrewDashboardData }) {
   if (!data.linked) {
     return (
       <EmptyState icon={CalendarDays} title="Your schedule isn't set up yet" description="Ask the studio to link your login to your name in Team. Then your events and work show up here.">
-        <Button nativeButton={false} render={<Link href="/app/calendar" />}>Open calendar</Button>
+        <LinkButton href="/app/calendar">Open calendar</LinkButton>
       </EmptyState>
     );
   }

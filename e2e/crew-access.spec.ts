@@ -364,6 +364,7 @@ test("crew C1 open every page in their menu and every detail page they are linke
     expect(res?.status(), path).toBe(200);
     await page.waitForLoadState("networkidle");
     expect(await page.locator("body").innerText(), path).not.toMatch(/page not found|something went wrong|application error/i);
+    await expect(page.locator("a[role='button']"), `${path}: no link may claim to be a button`).toHaveCount(0);
   };
   await open("/app");
   // the menu is whatever the sidebar shows crew: every link in it must open
