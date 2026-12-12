@@ -10,7 +10,7 @@ import { sendQuote } from "@/lib/whatsapp";
 
 export const metadata: Metadata = { title: "Quote" };
 
-/** Quote builder. Owner/manager only (crew are redirected by requireRole; RLS hides quotes anyway). */
+/** Quote builder. Owner/manager only (crew get a 404 from the proxy and requireRole; RLS hides quotes anyway). */
 export default async function QuotePage({ params }: PageProps<"/app/quotes/[id]">) {
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();

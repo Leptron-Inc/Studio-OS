@@ -84,11 +84,11 @@ test("manager sees it too", async ({ browser }) => {
   await ctx.close();
 });
 
-test("crew never see it: the enquiries page sends them back to the dashboard", async ({ browser }) => {
+test("crew never see it: the enquiries page is a real 404 for them", async ({ browser }) => {
   const ctx = await memberContext(browser, crewEmail);
   const page = await ctx.newPage();
-  await page.goto("/app/enquiries", { waitUntil: "networkidle" });
-  await expect(page).not.toHaveURL(/\/app\/enquiries/);
+  const res = await page.goto("/app/enquiries", { waitUntil: "networkidle" });
+  expect(res?.status()).toBe(404);
   await expect(page.getByText("Paste a chat")).toHaveCount(0);
   await expect(page.getByText("Coming soon")).toHaveCount(0);
   await ctx.close();

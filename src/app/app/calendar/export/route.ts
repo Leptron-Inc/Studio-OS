@@ -8,8 +8,8 @@ import { createClient } from "@/lib/supabase/server";
 
 /**
  * GET /app/calendar/export?view=month|week&date=YYYY-MM-DD&member=<uuid>&archived=1
- * The visible month or week as CSV. Signed-in owner/manager only (401 without a session, 403 for
- * crew), scoped to the caller's own studio, never cached.
+ * The visible month or week as CSV. Signed-in owner/manager only (401 without a session, a plain 404 for
+ * crew, who get the same answer from the proxy first), scoped to the caller's own studio, never cached.
  */
 const headers = (extra: Record<string, string> = {}) => ({
   "Cache-Control": "no-store",
@@ -22,7 +22,7 @@ export async function GET(request: Request) {
   if (!data.user) return new Response("Please sign in.", { status: 401, headers: headers() });
 
   const auth = await getActionContext(["owner", "manager"]);
-  if (!auth.ok) return new Response("Only owners and managers can export the calendar.", { status: 403, headers: headers() });
+  if (!auth.ok) return new Response("Not found", { status: 404, headers: headers() });
   const { supabase, studioId } = auth.ctx;
 
   const params = parseCalendarParams(Object.fromEntries(new URL(request.url).searchParams), todayIST());

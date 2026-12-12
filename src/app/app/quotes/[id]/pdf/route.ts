@@ -3,13 +3,13 @@ import { getQuotePdfData } from "@/features/quotes/pdf/data";
 import { renderQuotePdf } from "@/features/quotes/pdf/QuotePdf";
 import { getActionContext } from "@/features/studio/auth";
 
-/** Quote PDF download. Owner/manager only; data is read through RLS for their studio. */
+/** Quote PDF download. Owner/manager only (crew get a 404); data is read through RLS for their studio. */
 export async function GET(_req: Request, ctx: RouteContext<"/app/quotes/[id]/pdf">) {
   const { id } = await ctx.params;
   if (!z.uuid().safeParse(id).success) return new Response("Not found", { status: 404 });
 
   const auth = await getActionContext(["owner", "manager"]);
-  if (!auth.ok) return new Response(auth.error, { status: 403 });
+  if (!auth.ok) return new Response("Not found", { status: 404 }); // crew (and anyone else not allowed) get what a missing quote gets
 
   const data = await getQuotePdfData(auth.ctx.supabase, auth.ctx.studioId, id);
   if (!data) return new Response("Not found", { status: 404 });

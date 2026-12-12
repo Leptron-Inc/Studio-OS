@@ -4,7 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { requireRole } from "@/features/studio/queries";
 import { SettingsSideNav, SettingsTabs } from "@/features/settings/components/SettingsTabs";
 
-/** Owner/manager only. Crew are sent back to the dashboard. */
+/** Owner/manager only. Crew get a 404 (the proxy answers it first). */
 async function Guard({ children }: { children: ReactNode }) {
   await requireRole(["owner", "manager"]);
   return children;

@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/database.types";
 
@@ -49,9 +49,10 @@ export const getCurrentStudio = cache(async (): Promise<CurrentStudio> => {
   };
 });
 
-/** For money pages: crew are sent back to the dashboard. */
+/** For owner/manager pages: any other role gets a 404. */
 export async function requireRole(allowed: MemberRole[]): Promise<CurrentStudio> {
   const current = await getCurrentStudio();
-  if (!allowed.includes(current.role)) redirect("/app");
+  // A page a role may not open is a 404, never a redirect (the proxy answers the real HTTP 404 first for crew).
+  if (!allowed.includes(current.role)) notFound();
   return current;
 }

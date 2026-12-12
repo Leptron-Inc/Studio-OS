@@ -9,7 +9,7 @@ export type RosterMember = Omit<Database["public"]["Functions"]["list_roster"]["
 export type CrewRoleLite = { id: string; name: string };
 
 /**
- * The roster with phone and day rate. Owner/manager only: crew are redirected here,
+ * The roster with phone and day rate. Owner/manager only: crew get a 404 here,
  * and the database refuses them anyway (list_roster returns nothing for crew).
  */
 export async function getTeam() {

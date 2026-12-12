@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { isMoneyPath } from "@/lib/moneyPaths";
+import { isCrewBlockedPath } from "@/lib/crewBlockedPaths";
 import { updateSession } from "@/lib/supabase/middleware";
 
 /**
@@ -39,8 +39,9 @@ export async function proxy(request: NextRequest) {
 
   if (isLogin) return redirect(hasStudio ? "/app" : "/onboarding");
   if (isApp && !hasStudio) return redirect("/onboarding");
-  // Crew never see money pages: answer with a real 404 before the page starts streaming.
-  if (isApp && membership?.role === "crew" && isMoneyPath(pathname)) {
+  // Crew never see money, leads, quotes, team rates or settings: answer with a real 404 before the page starts streaming.
+  // The reply is the same one a page that does not exist gets, so it does not say the page is there.
+  if (isApp && membership?.role === "crew" && isCrewBlockedPath(pathname)) {
     const res = NextResponse.rewrite(new URL("/app/not-found-for-crew", request.url), { status: 404 });
     response().cookies.getAll().forEach((c) => res.cookies.set(c));
     return res;

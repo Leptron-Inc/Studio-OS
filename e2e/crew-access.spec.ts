@@ -92,6 +92,8 @@ test.beforeAll(async () => {
   must("rates", await admin.from("event_crew_private").insert([{ event_crew_id: ids.s1, studio_id: studioId, rate: 4001 }, { event_crew_id: ids.s2, studio_id: studioId, rate: 4002 }]));
   must("deliverable", await admin.from("deliverables").insert({ studio_id: studioId, project_id: ids.p2, name: "Teaser for Crew One", assigned_to: ids.t1 }));
   must("payment", await admin.from("payments").insert({ studio_id: studioId, project_id: ids.p1, name: "Advance", amount: 91234 }));
+  ids.lead = mustId("lead", await admin.from("leads").insert({ studio_id: studioId, name: "Leaky Lead Name", phone: "+919811199999" }).select("id").single());
+  ids.quote = mustId("quote", await admin.from("quotes").insert({ studio_id: studioId, title: "Leaky Quote Title" }).select("id").single());
 });
 
 test.afterAll(async () => {
@@ -290,6 +292,96 @@ test("crew day rates live in crew_role_rates only: crew read nothing, the old co
   await setRates(1, "9000", "5000", roles[1].id);
   await page.reload();
   await expect(page.getByText("Rate missing for this role")).toHaveCount(0);
+  await ctx.close();
+});
+
+/** Pages crew must not open (Day 14 step 6): leads, quotes, team rates, settings, a new project, the calendar export, money. */
+function blockedPaths(): string[] {
+  return [
+    "/app/enquiries", `/app/enquiries/${ids.lead}`, "/app/enquiries/import", "/app/enquiries/import/upload",
+    "/app/quotes", `/app/quotes/${ids.quote}`, `/app/quotes/${ids.quote}/pdf`,
+    "/app/team",
+    "/app/settings", "/app/settings/studio", "/app/settings/services", "/app/settings/packages", `/app/settings/packages/${ids.lead}`,
+    "/app/settings/payments", "/app/settings/deliverables", "/app/settings/team",
+    "/app/projects/new", "/app/calendar/export", "/app/finances", "/app/finances/export",
+    `/app/projects/${ids.p1}/payments`, `/app/projects/${ids.p1}/expenses`,
+  ];
+}
+const SECRETS = /Leaky Lead Name|Leaky Quote Title|Leaky Client|9811199999|₹|\bINR\b|91,?234/;
+
+test("crew C1 get a real 404 on every owner/manager page, the same as a page that does not exist, and no content leaks", async ({ browser }) => {
+  const ctx = await context(browser, "c1");
+  const page = await ctx.newPage();
+  const bodyOf = async (path: string) => {
+    const res = await page.goto(path, { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle");
+    return { status: res?.status(), url: new URL(page.url()).pathname, text: (await page.locator("body").innerText()).replace(/\s+/g, " ").trim() };
+  };
+  const missing = await bodyOf(`/app/zz-not-a-page-${run}`);
+  expect(missing.status).toBe(404);
+  for (const path of blockedPaths()) {
+    const raw = await ctx.request.get(path, { maxRedirects: 0 }); // no redirect: the first answer is the 404
+    expect(raw.status(), `${path} raw`).toBe(404);
+    expect(raw.headers()["content-type"] ?? "", `${path} must not be a pdf or csv`).not.toMatch(/pdf|csv/);
+    const rawBody = await raw.text();
+    expect(rawBody, `${path} raw body`).not.toMatch(SECRETS);
+    const pdfOrCsv = path.endsWith("/pdf") || path.endsWith("/export") || path.endsWith("/upload");
+    if (pdfOrCsv) continue;
+    const got = await bodyOf(path);
+    expect(got.status, `${path} page`).toBe(404);
+    expect(got.url, `${path} stays on its own url (no redirect)`).toBe(path);
+    expect(got.text, `${path} shows the same page as a missing one`).toBe(missing.text);
+    expect(got.text, `${path} leaks nothing`).not.toMatch(SECRETS);
+  }
+  // a POST (what a Server Action sends) to a blocked page is refused and never runs anything: Next answers 400 for an unknown action id.
+  // (Every real action also checks the role with getActionContext and the database checks it again with RLS.)
+  const post = await ctx.request.post("/app/settings/studio", { data: "{}", headers: { "content-type": "text/plain", "next-action": "00" }, maxRedirects: 0 });
+  expect([400, 404], "POST to a blocked page").toContain(post.status());
+  expect(await post.text()).not.toMatch(SECRETS);
+  await ctx.close();
+});
+
+test("the manager and the owner still open every one of those pages (200); /app/quotes has no index page", async ({ browser }) => {
+  for (const who of ["manager", "owner"]) {
+    const ctx = await context(browser, who);
+    const page = await ctx.newPage();
+    for (const path of blockedPaths()) {
+      if (path === "/app/quotes" || path.startsWith("/app/settings/packages/") || path.endsWith("/upload") || path.endsWith("/payments") || path.endsWith("/expenses")) continue;
+      const raw = await ctx.request.get(path, { maxRedirects: 0 });
+      expect(raw.status(), `${who} ${path}`).toBe(200); // /app/settings answers 200 and sends the browser on to /app/settings/studio
+    }
+    const money = await page.goto(`/app/projects/${ids.p1}/payments`);
+    expect(money?.status(), `${who} payments`).toBe(200);
+    await ctx.close();
+  }
+});
+
+test("crew C1 open every page in their menu and every detail page they are linked to (200)", async ({ browser }) => {
+  const ctx = await context(browser, "c1");
+  const page = await ctx.newPage();
+  const open = async (path: string) => {
+    const res = await page.goto(path, { waitUntil: "domcontentloaded" });
+    expect(res?.status(), path).toBe(200);
+    await page.waitForLoadState("networkidle");
+    expect(await page.locator("body").innerText(), path).not.toMatch(/page not found|something went wrong|application error/i);
+  };
+  await open("/app");
+  // the menu is whatever the sidebar shows crew: every link in it must open
+  const menu = await page.locator("aside a[href^='/app'], nav a[href^='/app']").evaluateAll((els) => [...new Set(els.map((e) => (e as HTMLAnchorElement).getAttribute("href") ?? ""))]);
+  expect(menu.length).toBeGreaterThanOrEqual(5);
+  for (const href of menu) await open(href);
+  for (const path of ["/app", "/app/projects", "/app/calendar", "/app/post-production", "/app/requests"]) expect(menu, `menu has ${path}`).toContain(path);
+  for (const path of blockedPaths()) expect(menu, `menu must not list ${path}`).not.toContain(path);
+  // detail pages: a project and each tab crew are shown, a project reached through a deliverable, and a calendar event
+  for (const p of [ids.p1, ids.p2, ids.p3]) {
+    await open(`/app/projects/${p}`);
+    const tabs = await page.locator(`a[href^='/app/projects/${p}/']`).evaluateAll((els) => [...new Set(els.map((e) => (e as HTMLAnchorElement).getAttribute("href") ?? ""))]);
+    for (const href of tabs) {
+      expect(href, "crew are never offered a money tab").not.toMatch(/\/(payments|expenses|notes)(\/|$)/);
+      await open(href);
+    }
+  }
+  await open(`/app/calendar?date=${day(20)}&view=week`);
   await ctx.close();
 });
 
