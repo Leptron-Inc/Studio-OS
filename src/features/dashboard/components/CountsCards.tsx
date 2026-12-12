@@ -34,18 +34,18 @@ export function ThisMonthCard({ m }: { m: Data["month"] }) {
       <dl className="flex flex-col gap-2">
         <div className={row}>
           <dt className="text-sm text-muted-foreground">Received</dt>
-          <dd className="flex items-center gap-2 text-xl font-medium tracking-tight tabular-nums">
+          <dd className="flex items-center gap-2 text-lg font-semibold tracking-tight tabular-nums">
             <DeltaPill value={deltaPercent(m.received, m.receivedPrev)} />
             {formatMoney(m.received)}
           </dd>
         </div>
         <div className={row}>
           <dt className="text-sm text-muted-foreground">Balance due</dt>
-          <dd className="text-xl font-medium tracking-tight tabular-nums">{formatMoney(m.balanceDue)}</dd>
+          <dd className="text-lg font-semibold tracking-tight tabular-nums">{formatMoney(m.balanceDue)}</dd>
         </div>
         <div className={row}>
           <dt className="text-sm text-muted-foreground">Profit</dt>
-          <dd className={`text-xl font-medium tracking-tight tabular-nums ${m.profit < 0 ? "text-status-red-fg" : ""}`}>{formatMoney(m.profit)}</dd>
+          <dd className={`text-lg font-semibold tracking-tight tabular-nums ${m.profit < 0 ? "text-status-red-fg" : ""}`}>{formatMoney(m.profit)}</dd>
         </div>
       </dl>
     </DashCard>

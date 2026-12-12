@@ -59,7 +59,7 @@ export function isDocumentPath(pathname: string): boolean {
  *             renders "nonce":"$undefined" on Next's scripts even with the request headers present, so Next's inline scripts
  *             would all be reported. Tightening this is deferred until a Next or Vercel update; see docs/SESSIONS.md.
  *   styles    self + unsafe-inline: inline style attributes (and injected style tags) cannot carry a nonce.
- *   fonts     self: next/font downloads Inter and Fraunces at build time and serves them from /_next/static/media.
+ *   fonts     self: next/font downloads Plus Jakarta Sans, Doto and Fraunces at build time and serves them from /_next/static/media.
  *   images    self, data: (the UPI and enquiry QR codes), blob: (the logo preview) and the Supabase storage origin (studio logos).
  *   connect   self and the Supabase origin (slug check, logo upload). No websocket: there is no realtime. A development server
  *             also needs its hot-reload websocket and eval, so those two are added only when `dev` is set.

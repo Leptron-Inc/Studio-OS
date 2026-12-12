@@ -56,3 +56,7 @@ next-env.d.ts
 /test-results-csp/
 /.next-e2e/
 /.next-csp/
+
+# third-party design references, never committed
+/docs/design/
+/.design-shots/

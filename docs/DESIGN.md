@@ -5,6 +5,26 @@ Everything is built from our own shadcn/Base UI components, lucide icons and our
 
 All values below live as CSS variables in `src/app/globals.css` (`:root` + `@theme inline`), so shadcn components pick them up. Do not hard-code hex values in components; use the token class (`bg-primary`, `text-muted-foreground`, `bg-card`, `rounded-card`, …).
 
+## Golden hour redesign (in progress, batch by batch)
+
+The app is being restyled batch by batch (dashboard and shell first). **Where this section and the older sections below disagree, this section wins**; the older ones are updated as each batch lands. The look is matched to two third-party references that live in `docs/design/` (git-ignored, never committed): warm canvas, big rounded white cards, soft shadows, a dark primary button, gradient KPI cards, dot-matrix headline numbers. Our own name, mark, icons, copy and information design; no copied assets, no photos.
+
+| Thing | Value |
+|---|---|
+| Fonts | Plus Jakarta Sans (UI and headings, tabular numerals in tables and KPIs). Doto 700/900 for at most 3 or 4 headline numbers, 40px and up, **digits only** (the ₹ sign and units are set beside it in Plus Jakarta Sans); the dots are `aria-hidden` and the real number is `sr-only` text (`DotNumber`). Fraunces stays on `/q` and `/p`. All through `next/font`. |
+| Canvas / card | `--background` `#F6F2EB`, `--card` white, `--subcard` `#F7F3EC` (the `subcard` utility). Cards have a soft shadow (`--shadow-card`), radius 24px (`--radius-card`), sub-cards 16px, pills fully round. |
+| Primary | Ink `#1B1713` with white text (dark button, dark active nav pill). Focus ring `#B96F14`. Blue is no longer the primary. |
+| Golden hour family | `--gold-amber-*`, `--gold-rose-*`, `--gold-lavender-*`, `--gold-sage-*` (light stop 1, deeper stop 2). Gradient cards use `.grad-amber/rose/lavender/sage` with `--gold-ink` text. `goldenHour.test.ts` reads these tokens from `globals.css` and fails if ink or soft ink drop under 4.5:1 on any stop, if body or muted text drop under AA on the canvas and cards, if the focus ring is under 3:1, or if a status chip pair is under 4.5:1. |
+| Status colours | Same meaning as before (grey / amber / blue / green / red), re-tinted warm. Chips are pills. |
+| Mesh | `.mesh` on a gradient card adds blurred colour blobs and a light grain (data-URI SVG, allowed by `img-src data:`). Cheap fallback: with `prefers-reduced-transparency`, `prefers-reduced-data` or a slow display (`update: slow`) the card is the flat gradient. |
+| Glass | `.glass` chips (Studio Pulse): translucent with blur, solid white where `backdrop-filter` is missing or transparency is reduced. |
+| Motion | CSS only: bars and rings grow in (`.bar-grow`, `.ring-grow`), card hover lift (`.lift`), pulsing live dot, iris breath and orbit drift on the lens, a client `CountUp` tween (the server renders the final number, so no layout shift). One `prefers-reduced-motion` block turns all of it off. |
+| Components | `src/components/app/viz/`: `KpiCard`, `DotNumber`, `CountUp`, `Sparkline`, `RingGauge`. `BrandMark` (our aperture mark). Dashboard: `StudioPulse`, `Aperture`, `DashboardKpis`. Link-styled buttons stay `LinkButton` (never `role="button"` on a link). |
+| Sidebar | Our mark and name, the studio as a pill card with its badge, grouped nav (Main, Operations, Money) with a dark active pill, Settings and the user card at the bottom. There is no global search in the top bar (each list has its own search); a global one would need a new query, so it is not built. |
+
+### Studio Pulse (dashboard)
+A camera-aperture SVG (breathing iris, orbit ring with drifting dots), four glass callouts joined to it by hairlines, and a day strip with a "now" marker. Uses only what the dashboard already loads, plus `venue` on the week's events and the next delivery due derived from the post-production rows already read (no new query, RPC or migration). Owner and manager: next event, crew on site today (distinct assigned crew), balance due, next delivery due. **Crew: only their own events and deliverables, never money** (next event, their day, open work, next delivery). The "Live" pill shows the time the page was rendered (IST), not a stream.
+
 ## Foundations
 
 | Token | Value | Use |

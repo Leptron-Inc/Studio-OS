@@ -8,6 +8,7 @@ import { upiLink } from "@/lib/upi";
 import { portalUrl } from "@/lib/urls";
 import { paymentReminder } from "@/lib/whatsapp";
 import { conversionPercent, crewFill, dueSoon, overdueTotal, postProductionCounts, type CrewFill, type PostCounts } from "./cards";
+import { nextDelivery } from "./pulse";
 import { addDays, heatmapGrid, monthlyTotals, monthsAgoStart, startOfWeek, type MonthTotal } from "./stats";
 
 /**
@@ -18,7 +19,7 @@ import { addDays, heatmapGrid, monthlyTotals, monthsAgoStart, startOfWeek, type 
  * Once anything real exists they are left out of every number below.
  */
 export type DashboardLead = { id: string; name: string; partner_name: string | null; city: string | null; wedding_date: string | null; status: string; created_at: string };
-export type WeekEvent = { id: string; name: string; date: string; start_time: string | null; project_id: string; project_name: string; crew: CrewFill };
+export type WeekEvent = { id: string; name: string; date: string; start_time: string | null; venue: string | null; project_id: string; project_name: string; crew: CrewFill; crew_member_ids: string[] };
 export type OverdueItem = { payment_id: string; project_id: string; project_name: string; instalment: string; balance: number; due_date: string; whatsapp: string | null };
 
 export type DashboardData =
@@ -35,6 +36,8 @@ export type DashboardData =
       month: { received: number; receivedPrev: number; balanceDue: number; profit: number };
       months: MonthTotal[];
       heatDates: string[];
+      /** Studio Pulse: the soonest not-done deliverable due from today on (from the post-production rows already loaded) */
+      nextDelivery: { name: string; project: string; due_date: string } | null;
     };
 
 const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? (v[0] ?? null) : (v ?? null));
@@ -74,7 +77,7 @@ export async function loadDashboard(): Promise<DashboardData> {
   let recent = supabase.from("leads").select("id, name, partner_name, city, wedding_date, status, created_at").eq("studio_id", sid).order("created_at", { ascending: false }).limit(4);
   let weekEvents = supabase
     .from("events")
-    .select("id, name, date, start_time, projects!inner(id, name, status), event_crew(team_member_id)")
+    .select("id, name, date, start_time, venue, projects!inner(id, name, status), event_crew(team_member_id)")
     .eq("studio_id", sid).eq("projects.status", "active").gte("date", today).lte("date", weekEnd)
     .order("date", { ascending: true }).order("start_time", { ascending: true }).limit(20);
   let overdueRows = supabase
@@ -86,7 +89,7 @@ export async function loadDashboard(): Promise<DashboardData> {
     .from("payments")
     .select("amount, paid_amount, due_date, projects!inner(status)")
     .eq("studio_id", sid).in("status", ["due", "partially_paid"]).eq("projects.status", "active").gte("due_date", today).lte("due_date", addDays(today, 7)).limit(500);
-  let postRows = supabase.from("deliverables").select("status, due_date, projects!inner(status)").eq("studio_id", sid).eq("projects.status", "active").limit(5000);
+  let postRows = supabase.from("deliverables").select("name, status, due_date, projects!inner(name, status)").eq("studio_id", sid).eq("projects.status", "active").limit(5000);
   let reqCount = supabase.from("client_requests").select("id, projects!inner(id)", { count: "exact", head: true }).eq("studio_id", sid).eq("status", "pending");
   let finance = supabase.from("v_project_finance").select("balance_due").eq("studio_id", sid).eq("status", "active");
   let receipts = supabase.from("payment_receipts").select("received_on, amount, payments!inner(project_id)").eq("studio_id", sid).is("voided_at", null).gte("received_on", monthsAgoStart(today)).limit(5000);
@@ -156,7 +159,7 @@ export async function loadDashboard(): Promise<DashboardData> {
     enquiries: { newThisWeek: nw.count ?? 0, followUpsDue: fu.count ?? 0, conversion: conversionPercent(w30.count ?? 0, c30.count ?? 0), recent: rec.data ?? [] },
     week: (we.data ?? []).flatMap((e) => {
       const pr = one(e.projects);
-      return e.date && pr ? [{ id: e.id, name: e.name, date: e.date, start_time: e.start_time, project_id: pr.id, project_name: pr.name, crew: crewFill(e.event_crew ?? [], clashIds.has(e.id)) }] : [];
+      return e.date && pr ? [{ id: e.id, name: e.name, date: e.date, start_time: e.start_time, venue: e.venue, project_id: pr.id, project_name: pr.name, crew: crewFill(e.event_crew ?? [], clashIds.has(e.id)), crew_member_ids: (e.event_crew ?? []).flatMap((c) => (c.team_member_id ? [c.team_member_id] : [])) }] : [];
     }),
     payments: { overdueTotal: overdueTotal(overdueAll, today), overdueCount: overdueAll.length, top, dueSoon: dueSoon((soon.data ?? []), today, addDays(today, 7)) },
     post: postProductionCounts(post.data ?? [], today),
@@ -164,5 +167,6 @@ export async function loadDashboard(): Promise<DashboardData> {
     month: { received, receivedPrev: months.at(-2)?.total ?? 0, balanceDue: (fin.data ?? []).reduce((a, r) => a + n(r.balance_due), 0), profit: received - monthOut },
     months,
     heatDates: (heatRes.data ?? []).flatMap((e) => (e.date ? [e.date] : [])),
+    nextDelivery: nextDelivery(post.data ?? [], today),
   };
 }

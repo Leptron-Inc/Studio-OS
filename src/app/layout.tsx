@@ -1,11 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Doto, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import { Toaster } from "@/components/ui/sonner";
 import { ZodJitless } from "@/components/app/ZodJitless";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
+const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-sans" });
+// Dot-matrix digits for at most 3 or 4 headline numbers (DotNumber). Weights 700 and 900 only; digits and commas, never the rupee sign.
+const doto = Doto({ subsets: ["latin"], weight: ["700", "900"], variable: "--font-doto" });
 
 export const metadata: Metadata = {
   title: { default: "Studio OS", template: "%s · Studio OS" },
@@ -19,7 +21,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={cn("h-full antialiased font-sans", inter.variable)}
+      className={cn("h-full antialiased font-sans", jakarta.variable, doto.variable)}
     >
       <body className="min-h-full flex flex-col">
         <ZodJitless />

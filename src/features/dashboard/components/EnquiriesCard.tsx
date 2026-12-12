@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { RingGauge } from "@/components/app/viz/RingGauge";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { formatDate } from "@/lib/dates";
 import type { DashboardData } from "../queries";
@@ -13,7 +14,14 @@ export function EnquiriesCard({ e }: { e: Data["enquiries"] }) {
       <div className="grid grid-cols-3 gap-2">
         <MiniStat label="New this week" value={e.newThisWeek} />
         <MiniStat label="Follow-ups due" value={e.followUpsDue} danger={e.followUpsDue > 0} />
-        <MiniStat label="Converted, 30 days" value={e.conversion === null ? "–" : `${e.conversion}%`} />
+        {e.conversion === null ? (
+          <MiniStat label="Converted, 30 days" value="–" />
+        ) : (
+          <div className="flex min-w-0 flex-col gap-1">
+            <RingGauge percent={e.conversion} size={44} stroke={6} label="Converted in 30 days" />
+            <span className="text-sm text-muted-foreground">Converted, 30 days</span>
+          </div>
+        )}
       </div>
       {e.recent.length === 0 ? (
         <EmptyLine>New enquiries from your form or a pasted chat will show up here.</EmptyLine>

@@ -27,39 +27,47 @@ export function NavLinks({
   const items = NAV_ITEMS.filter((i) => hrefs.includes(i.href) && BOTTOM.includes(i.href) === (group === "bottom"));
   if (items.length === 0) return null;
 
+  const sections = [...new Set(items.map((i) => i.section))];
+  const showHeadings = group === "main" && sections.length > 1;
+
   return (
     <nav className="flex flex-col gap-0.5" aria-label={group === "bottom" ? "Settings" : "Studio"}>
-      {items.map(({ href, label, icon: Icon }) => {
-        const active = href === "/app" ? pathname === "/app" : pathname.startsWith(href);
-        return (
-          <Link
-            key={href}
-            href={href}
-            onClick={onNavigate}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "flex h-9 items-center gap-2.5 rounded-lg p-2 text-sm font-medium transition-colors pointer-coarse:min-h-11",
-              active
-                ? "bg-primary text-primary-foreground shadow-nav-active ring-1 ring-primary"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground",
-            )}
-          >
-            <Icon className="size-4" />
-            <span className="min-w-0 flex-1 truncate">{label}</span>
-            {(counts?.[href] ?? 0) > 0 && (
-              <span
-                aria-label={`${counts?.[href]} pending`}
+      {sections.map((section) => (
+        <div key={section} className="flex flex-col gap-0.5 pb-2 last:pb-0">
+          {showHeadings && <p className="px-2.5 pt-1.5 pb-1 text-xs font-medium text-muted-foreground">{section}</p>}
+          {items.filter((i) => i.section === section).map(({ href, label, icon: Icon }) => {
+            const active = href === "/app" ? pathname === "/app" : pathname.startsWith(href);
+            return (
+              <Link
+                key={href}
+                href={href}
+                onClick={onNavigate}
+                aria-current={active ? "page" : undefined}
                 className={cn(
-                  "rounded-pill px-1.5 text-xs leading-5 font-medium tabular-nums",
-                  active ? "bg-white/20 text-primary-foreground" : "bg-status-red text-status-red-fg",
+                  "flex h-10 items-center gap-2.5 rounded-full px-3 text-sm font-medium transition-colors pointer-coarse:min-h-11",
+                  active
+                    ? "bg-primary text-primary-foreground shadow-nav-active"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
-                {(counts?.[href] ?? 0) > 99 ? "99+" : counts?.[href]}
-              </span>
-            )}
-          </Link>
-        );
-      })}
+                <Icon className="size-4" />
+                <span className="min-w-0 flex-1 truncate">{label}</span>
+                {(counts?.[href] ?? 0) > 0 && (
+                  <span
+                    aria-label={`${counts?.[href]} pending`}
+                    className={cn(
+                      "rounded-pill px-1.5 text-xs leading-5 font-semibold tabular-nums",
+                      active ? "bg-white/25 text-primary-foreground" : "bg-status-red text-status-red-fg",
+                    )}
+                  >
+                    {(counts?.[href] ?? 0) > 99 ? "99+" : counts?.[href]}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
+        </div>
+      ))}
     </nav>
   );
 }

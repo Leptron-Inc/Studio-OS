@@ -7,10 +7,10 @@ export function DashCard({ title, href, linkLabel = "View all", children }: { ti
   return (
     <Card>
       <CardContent className="h-full gap-3">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-medium text-muted-foreground">{title}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <h2 className="text-base font-bold tracking-tight whitespace-nowrap">{title}</h2>
           {href && (
-            <Link href={href} className="text-sm font-medium text-primary hover:underline">
+            <Link href={href} className="rounded-full border px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-colors hover:bg-muted">
               {linkLabel} →
             </Link>
           )}
