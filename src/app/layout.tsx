@@ -20,17 +20,19 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   // The proxy sets a fresh CSP nonce per request (src/proxy.ts). Reading the request headers makes every page render per request,
   // which is what lets Next put that nonce on its own scripts; x-nonce is the same value; it is also exposed
   // as <meta name="csp-nonce"> (the documented way for client code that adds its own scripts to read it).
-  const nonce = (await headers()).get("x-nonce") ?? undefined;
+  const h = await headers();
+  const nonce = h.get("x-nonce") ?? undefined;
+  // TEMPORARY diagnostic (remove after the nonce question is settled): booleans only, never a header value.
+  const diag = `req-csp=${h.has("content-security-policy") ? 1 : 0};req-report-only=${h.has("content-security-policy-report-only") ? 1 : 0};x-nonce=${nonce ? 1 : 0}`;
   return (
     <html
       lang="en"
       className={cn("h-full antialiased font-sans", inter.variable)}
     >
-      {nonce && (
-        <head>
-          <meta name="csp-nonce" content={nonce} />
-        </head>
-      )}
+      <head>
+        {nonce && <meta name="csp-nonce" content={nonce} />}
+        <meta name="x-csp-diag" content={diag} />
+      </head>
       <body className="min-h-full flex flex-col">
         <ZodJitless />
         {children}

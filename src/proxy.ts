@@ -19,7 +19,7 @@ export async function proxy(request: NextRequest) {
   const csp = isDocumentPath(pathname)
     ? reportOnlyCsp({ nonce, supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL, dev: process.env.NODE_ENV !== "production" })
     : null;
-  const { supabase, user, response: plain } = await updateSession(request, csp ? { "content-security-policy": csp, "x-nonce": nonce } : {});
+  const { supabase, user, response: plain } = await updateSession(request, csp ? { "content-security-policy": csp, "content-security-policy-report-only": csp, "x-nonce": nonce } : {});
   const response = () => {
     const res = plain();
     if (csp) res.headers.set("Content-Security-Policy-Report-Only", csp);
@@ -87,6 +87,7 @@ function withCsp(source: Headers, csp: string | null, nonce: string): Headers {
   const headers = new Headers(source);
   if (csp) {
     headers.set("content-security-policy", csp);
+    headers.set("content-security-policy-report-only", csp);
     headers.set("x-nonce", nonce);
   }
   return headers;
