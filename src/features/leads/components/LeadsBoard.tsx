@@ -14,11 +14,11 @@ export function LeadsBoard({ rows, params }: { rows: LeadRow[]; params: Record<s
   const hrefFor = (id: string) => `/app/enquiries?${new URLSearchParams({ ...params, lead: id }).toString()}`;
   return (
     <div className="relative -mx-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 xl:mx-0 xl:overflow-visible xl:px-0">
-      <div className="grid min-w-max grid-cols-5 gap-3 xl:min-w-0" aria-label="Enquiry pipeline">
+      <div className="grid min-w-max grid-cols-5 items-start gap-3 xl:min-w-0" aria-label="Enquiry pipeline">
         {LEAD_STATUSES.map((status) => {
           const list = rows.filter((r) => r.status === status);
           return (
-            <section key={status} className="flex w-64 flex-col gap-2 rounded-card bg-card p-2 xl:w-auto" aria-label={`${status} enquiries`}>
+            <section key={status} className="flex w-64 flex-col gap-2 rounded-card border bg-card p-2 shadow-card xl:w-auto" aria-label={`${status} enquiries`}>
               <h3 className="flex items-center justify-between px-2 pt-1">
                 <StatusBadge status={status} />
                 <span className="text-sm text-muted-foreground tabular-nums">{list.length}</span>
@@ -36,17 +36,17 @@ export function LeadsBoard({ rows, params }: { rows: LeadRow[]; params: Record<s
                     <span className="flex items-center gap-2.5">
                       <Avatar name={r.name} className="size-7" />
                       <span className="min-w-0">
-                        <span className="block truncate font-medium">{r.name}</span>
-                        {r.partner_name && <span className="block truncate text-xs text-muted-foreground">&amp; {r.partner_name}</span>}
+                        <span className="block font-medium break-words">{r.name}</span>
+                        {r.partner_name && <span className="block text-xs break-words text-muted-foreground">&amp; {r.partner_name}</span>}
                       </span>
                     </span>
                     <span className="text-muted-foreground">
                       {[r.wedding_date && formatDate(r.wedding_date), r.city].filter(Boolean).join(" · ") || "No date yet"}
                     </span>
-                    <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                      <span className="truncate">{sourceLabel(r.source)}</span>
+                    <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+                      <span className="whitespace-nowrap">{sourceLabel(r.source)}</span>
                       {r.follow_up_on && (
-                        <span className="shrink-0">
+                        <span className="whitespace-nowrap">
                           Follow up <FollowUpText date={r.follow_up_on} closed={status === "won" || status === "lost"} />
                         </span>
                       )}

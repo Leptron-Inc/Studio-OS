@@ -62,7 +62,7 @@ export function CrewSlotRow({
   return (
     <li className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
       <div className="flex items-center gap-2">
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">{slot.slot_label}</span>
+        <span className="min-w-0 flex-1 text-sm font-medium break-words">{slot.slot_label}</span>
         <span className="shrink-0 rounded-pill bg-status-grey px-2 py-0.5 text-xs font-medium text-status-grey-fg">
           {slot.day_type === "half" ? "Half day" : "Full day"}
         </span>

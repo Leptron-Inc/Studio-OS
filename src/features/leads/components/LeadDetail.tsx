@@ -150,7 +150,7 @@ export function LeadDetail({ data }: { data: LeadDetailData }) {
                   className="flex items-center justify-between gap-3 px-3 py-2 text-sm hover:bg-muted/50"
                 >
                   <span className="min-w-0">
-                    <span className="block truncate font-medium">{q.title}</span>
+                    <span className="block font-medium break-words">{q.title}</span>
                     <span className="block text-xs text-muted-foreground">Created {formatDate(q.created_at)}</span>
                   </span>
                   <span className="flex shrink-0 items-center gap-2">
@@ -170,7 +170,7 @@ export function LeadDetail({ data }: { data: LeadDetailData }) {
             {projects.map((p) => (
               <li key={p.id}>
                 <Link href={`/app/projects/${p.id}`} className="flex items-center justify-between gap-3 px-3 py-2 text-sm hover:bg-muted/50">
-                  <span className="truncate font-medium">{p.name}</span>
+                  <span className="font-medium break-words">{p.name}</span>
                   <StatusBadge status={p.status} />
                 </Link>
               </li>

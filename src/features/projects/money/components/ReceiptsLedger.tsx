@@ -23,7 +23,7 @@ export function ReceiptsLedger({ payments, onVoid }: { payments: PaymentRowView[
           Receipts <span className="font-normal text-muted-foreground">· {rows.filter((x) => !x.r.voided_at).length}</span>
         </CardTitle>
       </CardHeader>
-      <div className="subcard relative overflow-x-auto">
+      <div className="relative overflow-x-auto rounded-subcard border">
         <table className="w-full" aria-label="Receipts">
           <thead>
             <tr className="border-b">

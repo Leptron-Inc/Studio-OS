@@ -21,7 +21,7 @@ export function PaymentRow({
   const pct = p.amount > 0 ? Math.min(100, Math.round((p.paid_amount / p.amount) * 100)) : 0;
 
   return (
-    <li className={cn("flex flex-col gap-3 p-4", p.overdue && "bg-status-red/40")} data-testid="payment-row">
+    <li className={cn("flex flex-col gap-3 p-4")} data-testid="payment-row">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">

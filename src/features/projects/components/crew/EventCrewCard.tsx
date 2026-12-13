@@ -56,7 +56,7 @@ export function EventCrewCard({
           )}
           {where && (
             <span className="flex min-w-0 items-center gap-1.5">
-              <MapPin className="size-4 shrink-0" /> <span className="truncate">{where}</span>
+              <MapPin className="size-4 shrink-0" /> <span className="break-words">{where}</span>
             </span>
           )}
         </div>
@@ -78,8 +78,8 @@ export function EventCrewCard({
             {event.slots.map((s) => (
               <li key={s.id} className="flex min-w-0 items-center gap-2 text-sm">
                 <UserRound className="size-4 shrink-0 text-muted-foreground" />
-                <span className="truncate">{s.slot_label}</span>
-                <span className="ml-auto shrink-0 truncate text-muted-foreground">{s.team_member_id ? (names[s.team_member_id] ?? "Assigned") : "Unassigned"}</span>
+                <span className="break-words">{s.slot_label}</span>
+                <span className="ml-auto text-right break-words text-muted-foreground">{s.team_member_id ? (names[s.team_member_id] ?? "Assigned") : "Unassigned"}</span>
               </li>
             ))}
           </ul>

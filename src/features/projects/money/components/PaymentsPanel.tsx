@@ -69,7 +69,7 @@ export function PaymentsPanel({ data }: { data: PaymentsTabData }) {
               </Button>
             </CardAction>
           </CardHeader>
-          <div className="subcard overflow-hidden">
+          <div className="overflow-hidden rounded-subcard border">
           <ul className="divide-y" aria-label="Payment schedule">
             {payments.map((p) => (
               <PaymentRow

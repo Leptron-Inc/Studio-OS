@@ -51,7 +51,7 @@ export function OverviewStats({
 }) {
   const np = money?.nextPayment;
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
       <Stat icon={ListChecks} label="Status">
         <StatusBadge status={status} />
       </Stat>

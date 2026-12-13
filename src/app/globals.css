@@ -205,6 +205,15 @@
   }
 }
 
+/* A table or list on the page: one white card with the hairline and soft shadow. Rows are white; a row hover uses --subcard. */
+@utility table-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
 /* Warm tinted sub-card inside a white card (DESIGN.md) */
 @utility subcard {
   background: var(--subcard);

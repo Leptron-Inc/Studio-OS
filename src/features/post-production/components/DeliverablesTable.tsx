@@ -31,8 +31,8 @@ export function DeliverablesTable({ rows, members, today, showProject }: { rows:
 
   return (
     <>
-      <div className="rounded-card bg-card p-1">
-        <div className="subcard overflow-hidden">
+      <div className="table-card">
+        <div className="overflow-hidden">
           <div className={`hidden border-b px-3 py-2.5 ${showProject ? ROW_GRID : ROW_GRID_NO_PROJECT}`}>
             <input
               type="checkbox"

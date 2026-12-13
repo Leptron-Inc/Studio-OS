@@ -68,7 +68,7 @@ export function EventsList({ projectId, events, canEdit }: { projectId: string; 
                   )}
                   {where && (
                     <span className="flex min-w-0 items-center gap-1.5">
-                      <MapPin className="size-4 shrink-0" /> <span className="truncate">{where}</span>
+                      <MapPin className="size-4 shrink-0" /> <span className="break-words">{where}</span>
                     </span>
                   )}
                 </div>
@@ -94,8 +94,8 @@ export function EventsList({ projectId, events, canEdit }: { projectId: string; 
                     </span>
                   )}
                   <span className="min-w-0">
-                    <span className={cn("block truncate font-medium", !s.member && "text-status-amber-fg")}>{s.member?.name ?? "Unassigned"}</span>
-                    <span className="block truncate text-xs text-muted-foreground">{s.slot_label}</span>
+                    <span className={cn("block font-medium break-words", !s.member && "text-status-amber-fg")}>{s.member?.name ?? "Unassigned"}</span>
+                    <span className="block text-xs break-words text-muted-foreground">{s.slot_label}</span>
                   </span>
                 </li>
               ))}

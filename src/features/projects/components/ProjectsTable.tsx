@@ -15,11 +15,11 @@ export function ProjectsTable({ rows, money }: { rows: ProjectListRow[]; money: 
       <ul className="flex flex-col gap-2 md:hidden">
         {rows.map((r) => (
           <li key={r.id}>
-            <Link href={`/app/projects/${r.id}`} className="flex flex-col gap-2 rounded-card bg-card p-4 active:bg-muted">
+            <Link href={`/app/projects/${r.id}`} className="flex flex-col gap-2 rounded-card border bg-card p-4 shadow-card active:bg-subcard">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="truncate font-medium">{r.name}</p>
-                  <p className="truncate text-xs text-muted-foreground">
+                  <p className="font-medium break-words">{r.name}</p>
+                  <p className="text-xs text-muted-foreground break-words">
                     {[projectTypeLabel(r.type), money ? couple(r.client) : null].filter(Boolean).join(" · ")}
                   </p>
                 </div>
@@ -35,8 +35,8 @@ export function ProjectsTable({ rows, money }: { rows: ProjectListRow[]; money: 
         ))}
       </ul>
 
-      <div className="hidden overflow-x-auto rounded-card bg-card p-1 md:block">
-        <div className="subcard overflow-hidden">
+      <div className="table-card hidden overflow-x-auto md:block">
+        <div className="overflow-hidden">
         <table className="w-full text-sm">
           <thead className="border-b text-left text-sm text-muted-foreground">
             <tr>
@@ -50,10 +50,10 @@ export function ProjectsTable({ rows, money }: { rows: ProjectListRow[]; money: 
           </thead>
           <tbody className="divide-y">
             {rows.map((r) => (
-              <tr key={r.id} className="relative hover:bg-card">
+              <tr key={r.id} className="relative hover:bg-subcard">
                 <td className="max-w-64 px-4 py-3">
                   {/* the link's ::after covers the row, so the whole row is clickable */}
-                  <Link href={`/app/projects/${r.id}`} className="block truncate font-medium after:absolute after:inset-0 hover:underline">
+                  <Link href={`/app/projects/${r.id}`} className="block font-medium break-words after:absolute after:inset-0 hover:underline">
                     {r.name}
                   </Link>
                   <span className="text-xs text-muted-foreground">{projectTypeLabel(r.type)}</span>
@@ -63,7 +63,7 @@ export function ProjectsTable({ rows, money }: { rows: ProjectListRow[]; money: 
                     {r.client ? (
                       <span className="flex items-center gap-2.5">
                         <Avatar name={r.client.name} className="size-7" />
-                        <span className="truncate">{couple(r.client)}</span>
+                        <span className="break-words">{couple(r.client)}</span>
                       </span>
                     ) : (
                       "—"

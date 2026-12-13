@@ -79,7 +79,7 @@ export function ExpensesPanel({ data }: { data: ExpensesTabData }) {
             </EmptyState>
           </div>
         ) : (
-          <div className="subcard overflow-hidden">
+          <div className="overflow-hidden rounded-subcard border">
           <ul className="divide-y" aria-label="Expenses">
             {expenses.map((e) => (
               <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 p-4" data-testid="expense-row">
@@ -114,7 +114,7 @@ export function ExpensesPanel({ data }: { data: ExpensesTabData }) {
         </CardHeader>
 
         {suggestions.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-subcard bg-primary/5 px-4 py-3 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 subcard px-4 py-3 text-sm">
             <span className="flex items-center gap-2">
               <Sparkles className="size-4 shrink-0 text-primary" />
               {suggestions.length} assigned crew slot{suggestions.length === 1 ? "" : "s"} without a payout,{" "}
@@ -137,7 +137,7 @@ export function ExpensesPanel({ data }: { data: ExpensesTabData }) {
             </EmptyState>
           </div>
         ) : (
-          <div className="subcard overflow-hidden">
+          <div className="overflow-hidden rounded-subcard border">
           <ul className="divide-y" aria-label="Crew payouts">
             {payouts.map((p) => (
               <li key={p.id} className="flex flex-col gap-2 p-4" data-testid="payout-row">

@@ -45,7 +45,7 @@ export function LeadsTable({ rows }: { rows: LeadRow[] }) {
   return (
     <>
       {/* Phones */}
-      <ul className="flex flex-col gap-2 md:hidden">
+      <ul className="grid items-start gap-2 md:grid-cols-2 min-[1400px]:hidden">
         {rows.map((r) => (
           <li key={r.id}>
             <div
@@ -53,11 +53,11 @@ export function LeadsTable({ rows }: { rows: LeadRow[] }) {
               tabIndex={0}
               onClick={() => open(r.id)}
               onKeyDown={(e) => e.key === "Enter" && open(r.id)}
-              className="flex flex-col gap-2 rounded-card bg-card p-4 active:bg-muted"
+              className="flex flex-col gap-2 rounded-card border bg-card p-4 shadow-card active:bg-subcard"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="truncate font-medium">
+                  <p className="font-medium break-words">
                     {r.name}
                     {r.partner_name && <span className="font-normal text-muted-foreground"> &amp; {r.partner_name}</span>}
                   </p>
@@ -68,7 +68,7 @@ export function LeadsTable({ rows }: { rows: LeadRow[] }) {
                 <StatusBadge status={r.status} />
               </div>
               <div className="flex items-center justify-between gap-3 text-sm">
-                <span className="truncate text-muted-foreground">
+                <span className="text-muted-foreground break-words">
                   {[r.wedding_date && `Wedding ${formatDate(r.wedding_date)}`, r.city].filter(Boolean).join(" · ") || "No date yet"}
                 </span>
                 {chat(r.phone)}
@@ -84,8 +84,8 @@ export function LeadsTable({ rows }: { rows: LeadRow[] }) {
       </ul>
 
       {/* Desktop */}
-      <div className="relative hidden max-w-full overflow-x-auto rounded-card bg-card p-1 md:block">
-        <div className="subcard w-max min-w-full">
+      <div className="table-card relative hidden max-w-full overflow-x-auto min-[1400px]:block">
+        <div className="w-max min-w-full">
         <table className="w-full text-sm">
           <thead className="border-b text-left text-sm text-muted-foreground">
             <tr>
@@ -94,23 +94,23 @@ export function LeadsTable({ rows }: { rows: LeadRow[] }) {
               <th className="px-4 py-2.5 font-medium">Phone</th>
               <th className="px-4 py-2.5 font-medium">Wedding</th>
               <th className="px-4 py-2.5 font-medium">City</th>
-              <th className="hidden px-4 py-2.5 font-medium xl:table-cell">Source</th>
+              <th className="hidden px-4 py-2.5 font-medium 2xl:table-cell">Source</th>
               <th className="px-4 py-2.5 font-medium">Status</th>
               <th className="px-4 py-2.5 font-medium">Follow-up</th>
             </tr>
           </thead>
           <tbody className="divide-y">
             {rows.map((r) => (
-              <tr key={r.id} onClick={() => open(r.id)} className="cursor-pointer hover:bg-card">
+              <tr key={r.id} onClick={() => open(r.id)} className="cursor-pointer hover:bg-subcard">
                 <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">{formatDate(r.created_at)}</td>
-                <td className="max-w-64 px-4 py-3">
+                <td className="max-w-72 px-4 py-3">
                   <span className="flex items-center gap-2.5">
                     <Avatar name={r.name} className="size-7" />
                     <Link
                       href={hrefFor(r.id)}
                       scroll={false}
                       onClick={(e) => e.stopPropagation()}
-                      className="block min-w-0 truncate font-medium hover:underline"
+                      className="block min-w-0 font-medium break-words hover:underline"
                     >
                       {r.name}
                       {r.partner_name && <span className="font-normal text-muted-foreground"> &amp; {r.partner_name}</span>}
@@ -124,8 +124,8 @@ export function LeadsTable({ rows }: { rows: LeadRow[] }) {
                   </span>
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap">{formatDate(r.wedding_date)}</td>
-                <td className="max-w-32 truncate px-4 py-3">{r.city ?? "—"}</td>
-                <td className="hidden px-4 py-3 whitespace-nowrap text-muted-foreground xl:table-cell">{sourceLabel(r.source)}</td>
+                <td className="max-w-36 px-4 py-3 break-words">{r.city ?? "—"}</td>
+                <td className="hidden px-4 py-3 whitespace-nowrap text-muted-foreground 2xl:table-cell">{sourceLabel(r.source)}</td>
                 <td className="px-4 py-3">
                   <StatusBadge status={r.status} />
                 </td>

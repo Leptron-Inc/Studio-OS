@@ -27,11 +27,11 @@ export function TabNav({ items, className }: { items: TabItem[]; className?: str
     <nav
       ref={navRef}
       className={cn(
-        "-mx-4 mb-6 overflow-x-auto border-b px-4 [scrollbar-width:none] mask-r-from-85% sm:mx-0 sm:px-0 md:mask-none",
+        "-mx-4 mb-6 overflow-x-auto border-b px-4 [scrollbar-width:none] mask-r-from-85% sm:mx-0 sm:px-0 md:overflow-visible md:mask-none",
         className,
       )}
     >
-      <ul className="flex min-w-max gap-5">
+      <ul className="flex min-w-max gap-5 md:min-w-0 md:flex-wrap">
         {items.map((t) => {
           const active = t.active ?? (pathname === t.href || (!t.exact && pathname.startsWith(`${t.href}/`)));
           return (
