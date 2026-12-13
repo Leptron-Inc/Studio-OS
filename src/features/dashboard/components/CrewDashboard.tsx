@@ -57,8 +57,8 @@ export function CrewDashboard({ data }: { data: CrewDashboardData }) {
             {data.deliverables.map((d) => (
               <li key={d.id} className="subcard flex items-center justify-between gap-2 p-3">
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium">{d.name}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{d.project}{d.due_date ? ` · due ${formatDate(d.due_date)}` : ""}</span>
+                  <span className="block text-sm font-medium break-words">{d.name}</span>
+                  <span className="block text-xs text-muted-foreground break-words">{d.project}{d.due_date ? ` · due ${formatDate(d.due_date)}` : ""}</span>
                 </span>
                 <StatusBadge status={d.status} />
               </li>

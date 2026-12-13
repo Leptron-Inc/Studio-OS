@@ -64,11 +64,12 @@ export default async function DashboardPage() {
       />
       <div className="flex flex-col gap-3">
         {d.demo.demoProjectId && <DemoBanner projectId={d.demo.demoProjectId} hidden={d.demo.hasRealData} />}
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_21rem]">
-          <div className="lg:col-start-1 lg:row-start-1">
+        {/* Top: KPIs and the chart on the left, Studio Pulse on the right (xl). Below xl they stack, Pulse beside the chart. */}
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_21rem]">
+          <div className="md:col-span-2 xl:col-span-1 xl:col-start-1 xl:row-start-1">
             <DashboardKpis d={d} />
           </div>
-          <div className="mx-auto w-full max-w-[26rem] lg:col-start-2 lg:row-start-1 lg:max-w-none xl:row-span-4">
+          <div className="mx-auto w-full max-w-[26rem] md:max-w-none xl:col-start-2 xl:row-span-2 xl:row-start-1">
             <StudioPulse
               p={{
                 variant: "studio",
@@ -81,21 +82,18 @@ export default async function DashboardPage() {
               }}
             />
           </div>
-          <div className="grid gap-3 lg:col-span-2 lg:grid-cols-2 xl:col-span-1 xl:col-start-1">
+          <div className="flex flex-col *:flex-1 xl:col-start-1 xl:row-start-2">
             <RevenueBars months={d.months} thisMonth={d.month.received} delta={deltaPercent(d.month.received, d.month.receivedPrev)} />
-            <PaymentsCard p={d.payments} />
           </div>
-          <div className="grid gap-3 lg:col-span-2 lg:grid-cols-2 xl:col-span-1 xl:col-start-1">
-            <WeekEventsCard events={d.week} />
-            <EnquiriesCard e={d.enquiries} />
-          </div>
-          <div className="grid gap-3 md:grid-cols-2 lg:col-span-2 xl:col-span-1 xl:col-start-1 xl:grid-cols-3">
-            <PostProductionCard post={d.post} />
-            <RequestsCard pending={d.requests.pending} />
-            <div className="md:col-span-2 xl:col-span-1">
-              <ThisMonthCard m={d.month} />
-            </div>
-          </div>
+        </div>
+        {/* Below: one clean full-width grid, 3 columns wide, 2 on tablet, 1 on a phone. No empty strips. */}
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <PaymentsCard p={d.payments} />
+          <WeekEventsCard events={d.week} />
+          <EnquiriesCard e={d.enquiries} />
+          <PostProductionCard post={d.post} />
+          <RequestsCard pending={d.requests.pending} />
+          <ThisMonthCard m={d.month} />
         </div>
         <EventsHeatmap dates={d.heatDates} today={d.today} />
       </div>

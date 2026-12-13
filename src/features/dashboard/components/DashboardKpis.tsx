@@ -16,7 +16,7 @@ type Data = Extract<DashboardData, { kind: "data" }>;
 export function DashboardKpis({ d }: { d: Data }) {
   const next = d.week[0];
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+    <div className="grid gap-3 sm:grid-cols-2">
       <KpiCard hero icon={TrendingUp} title="Revenue received · this month">
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">

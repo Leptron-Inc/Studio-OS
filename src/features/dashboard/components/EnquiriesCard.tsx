@@ -11,7 +11,7 @@ type Data = Extract<DashboardData, { kind: "data" }>;
 export function EnquiriesCard({ e }: { e: Data["enquiries"] }) {
   return (
     <DashCard title="Enquiries" href="/app/enquiries">
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))] items-start gap-x-3 gap-y-2">
         <MiniStat label="New this week" value={e.newThisWeek} />
         <MiniStat label="Follow-ups due" value={e.followUpsDue} danger={e.followUpsDue > 0} />
         {e.conversion === null ? (
@@ -31,8 +31,8 @@ export function EnquiriesCard({ e }: { e: Data["enquiries"] }) {
             <li key={l.id}>
               <Link href={`/app/enquiries?lead=${l.id}`} className="subcard flex items-center justify-between gap-2 p-2.5 transition-colors hover:bg-white/60">
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium">{l.name}{l.partner_name && <span className="font-normal text-muted-foreground"> &amp; {l.partner_name}</span>}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{[l.wedding_date && formatDate(l.wedding_date), l.city].filter(Boolean).join(" · ") || `Received ${formatDate(l.created_at)}`}</span>
+                  <span className="block text-sm font-medium break-words">{l.name}{l.partner_name && <span className="font-normal text-muted-foreground"> &amp; {l.partner_name}</span>}</span>
+                  <span className="block text-xs text-muted-foreground break-words">{[l.wedding_date && formatDate(l.wedding_date), l.city].filter(Boolean).join(" · ") || `Received ${formatDate(l.created_at)}`}</span>
                 </span>
                 <StatusBadge status={l.status} />
               </Link>

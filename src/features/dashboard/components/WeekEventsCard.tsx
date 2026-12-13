@@ -14,20 +14,23 @@ export function WeekEventsCard({ events }: { events: Data["week"] }) {
       {events.length === 0 ? (
         <EmptyLine>Nothing in the next 7 days.</EmptyLine>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="@container flex flex-col gap-2">
           {events.map((e, i) => (
             <li key={e.id} className="fade-up" style={{ ["--i" as string]: i }}>
-              <Link href={`/app/projects/${e.project_id}`} className="subcard lift flex items-center gap-3 p-3 transition-colors hover:bg-muted">
-                <Avatar name={e.project_name} className="size-9 text-sm" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold">{e.name} · {e.project_name}</span>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {formatDate(e.date)}{e.start_time ? `, ${clock(e.start_time)}` : ""}{e.venue ? ` · ${e.venue}` : ""}
+              <Link href={`/app/projects/${e.project_id}`} className="subcard lift flex flex-col gap-2 p-3 transition-colors hover:bg-muted @md:flex-row @md:items-center @md:gap-3">
+                <span className="flex min-w-0 flex-1 items-center gap-3">
+                  <Avatar name={e.project_name} className="size-9 shrink-0 text-sm" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold break-words">{e.name} · {e.project_name}</span>
+                    <span className="block text-xs break-words text-muted-foreground">
+                      {formatDate(e.date)}{e.start_time ? `, ${clock(e.start_time)}` : ""}{e.venue ? ` · ${e.venue}` : ""}
+                    </span>
                   </span>
                 </span>
-                <span className="flex shrink-0 flex-col items-end gap-1">
+                {/* own line (under the title) on narrow cards, at the right on wide ones */}
+                <span className="flex items-center gap-2 pl-12 @md:flex-col @md:items-end @md:gap-1 @md:pl-0">
                   <CrewDots filled={e.crew.filled} total={e.crew.total} flag={e.crew.flag} />
-                  <span className="text-xs text-muted-foreground tabular-nums">{e.crew.total === 0 ? "No crew" : `${e.crew.filled}/${e.crew.total} crew`}</span>
+                  <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">{e.crew.total === 0 ? "No crew" : `${e.crew.filled}/${e.crew.total} crew`}</span>
                 </span>
               </Link>
             </li>

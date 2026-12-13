@@ -9,7 +9,7 @@ export function RevenueBars({ months, thisMonth, delta }: { months: MonthTotal[]
   const total = months.reduce((a, m) => a + m.total, 0);
   return (
     <Card>
-      <CardContent className="h-full gap-4">
+      <CardContent className="@container h-full gap-4">
         <div className="flex flex-col gap-0.5">
           <span className="text-sm font-medium text-muted-foreground">Received, last 12 months</span>
           <span className="flex flex-wrap items-center gap-2">
@@ -41,7 +41,7 @@ export function RevenueBars({ months, thisMonth, delta }: { months: MonthTotal[]
                     {m.label} · {formatMoney(m.total)}
                   </span>
                 </div>
-                <span className="text-xs text-muted-foreground">{m.label}</span>
+                <span aria-hidden className={`text-[11px] leading-none text-muted-foreground ${i % 2 === 1 ? "@max-md:invisible" : ""}`}>{m.label}</span>
                 <span className="sr-only">{m.label}: {formatMoney(m.total)}</span>
               </li>
             );
