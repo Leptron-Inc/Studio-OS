@@ -44,7 +44,7 @@ export function DeliverableRow({
         <div className="flex min-w-0 flex-1 flex-col gap-3 xl:contents">
           {showProject && (
             <div className="min-w-0 xl:order-none">
-              <Link href={`/app/projects/${row.project_id}/deliverables`} className="block text-sm leading-tight font-medium hover:underline xl:truncate">
+              <Link href={`/app/projects/${row.project_id}/deliverables`} className="block text-sm leading-tight font-medium hover:underline">
                 {row.project_name}
               </Link>
               <span className="block text-xs text-muted-foreground">{row.first_event ? `First event ${formatDate(row.first_event)}` : "No event dates"}</span>
@@ -56,7 +56,7 @@ export function DeliverableRow({
           </div>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-x-3 gap-y-3 pl-7 sm:grid-cols-6 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.1fr)_auto_auto_auto] xl:contents xl:pl-0">
+      <div className="grid grid-cols-2 gap-x-3 gap-y-3 pl-7 sm:grid-cols-6 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(10rem,1.1fr)_auto_auto_auto] xl:contents xl:pl-0">
         <div className="flex min-w-0 flex-col gap-1 sm:col-span-2 md:col-span-1">
           <span className={L}>Assigned to</span>
           <AssigneeSelect id={row.id} assignedTo={row.assigned_to} members={members} />

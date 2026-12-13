@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
-/** A single row of controls. If they do not fit they scroll sideways with a fade on the side that has more; they never wrap. */
+/** Phones (under 640px): one row that scrolls sideways with a fade on the side that has more. From 640px the controls wrap onto tidy rows; nothing is hidden or faded. */
 export function ScrollRow({ children, className }: { children: React.ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
@@ -27,7 +27,7 @@ export function ScrollRow({ children, className }: { children: React.ReactNode; 
   return (
     <div
       ref={ref}
-      className={cn("-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0 [&>*]:shrink-0", more && "mask-r-from-90%", less && "mask-l-from-90%", className)}
+      className={cn("-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&>*]:shrink-0", more && "max-sm:mask-r-from-90%", less && "max-sm:mask-l-from-90%", className)}
     >
       {children}
     </div>

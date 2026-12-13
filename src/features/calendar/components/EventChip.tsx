@@ -16,15 +16,16 @@ export function EventChip({ event, compact, onOpen }: { event: CalendarEvent; co
       type="button"
       onClick={() => onOpen(event.id)}
       aria-label={`${event.name}, ${event.project.name}, crew ${event.assigned} of ${event.total}. ${CHIP_LABEL[event.state]}. Open`}
+      title={event.name}
       data-state={event.state}
       data-testid="event-chip"
       className={cn(
         "relative z-10 flex w-full min-w-0 items-start gap-1.5 rounded-lg border text-left transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
         CHIP_CLASS[event.state],
-        compact ? "gap-1 px-1 py-1 text-[11px] xl:gap-1.5 xl:px-1.5 xl:text-xs" : "min-h-11 px-2.5 py-2 text-sm",
+        compact ? "gap-1 px-1 py-1 text-[10.5px] xl:gap-1.5 xl:px-1.5 xl:text-xs" : "min-h-11 px-2.5 py-2 text-sm",
       )}
     >
-      <span className={cn("mt-1 size-2 shrink-0 rounded-full", DOT_CLASS[event.state])} aria-hidden />
+      <span className={cn("mt-1 size-2 shrink-0 rounded-full", compact && "max-xl:size-1.5", DOT_CLASS[event.state])} aria-hidden />
       <span className="min-w-0 flex-1">
         {/* Names wrap on spaces and hyphens only, never inside a word (no break-all / break-words). */}
         <span className="line-clamp-2 block font-medium leading-tight [overflow-wrap:normal] [word-break:normal]">{event.name}</span>
