@@ -28,7 +28,7 @@ export type DashboardData =
       kind: "data";
       today: string;
       demo: DemoState;
-      enquiries: { newThisWeek: number; followUpsDue: number; conversion: number | null; recent: DashboardLead[] };
+      enquiries: { newThisWeek: number; followUpsDue: number; conversion: number | null; won30: number; created30: number; recent: DashboardLead[] };
       week: WeekEvent[];
       payments: { overdueTotal: number; overdueCount: number; top: OverdueItem[]; dueSoon: { count: number; total: number } };
       post: PostCounts;
@@ -156,7 +156,7 @@ export async function loadDashboard(): Promise<DashboardData> {
     kind: "data",
     today,
     demo,
-    enquiries: { newThisWeek: nw.count ?? 0, followUpsDue: fu.count ?? 0, conversion: conversionPercent(w30.count ?? 0, c30.count ?? 0), recent: rec.data ?? [] },
+    enquiries: { newThisWeek: nw.count ?? 0, followUpsDue: fu.count ?? 0, conversion: conversionPercent(w30.count ?? 0, c30.count ?? 0), won30: w30.count ?? 0, created30: c30.count ?? 0, recent: rec.data ?? [] },
     week: (we.data ?? []).flatMap((e) => {
       const pr = one(e.projects);
       return e.date && pr ? [{ id: e.id, name: e.name, date: e.date, start_time: e.start_time, venue: e.venue, project_id: pr.id, project_name: pr.name, crew: crewFill(e.event_crew ?? [], clashIds.has(e.id)), crew_member_ids: (e.event_crew ?? []).flatMap((c) => (c.team_member_id ? [c.team_member_id] : [])) }] : [];

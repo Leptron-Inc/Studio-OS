@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { conversionPercent, crewFill, dueSoon, overdueTotal, postProductionCounts } from "./cards.ts";
+import { conversionPercent, conversionText, crewFill, dueSoon, overdueTotal, postProductionCounts } from "./cards.ts";
 
 describe("conversionPercent", () => {
   it("rounds to a whole percent", () => assert.equal(conversionPercent(1, 3), 33));
@@ -8,6 +8,15 @@ describe("conversionPercent", () => {
   it("can be 0 and 100", () => {
     assert.equal(conversionPercent(0, 4), 0);
     assert.equal(conversionPercent(4, 4), 100);
+  });
+});
+
+describe("conversionText", () => {
+  it("is plain words with no enquiries, never a percent", () => assert.equal(conversionText(0, 0), "No enquiries yet"));
+  it("shows counts, so a small sample is not 0% or 100%", () => {
+    assert.equal(conversionText(1, 4), "1 of 4 won · 30 days");
+    assert.equal(conversionText(0, 4), "0 of 4 won · 30 days");
+    assert.equal(conversionText(1, 1), "1 of 1 won · 30 days");
   });
 });
 

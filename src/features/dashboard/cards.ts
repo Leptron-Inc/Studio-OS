@@ -5,6 +5,11 @@ export function conversionPercent(won: number, total: number): number | null {
   return total > 0 ? Math.round((won / total) * 100) : null;
 }
 
+/** The 30-day conversion as words: raw counts, so 1 enquiry never reads as "0%" or "100%". Nothing in the window says so plainly. */
+export function conversionText(won: number, total: number): string {
+  return total > 0 ? `${won} of ${total} won · 30 days` : "No enquiries yet";
+}
+
 export type CrewFill = { filled: number; total: number; flag: "clash" | "open" | null };
 
 /** Crew assigned x/y for one event. Clash beats open: a double-booked person is the worse news. */

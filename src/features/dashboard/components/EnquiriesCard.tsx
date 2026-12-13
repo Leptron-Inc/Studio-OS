@@ -2,6 +2,7 @@ import Link from "next/link";
 import { RingGauge } from "@/components/app/viz/RingGauge";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { formatDate } from "@/lib/dates";
+import { conversionText } from "../cards";
 import type { DashboardData } from "../queries";
 import { DashCard, EmptyLine, MiniStat } from "./DashCard";
 
@@ -15,11 +16,11 @@ export function EnquiriesCard({ e }: { e: Data["enquiries"] }) {
         <MiniStat label="New this week" value={e.newThisWeek} />
         <MiniStat label="Follow-ups due" value={e.followUpsDue} danger={e.followUpsDue > 0} />
         {e.conversion === null ? (
-          <MiniStat label="Converted, 30 days" value="–" />
+          <MiniStat label={conversionText(e.won30, e.created30)} value="–" />
         ) : (
           <div className="flex min-w-0 flex-col gap-1">
             <RingGauge percent={e.conversion} size={44} stroke={6} label="Converted in 30 days" />
-            <span className="text-sm text-muted-foreground">Converted, 30 days</span>
+            <span className="text-sm text-muted-foreground">{conversionText(e.won30, e.created30)}</span>
           </div>
         )}
       </div>

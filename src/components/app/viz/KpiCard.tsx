@@ -11,7 +11,7 @@ export function KpiCard({ title, icon: Icon, hero, className, children }: { titl
   return (
     <section
       aria-label={title}
-      className={cn("lift flex min-h-40 flex-col justify-between gap-3 rounded-card border p-5 shadow-card", hero ? "bg-gold-tint" : "bg-card", className)}
+      className={cn("lift flex flex-col gap-3 rounded-card border p-5 shadow-card", hero ? "bg-gold-tint" : "bg-card", className)}
     >
       <div className="flex items-center gap-2.5">
         <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full border bg-white text-foreground">
