@@ -19,9 +19,9 @@ export function CrewDashboard({ data }: { data: CrewDashboardData }) {
   }
   const today = todayIST();
   return (
-    <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_21rem]">
+    <div className="grid items-start gap-3 md:grid-cols-[minmax(0,1fr)_21rem]">
       {/* Only this person's own events and deliverables: no money, rates or phone numbers, ever. */}
-      <div className="mx-auto w-full max-w-[26rem] lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-w-none">
+      <div className="mx-auto w-full max-w-[26rem] md:col-start-2 md:row-span-2 md:row-start-1 md:max-w-none">
         <StudioPulse
           p={{
             variant: "crew",

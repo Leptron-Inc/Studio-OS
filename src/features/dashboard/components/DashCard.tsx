@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 export function DashCard({ title, href, linkLabel = "View all", children }: { title: string; href?: string; linkLabel?: string; children: ReactNode }) {
   return (
     <Card>
-      <CardContent className="h-full gap-3">
+      <CardContent className="gap-3">
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <h2 className="text-base font-bold tracking-tight whitespace-nowrap">{title}</h2>
           {href && (

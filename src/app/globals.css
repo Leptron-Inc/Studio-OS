@@ -291,3 +291,30 @@ textarea[data-slot="textarea"] {
   .bar-grow, .ring-grow, .live-dot, .iris, .orbit, .fade-up { animation: none; }
   .lift, .lift:hover { transition: none; transform: none; }
 }
+
+/* Dashboard (owner/manager). Cards keep their own height (align-items: start); nothing is stretched to a neighbour.
+   Phone: one column. md: KPIs across, then Studio Pulse beside the chart + heatmap. xl: KPIs + chart beside Pulse, heatmap last. */
+.dash-grid {
+  display: grid;
+  gap: 0.75rem;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "kpi" "pulse" "chart" "heat" "low";
+}
+@media (min-width: 48rem) {
+  .dash-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "kpi kpi" "pulse chart" "pulse heat" "low low";
+  }
+}
+@media (min-width: 80rem) {
+  .dash-grid {
+    grid-template-columns: minmax(0, 1fr) 21rem;
+    grid-template-areas: "kpi pulse" "chart pulse" "low low" "heat heat";
+  }
+}
+/* The six lower cards flow down balanced columns (1 / 2 / 3), so short cards stack under each other. */
+.dash-flow { column-gap: 0.75rem; columns: 1; }
+.dash-flow > * { break-inside: avoid; margin-bottom: 0.75rem; }
+@media (min-width: 48rem) { .dash-flow { columns: 2; } }
+@media (min-width: 80rem) { .dash-flow { columns: 3; } }

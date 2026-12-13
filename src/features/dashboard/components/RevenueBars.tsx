@@ -9,7 +9,7 @@ export function RevenueBars({ months, thisMonth, delta }: { months: MonthTotal[]
   const total = months.reduce((a, m) => a + m.total, 0);
   return (
     <Card>
-      <CardContent className="@container h-full gap-4">
+      <CardContent className="@container gap-4">
         <div className="flex flex-col gap-0.5">
           <span className="text-sm font-medium text-muted-foreground">Received, last 12 months</span>
           <span className="flex flex-wrap items-center gap-2">
@@ -20,7 +20,7 @@ export function RevenueBars({ months, thisMonth, delta }: { months: MonthTotal[]
             <DeltaPill value={delta} />
           </span>
         </div>
-        <ul className="flex min-h-48 flex-1 items-stretch gap-1.5 pt-8" aria-label="Money received per month">
+        <ul className="flex h-56 items-stretch gap-1.5 pt-8" aria-label="Money received per month">
           {months.map((m, i) => {
             const last = i === months.length - 1;
             const h = m.total > 0 ? Math.max(10, (m.total / max) * 100) : 0;
