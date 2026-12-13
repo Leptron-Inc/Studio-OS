@@ -18,12 +18,12 @@ export function CrewAgenda({ result }: { result: { linked: false } | { linked: t
     return <EmptyState icon={CalendarX} title="Nothing coming up" description="Events you're assigned to will appear here." />;
   }
   return (
-    <ul className="flex flex-col gap-3" aria-label="Your schedule">
+    <ul className="grid items-start gap-3 md:grid-cols-2" aria-label="Your schedule">
       {result.items.map((i, n) => {
         const when = timeRange(i.start_time, i.end_time);
         return (
-          <li key={`${i.date}|${i.event}|${i.slot_label}|${n}`} className="rounded-card bg-card p-4" data-testid="agenda-item">
-            <p className="text-xs font-semibold tracking-wide text-primary uppercase">{eventDate(i.date)}</p>
+          <li key={`${i.date}|${i.event}|${i.slot_label}|${n}`} className="table-card p-4" data-testid="agenda-item">
+            <p className="text-xs font-semibold tracking-wide text-gold-deep uppercase">{eventDate(i.date)}</p>
             <h3 className="mt-0.5 text-base font-medium break-words">{i.event}</h3>
             <p className="text-sm text-muted-foreground">{i.project}</p>
             <div className="mt-2 flex flex-col gap-1 text-sm text-muted-foreground">

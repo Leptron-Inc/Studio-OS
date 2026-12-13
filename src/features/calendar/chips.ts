@@ -21,9 +21,9 @@ export const CHIP_LABEL: Record<ChipState, string> = {
 
 /** Same status colours as everywhere else: green done, amber pending, red problem, grey not started. */
 export const CHIP_CLASS: Record<ChipState, string> = {
-  clash: "border-status-red-fg/30 bg-status-red text-status-red-fg",
-  missing: "border-status-amber-fg/30 bg-status-amber text-status-amber-fg",
-  complete: "border-status-green-fg/30 bg-status-green text-status-green-fg",
+  clash: "border-status-red-fg/40 bg-status-red text-status-red-fg",
+  missing: "border-status-amber-fg/20 bg-status-amber text-status-amber-fg",
+  complete: "border-status-green-fg/20 bg-status-green text-status-green-fg",
   empty: "border-border bg-status-grey text-status-grey-fg",
 };
 export const DOT_CLASS: Record<ChipState, string> = {

@@ -96,7 +96,7 @@ export function TeamView({ members, roles }: { members: RosterMember[]; roles: C
             onClick={() => setShowInactive((v) => !v)}
             className={cn(
               "min-h-9 rounded-full border px-3 text-sm pointer-coarse:min-h-11",
-              showInactive ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted",
+              showInactive ? "border-gold bg-gold-tint text-foreground" : "text-muted-foreground hover:bg-muted",
             )}
           >
             Show inactive ({inactiveCount})

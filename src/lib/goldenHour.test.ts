@@ -41,6 +41,12 @@ describe("calm palette: white cards, one gold accent, tint only on the hero (WCA
   it("the accent as a graphic (highlight bar, ring, marker, dots) is at least 3:1 on white, the canvas and the tint", () => {
     for (const bg of [token("card"), token("background"), token("gold-tint")]) assert.ok(contrast(token("gold"), bg) >= 3, `gold on ${bg} ${contrast(token("gold"), bg).toFixed(2)}`);
   });
+  it("the calendar's today marker: ink digit on the gold tint is 7:1, the gold ring is 3:1 on white and on the tint", () => {
+    assert.ok(contrast(token("foreground"), token("gold-tint")) >= 7, "ink digit on gold-tint");
+    for (const bg of [token("card"), token("gold-tint")]) assert.ok(contrast(token("gold"), bg) >= 3, `gold ring on ${bg}`);
+    // the old marker (white digit on a gold circle) fails AA text, so it must not come back
+    assert.ok(contrast("#FFFFFF", token("gold")) < 4.5);
+  });
   it("the focus ring and the primary button", () => {
     for (const bg of [token("background"), token("card")]) assert.ok(contrast(token("ring"), bg) >= 3, `ring on ${bg}`);
     assert.ok(contrast(token("primary-foreground"), token("primary")) >= 7);

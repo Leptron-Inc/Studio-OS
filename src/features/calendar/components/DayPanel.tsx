@@ -7,7 +7,7 @@ export function DayPanel({ day, events, onOpen }: { day: string | null; events: 
   if (!day) return null;
   const list = events.filter((e) => e.date === day);
   return (
-    <section className="mt-4 rounded-xl border p-3" aria-label={`Events on ${shortDay(day)}`} data-testid="day-panel">
+    <section className="table-card mt-4 p-3" aria-label={`Events on ${shortDay(day)}`} data-testid="day-panel">
       <h2 className="mb-2 text-sm font-medium">{shortDay(day)}</h2>
       {list.length === 0 ? (
         <p className="text-sm text-muted-foreground">No events this day.</p>

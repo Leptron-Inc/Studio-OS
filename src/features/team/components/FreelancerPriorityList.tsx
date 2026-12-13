@@ -43,7 +43,7 @@ function Bench({ role, people }: { role: { id: string; name: string }; people: P
   }
 
   return (
-    <section className="rounded-card bg-card p-4">
+    <section className="table-card self-start p-4">
       <h3 className="text-sm font-medium">{role.name}</h3>
       <ol className="mt-2 flex flex-col">
         {order.map((p, i) => (
@@ -84,8 +84,8 @@ function Bench({ role, people }: { role: { id: string; name: string }; people: P
             </span>
             <span className="w-5 shrink-0 text-center text-xs font-medium text-muted-foreground tabular-nums">{i + 1}</span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm">{p.name}</p>
-              {p.role_title && <p className="truncate text-xs text-muted-foreground">{p.role_title}</p>}
+              <p className="text-sm leading-tight">{p.name}</p>
+              {p.role_title && <p className="text-xs leading-tight text-muted-foreground">{p.role_title}</p>}
             </div>
             <Button type="button" variant="ghost" size="icon-sm" aria-label={`Move ${p.name} up`} disabled={pending || i === 0} onClick={() => move(i, i - 1)}>
               <ArrowUp />
@@ -109,7 +109,7 @@ export function FreelancerPriorityList({ benches }: { benches: { role: { id: str
       <p className="mt-1 mb-4 text-sm text-muted-foreground">
         Who to call first for each crew role. The crew dropdown on a project lists freelancers in this order.
       </p>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 md:grid-cols-2">
         {benches.map((b) => (
           <Bench key={b.role.id} role={b.role} people={b.members} />
         ))}

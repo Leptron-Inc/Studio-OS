@@ -27,7 +27,7 @@ export function CalendarToolbar({ params, today, extra }: { params: CalendarPara
           </LinkButton>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none] mask-r-from-90% md:mx-0 md:px-0 md:mask-none [&>*]:shrink-0">
         <div className="inline-flex rounded-lg border p-0.5" role="group" aria-label="View">
           {(["month", "week"] as const).map((v) => (
             <Link
@@ -36,7 +36,7 @@ export function CalendarToolbar({ params, today, extra }: { params: CalendarPara
               aria-current={params.view === v ? "true" : undefined}
               className={cn(
                 "inline-flex min-h-8 items-center rounded-md px-3 text-sm font-medium pointer-coarse:min-h-10",
-                params.view === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted",
+                params.view === v ? "bg-subcard text-foreground shadow-sm ring-1 ring-border" : "text-muted-foreground hover:bg-muted",
               )}
             >
               {v === "month" ? "Month" : "Week"}

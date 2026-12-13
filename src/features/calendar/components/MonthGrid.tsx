@@ -31,8 +31,8 @@ export function MonthGrid({
 }) {
   const byDay = groupByDate(events);
   return (
-    <div className="overflow-hidden rounded-xl border" role="grid" aria-label="Month">
-      <div className="grid grid-cols-7 border-b bg-muted/40 text-center text-xs font-medium text-muted-foreground" role="row">
+    <div className="table-card" role="grid" aria-label="Month">
+      <div className="grid grid-cols-7 border-b text-center text-xs font-medium text-muted-foreground" role="row">
         {WEEKDAYS.map((d) => (
           <div key={d} className="min-w-0 py-2" role="columnheader">
             <span className="md:hidden">{d[0]}</span>
@@ -52,9 +52,9 @@ export function MonthGrid({
                 role="gridcell"
                 data-day={day}
                 className={cn(
-                  "relative flex min-h-14 min-w-0 flex-col gap-1 border-r p-1 last:border-r-0 md:min-h-28 md:p-1.5",
-                  dim && "bg-muted/30 text-muted-foreground",
-                  selected === day && "bg-primary/5 ring-1 ring-primary ring-inset",
+                  "relative flex min-h-14 min-w-0 flex-col gap-1 border-r p-1 last:border-r-0 md:min-h-24 md:p-1 xl:p-1.5",
+                  dim && "text-muted-foreground/60",
+                  selected === day && "ring-2 ring-gold ring-inset",
                 )}
               >
                 <button
@@ -66,7 +66,7 @@ export function MonthGrid({
                 <span
                   className={cn(
                     "pointer-events-none flex size-6 items-center justify-center self-start rounded-full text-xs font-medium md:pointer-events-auto",
-                    isToday && "bg-primary text-primary-foreground",
+                    isToday && "bg-gold-tint font-semibold text-foreground ring-1 ring-gold",
                   )}
                   aria-current={isToday ? "date" : undefined}
                 >
