@@ -44,41 +44,41 @@ export function DeliverableRow({
         <div className="flex min-w-0 flex-1 flex-col gap-3 xl:contents">
           {showProject && (
             <div className="min-w-0 xl:order-none">
-              <Link href={`/app/projects/${row.project_id}/deliverables`} className="block truncate text-sm font-medium hover:underline">
+              <Link href={`/app/projects/${row.project_id}/deliverables`} className="block text-sm leading-tight font-medium hover:underline xl:truncate">
                 {row.project_name}
               </Link>
               <span className="block text-xs text-muted-foreground">{row.first_event ? `First event ${formatDate(row.first_event)}` : "No event dates"}</span>
             </div>
           )}
           <div className="min-w-0">
-            <p className="truncate text-sm font-medium">{row.name}</p>
-            {row.spec && <p className="truncate text-xs text-muted-foreground">{row.spec}</p>}
+            <p className="text-sm leading-tight font-medium">{row.name}</p>
+            {row.spec && <p className="text-xs leading-tight text-muted-foreground">{row.spec}</p>}
           </div>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-x-3 gap-y-3 pl-7 sm:grid-cols-3 xl:contents xl:pl-0">
-        <div className="flex min-w-0 flex-col gap-1">
+      <div className="grid grid-cols-2 gap-x-3 gap-y-3 pl-7 sm:grid-cols-6 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.1fr)_auto_auto_auto] xl:contents xl:pl-0">
+        <div className="flex min-w-0 flex-col gap-1 sm:col-span-2 md:col-span-1">
           <span className={L}>Assigned to</span>
           <AssigneeSelect id={row.id} assignedTo={row.assigned_to} members={members} />
         </div>
-        <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-1 sm:col-span-2 md:col-span-1">
           <span className={L}>Status</span>
           <DeliverableStatusSelect id={row.id} status={row.status} />
         </div>
-        <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-1 sm:col-span-2 md:col-span-1">
           <span className={L}>Due</span>
           <DueDateCell id={row.id} status={row.status} dueDate={row.due_date} today={today} editable />
         </div>
-        <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-1 sm:col-span-3 md:col-span-1">
           <span className={L}>Gallery</span>
           <GalleryLinkButton id={row.id} name={row.name} url={row.gallery_url} editable />
         </div>
-        <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex min-w-0 col-span-2 flex-row items-center justify-between gap-1 sm:col-span-3 md:col-span-1 md:flex-col md:items-start md:justify-start">
           <span className={L}>Visible to client</span>
-          <VisibleSwitch id={row.id} visible={row.visible_to_client} />
+          <VisibleSwitch id={row.id} visible={row.visible_to_client} name={row.name} />
         </div>
         {!showProject && onDelete && (
-          <div className="flex items-end justify-end xl:items-center">
+          <div className="flex items-end justify-end sm:col-span-6 md:col-span-1 xl:items-center">
             <Button type="button" variant="ghost" size="icon-sm" aria-label={`Delete ${row.name}`} onClick={onDelete}>
               <Trash2 />
             </Button>

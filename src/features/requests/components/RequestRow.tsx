@@ -16,10 +16,10 @@ import type { RequestRow as Row } from "../queries";
 const NONE = "none";
 export type Person = { id: string; name: string; active: boolean };
 
-export const REQUEST_GRID = "lg:grid lg:grid-cols-[minmax(0,1.1fr)_6rem_minmax(0,2fr)_5.5rem_10rem_6.5rem_7.5rem] lg:items-center lg:gap-3";
-export const REQUEST_GRID_SOLO = "lg:grid lg:grid-cols-[6rem_minmax(0,2fr)_5.5rem_10rem_6.5rem_7.5rem] lg:items-center lg:gap-3";
+export const REQUEST_GRID = "xl:grid xl:grid-cols-[minmax(0,1.1fr)_6rem_minmax(0,2fr)_5.5rem_10rem_6.5rem_7.5rem] xl:items-center xl:gap-3";
+export const REQUEST_GRID_SOLO = "xl:grid xl:grid-cols-[6rem_minmax(0,2fr)_5.5rem_10rem_6.5rem_7.5rem] xl:items-center xl:gap-3";
 
-/** One client request: a card on phones, a table row from 1024px. */
+/** One client request: a card on phones, a table row from 1280px. */
 export function RequestRow({ row, people, canManage, showProject }: { row: Row; people: Person[]; canManage: boolean; showProject: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -45,26 +45,26 @@ export function RequestRow({ row, people, canManage, showProject }: { row: Row; 
   }
 
   return (
-    <li className={cn("flex flex-col gap-2 p-3 lg:py-3", showProject ? REQUEST_GRID : REQUEST_GRID_SOLO)} data-testid="request-row">
+    <li className={cn("flex flex-wrap items-center gap-x-2 gap-y-2 p-3 xl:py-3", showProject ? REQUEST_GRID : REQUEST_GRID_SOLO)} data-testid="request-row">
       {showProject && (
-        <div className="min-w-0">
-          <Link href={`/app/projects/${row.project_id}/requests`} className="block truncate text-sm font-medium hover:underline">
+        <div className="min-w-0 basis-full xl:basis-auto">
+          <Link href={`/app/projects/${row.project_id}/requests`} className="block text-sm leading-tight font-medium hover:underline">
             {row.project_name}
           </Link>
         </div>
       )}
-      <div>
-        <span className="rounded-pill bg-status-purple px-1.5 py-0.5 text-sm font-medium text-status-purple-fg">
+      <div className="order-1 xl:order-none">
+        <span className="rounded-pill border bg-card px-1.5 py-0.5 text-sm font-medium text-muted-foreground">
           {REQUEST_CATEGORY_LABELS[row.category as RequestCategory] ?? "Other"}
         </span>
       </div>
-      <p className="min-w-0 text-sm break-words">{row.description}</p>
-      <div>
+      <p className="order-3 min-w-0 basis-full text-sm break-words xl:order-none xl:basis-auto">{row.description}</p>
+      <div className="order-2 xl:order-none">
         <span className={cn("rounded-pill px-1.5 py-0.5 text-sm font-medium", row.source === "portal" ? "bg-status-blue text-status-blue-fg" : "bg-status-grey text-status-grey-fg")}>
           {REQUEST_SOURCE_LABELS[row.source as keyof typeof REQUEST_SOURCE_LABELS] ?? row.source}
         </span>
       </div>
-      <div className="min-w-0">
+      <div className="order-4 min-w-0 flex-1 basis-40 xl:order-none xl:basis-auto">
         {canManage ? (
           <OptionSelect
             value={assignee}
@@ -89,8 +89,8 @@ export function RequestRow({ row, people, canManage, showProject }: { row: Row; 
           <span className="text-sm text-muted-foreground">{personName ?? "You"}</span>
         )}
       </div>
-      <span className="text-sm text-muted-foreground tabular-nums">{formatDate(done ? row.completed_at ?? row.created_at : row.created_at)}</span>
-      <div className="lg:flex lg:justify-end">
+      <span className="order-4 text-sm text-muted-foreground tabular-nums xl:order-none">{formatDate(done ? row.completed_at ?? row.created_at : row.created_at)}</span>
+      <div className="order-4 ml-auto xl:order-none xl:ml-0 xl:flex xl:justify-end">
         {done ? (
           canManage && (
             <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => resolve(false)}>
@@ -98,7 +98,7 @@ export function RequestRow({ row, people, canManage, showProject }: { row: Row; 
             </Button>
           )
         ) : (
-          <Button type="button" size="sm" disabled={pending} onClick={() => resolve(true)}>
+          <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => resolve(true)}>
             <Check /> Mark done
           </Button>
         )}

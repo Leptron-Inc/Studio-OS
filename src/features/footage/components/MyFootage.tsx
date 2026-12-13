@@ -8,7 +8,7 @@ export function MyFootage({ slots }: { slots: OpenFootage[] }) {
   return (
     <ul className="flex flex-col gap-2">
       {slots.map((s) => (
-        <li key={s.id} className="rounded-card bg-card p-4">
+        <li key={s.id} className="table-card p-4">
           <p className="mb-2 text-sm text-muted-foreground">
             <span className="font-medium text-foreground">{s.event_name}</span> · {formatDate(s.event_date)} ·{" "}
             <Link href={`/app/projects/${s.project_id}/footage`} className="hover:underline">

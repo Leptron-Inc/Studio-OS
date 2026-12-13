@@ -8,7 +8,7 @@ import { FootageSlotRow } from "./FootageSlotRow";
 export function FootageEventCard({ event, showName = true }: { event: FootageEvent; showName?: boolean }) {
   const progress = footageProgress(event.slots);
   return (
-    <section className="rounded-card bg-card p-4" aria-label={event.name}>
+    <section className="table-card p-4" aria-label={event.name}>
       <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h3 className="font-medium">{event.name}</h3>

@@ -4,6 +4,7 @@ import { Search } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { OptionSelect } from "@/components/app/OptionSelect";
+import { ScrollRow } from "@/components/app/ScrollRow";
 import { Input } from "@/components/ui/input";
 import { DELIVERABLE_STATUSES, DELIVERABLE_STATUS_LABELS, UNASSIGNED } from "../constants";
 
@@ -52,30 +53,29 @@ export function DeliverablesFilters({
   ];
 
   return (
-    <div className="mb-4 flex flex-col gap-2 xl:flex-row xl:flex-wrap xl:items-center">
-      <div className="relative xl:w-64">
+    <ScrollRow className="mb-4">
+      <div className="relative w-36">
         <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search deliverables" aria-label="Search deliverables" className="pl-8" />
+        <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search deliverables" className="pl-8" />
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
         <OptionSelect
           value={params.get("status") ?? ALL}
           onChange={(v) => update({ status: v })}
           options={[{ value: ALL, label: "All statuses" }, ...DELIVERABLE_STATUSES.map((s) => ({ value: s, label: DELIVERABLE_STATUS_LABELS[s] }))]}
-          className="sm:w-36"
+          className="w-32"
           alignItemWithTrigger={false}
         />
         <OptionSelect
           value={params.get("assignee") ?? ALL}
           onChange={(v) => update({ assignee: v })}
           options={opts("Everyone", members, [{ value: UNASSIGNED, label: "Unassigned" }])}
-          className="sm:w-40"
+          className="w-28"
           alignItemWithTrigger={false}
         />
         {!projectTab && (
-          <OptionSelect value={params.get("project") ?? ALL} onChange={(v) => update({ project: v })} options={opts("All projects", projects)} className="sm:w-48" alignItemWithTrigger={false} />
+          <OptionSelect value={params.get("project") ?? ALL} onChange={(v) => update({ project: v })} options={opts("All projects", projects)} className="w-36" alignItemWithTrigger={false} />
         )}
-        <OptionSelect value={params.get("type") ?? ALL} onChange={(v) => update({ type: v })} options={opts("All types", types)} className="sm:w-40" alignItemWithTrigger={false} />
+        <OptionSelect value={params.get("type") ?? ALL} onChange={(v) => update({ type: v })} options={opts("All types", types)} className="w-28" alignItemWithTrigger={false} />
         {!projectTab && (
           <OptionSelect
             value={params.get("scope") ?? "active"}
@@ -85,7 +85,7 @@ export function DeliverablesFilters({
               { value: "completed", label: "+ Completed projects" },
               { value: "all", label: "All incl. archived & cancelled" },
             ]}
-            className="sm:w-56"
+            className="w-44"
             alignItemWithTrigger={false}
           />
         )}
@@ -97,10 +97,9 @@ export function DeliverablesFilters({
             { value: "added", label: "Sort: date added" },
             { value: "overdue", label: "Overdue only" },
           ]}
-          className="sm:w-44"
+          className="w-36"
           alignItemWithTrigger={false}
         />
-      </div>
-    </div>
+    </ScrollRow>
   );
 }

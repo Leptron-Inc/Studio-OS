@@ -4,7 +4,7 @@ import { REQUEST_GRID, REQUEST_GRID_SOLO, RequestRow, type Person } from "./Requ
 
 const HEAD = "text-sm font-medium text-muted-foreground";
 
-/** White rows inside one white card. Header row from 1024px; each row is a card on phones. */
+/** White rows inside one white card. Header row from 1280px; each row is a card on phones. */
 export function RequestsList({ rows, people, canManage, showProject, tab }: { rows: Row[]; people: Person[]; canManage: boolean; showProject: boolean; tab: "pending" | "done" }) {
   return (
     <div className="table-card">
