@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -14,24 +14,49 @@ export type TabItem = {
   exact?: boolean;
 };
 
-/** Underlined tabs; scroll sideways on phones, right edge faded to show there's more. */
+/** Underlined tabs on one row. If they do not fit they scroll sideways (active tab centred, edges faded); they never wrap. */
 export function TabNav({ items, className }: { items: TabItem[]; className?: string }) {
   const pathname = usePathname();
   const navRef = useRef<HTMLElement>(null);
-  // On phones the active tab can start off-screen.
+  // Fade an edge only while there is more to scroll to on that side.
+  const [more, setMore] = useState(false);
+  const [less, setLess] = useState(false);
   useEffect(() => {
-    navRef.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "center" });
+    const nav = navRef.current;
+    if (!nav) return;
+    const update = () => {
+      setMore(nav.scrollWidth - nav.scrollLeft - nav.clientWidth > 4);
+      setLess(nav.scrollLeft > 4);
+    };
+    update();
+    nav.addEventListener("scroll", update, { passive: true });
+    const ro = new ResizeObserver(update);
+    ro.observe(nav);
+    return () => {
+      nav.removeEventListener("scroll", update);
+      ro.disconnect();
+    };
+  }, [items]);
+  // The active tab can start off-screen: bring it into view (sideways only, the page never jumps).
+  useEffect(() => {
+    const nav = navRef.current;
+    const el = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !el) return;
+    const left = el.offsetLeft - nav.clientWidth / 2 + el.offsetWidth / 2;
+    nav.scrollTo({ left: Math.max(0, left) });
   }, [pathname, items]);
 
   return (
     <nav
       ref={navRef}
       className={cn(
-        "-mx-4 mb-6 overflow-x-auto border-b px-4 [scrollbar-width:none] mask-r-from-85% sm:mx-0 sm:px-0 md:overflow-visible md:mask-none",
+        "-mx-4 mb-6 overflow-x-auto border-b px-4 [scrollbar-width:none] sm:mx-0 sm:px-0",
+        more && "mask-r-from-85%",
+        less && "mask-l-from-85%",
         className,
       )}
     >
-      <ul className="flex min-w-max gap-5 md:min-w-0 md:flex-wrap">
+      <ul className="flex min-w-max gap-5 md:gap-3 xl:gap-5">
         {items.map((t) => {
           const active = t.active ?? (pathname === t.href || (!t.exact && pathname.startsWith(`${t.href}/`)));
           return (

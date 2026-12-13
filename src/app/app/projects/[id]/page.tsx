@@ -26,7 +26,7 @@ export default async function ProjectOverviewPage({ params }: PageProps<"/app/pr
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="flex flex-col gap-4">
       <OverviewStats
         projectId={project.id}
         status={project.status}
@@ -36,7 +36,7 @@ export default async function ProjectOverviewPage({ params }: PageProps<"/app/pr
         money={finance ? { total: finance.total, nextPayment: nextPayment(finance.payments, today), hasSchedule: finance.payments.length > 0 } : null}
       />
       {finance && (
-        <div className="flex flex-col gap-4">
+        <div className="grid items-start gap-4 md:grid-cols-2">
           <ClientCard client={finance.client} studioName={studioName} next={next} />
           {portal && (
             <PortalCard
