@@ -3,13 +3,13 @@
 import { Building2, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { AmountChip } from "@/components/app/AmountChip";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { EmptyState } from "@/components/app/EmptyState";
 import { Button } from "@/components/ui/button";
 import { ExpenseSheet } from "@/features/projects/money/components/ExpenseSheet";
 import { CATEGORY_LABELS } from "@/features/projects/money/schemas";
 import { formatDate } from "@/lib/dates";
+import { formatMoney } from "@/lib/money";
 import { deleteCompanyExpense } from "../actions";
 import type { CompanyExpense } from "../queries";
 
@@ -34,14 +34,14 @@ export function CompanyExpensesPanel({ rows, today }: { rows: CompanyExpense[]; 
           {add}
         </EmptyState>
       ) : (
-        <ul className="subcard divide-y" data-testid="company-expenses">
+        <ul className="divide-y rounded-lg border" data-testid="company-expenses">
           {rows.map((e) => (
             <li key={e.id} className="flex items-center gap-3 p-3 sm:px-4">
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{CATEGORY_LABELS[e.category] ?? e.category}</p>
-                <p className="truncate text-sm text-muted-foreground">{formatDate(e.date)}{e.description ? ` · ${e.description}` : ""}</p>
+                <p className="text-sm leading-tight font-medium">{CATEGORY_LABELS[e.category] ?? e.category}</p>
+                <p className="text-sm leading-tight text-muted-foreground">{formatDate(e.date)}{e.description ? ` · ${e.description}` : ""}</p>
               </div>
-              <AmountChip value={e.amount} tone="out" />
+              <span className="text-sm font-medium whitespace-nowrap tabular-nums">-{formatMoney(e.amount)}</span>
               <Button variant="ghost" size="icon-sm" aria-label={`Edit ${CATEGORY_LABELS[e.category] ?? e.category} expense`} onClick={() => setSheet({ expense: e })}>
                 <Pencil />
               </Button>

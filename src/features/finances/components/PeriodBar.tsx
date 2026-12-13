@@ -1,4 +1,4 @@
-import { SegmentedLinks } from "@/components/app/SegmentedLinks";
+import { TabNav } from "@/components/app/TabNav";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RANGES, RANGE_LABELS, type CustomRange, type FinanceRange } from "../ranges";
@@ -8,8 +8,8 @@ import { financeHref, type FinanceTab } from "../url";
 export function PeriodBar({ tab, range, custom, today }: { tab: FinanceTab; range: FinanceRange; custom: CustomRange | null; today: string }) {
   return (
     <div className="flex flex-col gap-2">
-      <SegmentedLinks
-        label="Period"
+      <TabNav
+        className="mb-0"
         items={RANGES.map((r) => ({
           label: RANGE_LABELS[r],
           href: financeHref("/app/finances", { tab, range: r, custom: r === "custom" ? custom : null }),

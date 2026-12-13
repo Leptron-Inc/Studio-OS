@@ -3,9 +3,9 @@ import type { ReactNode } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 
 /** Small KPI tile: icon chip, grey label, 24px value, optional pill. */
-export function StatTile({ icon: Icon, label, value, pill, danger }: { icon: LucideIcon; label: string; value: string | number; pill?: ReactNode; danger?: boolean }) {
+export function StatTile({ icon: Icon, label, value, pill, danger, className }: { icon: LucideIcon; label: string; value: string | number; pill?: ReactNode; danger?: boolean; className?: string }) {
   return (
-    <Card>
+    <Card className={className}>
       <CardContent className="gap-3">
         <span className="flex size-8 items-center justify-center rounded-lg bg-white text-muted-foreground shadow-button" aria-hidden>
           <Icon className="size-4" />
