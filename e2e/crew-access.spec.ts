@@ -304,7 +304,7 @@ function blockedPaths(): string[] {
     "/app/settings", "/app/settings/studio", "/app/settings/services", "/app/settings/packages", `/app/settings/packages/${ids.lead}`,
     "/app/settings/payments", "/app/settings/deliverables", "/app/settings/team",
     "/app/projects/new", "/app/calendar/export", "/app/finances", "/app/finances/export",
-    `/app/projects/${ids.p1}/payments`, `/app/projects/${ids.p1}/expenses`,
+    `/app/projects/${ids.p1}/payments`, `/app/projects/${ids.p1}/expenses`, `/app/projects/${ids.p1}/notes`,
   ];
 }
 const SECRETS = /Leaky Lead Name|Leaky Quote Title|Leaky Client|9811199999|₹|\bINR\b|91,?234/;

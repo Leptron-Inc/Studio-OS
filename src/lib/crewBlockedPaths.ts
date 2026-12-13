@@ -4,7 +4,7 @@
  * a streaming page still answers 200). The pages (requireRole -> notFound()) and RLS check too.
  * No imports, so `node --test` runs it as is.
  */
-const PROJECT_MONEY = /^\/app\/projects\/[^/]+\/(payments|expenses)(\/|$)/;
+const PROJECT_MONEY = /^\/app\/projects\/[^/]+\/(payments|expenses|notes)(\/|$)/;
 
 /** Each entry blocks itself and everything below it (never a look-alike such as /app/team-up). */
 const BLOCKED_PREFIXES = [

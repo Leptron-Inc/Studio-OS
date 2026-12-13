@@ -12,7 +12,7 @@ describe("isCrewBlockedPath", () => {
       "/app/settings", "/app/settings/studio", "/app/settings/services", "/app/settings/packages", "/app/settings/packages/abc", "/app/settings/payments", "/app/settings/deliverables", "/app/settings/team",
       "/app/projects/new", "/app/projects/new/",
       "/app/calendar/export", "/app/calendar/export/",
-      "/app/projects/abc-123/payments", "/app/projects/abc/expenses/", "/app/projects/abc/payments/x",
+      "/app/projects/abc-123/payments", "/app/projects/abc/expenses/", "/app/projects/abc/payments/x", "/app/projects/abc/notes", "/app/projects/abc/notes/",
     ]) assert.ok(isCrewBlockedPath(p), p);
   });
   it("blocks the same paths written with escapes, repeated slashes, dots and backslashes", () => {
