@@ -4,6 +4,7 @@ import { Download } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { ENQUIRY_QR_OPTIONS } from "@/lib/qr";
 
 /** QR code for a URL, rendered in the browser, with a PNG download. */
 export function QrDownload({
@@ -20,7 +21,7 @@ export function QrDownload({
   useEffect(() => {
     let cancelled = false;
     // 1024px PNG so it prints sharply on a standee or visiting card
-    QRCode.toDataURL(value, { width: 1024, margin: 2, color: { dark: "#0F5D4A" } })
+    QRCode.toDataURL(value, { ...ENQUIRY_QR_OPTIONS, color: { ...ENQUIRY_QR_OPTIONS.color } })
       .then((dataUrl) => {
         if (!cancelled) setQr({ value, dataUrl });
       })
