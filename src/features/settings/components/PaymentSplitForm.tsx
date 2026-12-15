@@ -25,7 +25,7 @@ import { SortableRow } from "./SortableRow";
 import { SplitTotal } from "./SplitTotal";
 import { useListEditor } from "./useListEditor";
 
-const GRID = "sm:grid-cols-[minmax(0,1fr)_6rem_11rem_7rem]";
+const GRID = "sm:grid-cols-[minmax(9rem,1fr)_4.5rem_10.5rem_4.5rem]";
 const ANCHOR_OPTIONS = DUE_ANCHORS.map((a) => ({ value: a, label: DUE_ANCHOR_LABELS[a] }));
 const EXAMPLE_TOTAL = 200000;
 

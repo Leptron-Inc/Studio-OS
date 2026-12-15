@@ -35,7 +35,7 @@ export default async function PackagesSettingsPage() {
           <Plus /> New package
         </Link>
       </div>
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {packages.map((p) => {
           const calculated = calculatePackagePrice(p.items, catalog);
           const price = p.price ?? calculated;
@@ -50,7 +50,7 @@ export default async function PackagesSettingsPage() {
                   <span className="shrink-0 text-base font-semibold tabular-nums">{formatMoney(price)}</span>
                 </div>
                 {p.description && (
-                  <p className="line-clamp-2 text-sm text-muted-foreground">{p.description}</p>
+                  <p className="text-sm text-muted-foreground">{p.description}</p>
                 )}
                 {p.items.events.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">

@@ -93,22 +93,22 @@ export default async function FinancesPage({ searchParams }: PageProps<"/app/fin
               items={TABS.map((t) => ({ label: TAB_LABELS[t], href: financeHref("/app/finances", { tab: t, range, custom }), active: t === tab }))}
             />
             <div className="table-card">
-              <div className="flex flex-col gap-3 p-3 sm:p-4">
+              <div className="flex flex-col">
                 {projects && <ByProjectTable rows={projects} />}
                 {company && (
                   <>
-                    <p className="text-sm text-muted-foreground">
+                    <p className="px-3 py-3 text-sm text-muted-foreground sm:px-4">
                       {company.count} {company.count === 1 ? "expense" : "expenses"} · {formatMoney(company.total)} in this period
                     </p>
                     <CompanyExpensesPanel rows={company.rows} today={today} />
-                    <NumberedPagination basePath="/app/finances" page={page} total={company.count} pageSize={PAGE_SIZE} params={pageParams} />
+                    <div className="px-3 py-3 sm:px-4"><NumberedPagination basePath="/app/finances" page={page} total={company.count} pageSize={PAGE_SIZE} params={pageParams} /></div>
                   </>
                 )}
                 {tx && (
                   <>
-                    <p className="text-sm text-muted-foreground">{tx.count} {tx.count === 1 ? "transaction" : "transactions"}</p>
+                    <p className="px-3 py-3 text-sm text-muted-foreground sm:px-4">{tx.count} {tx.count === 1 ? "transaction" : "transactions"}</p>
                     <TransactionsTable rows={tx.rows} />
-                    <NumberedPagination basePath="/app/finances" page={page} total={tx.count} pageSize={PAGE_SIZE} params={pageParams} />
+                    <div className="px-3 py-3 sm:px-4"><NumberedPagination basePath="/app/finances" page={page} total={tx.count} pageSize={PAGE_SIZE} params={pageParams} /></div>
                   </>
                 )}
               </div>

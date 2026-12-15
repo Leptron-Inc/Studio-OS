@@ -15,15 +15,15 @@ const TABS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/app/settings/team", label: "Team access", icon: Users },
 ];
 
-/** Phones and tablets: the underlined tab strip. Desktop (lg+): a left nav next to the content. */
+/** Phones, tablets and small laptops: the underlined tab strip. Wide desktop (xl+, 1280px): a left nav next to the content. */
 export function SettingsTabs() {
-  return <TabNav items={TABS.map(({ href, label }) => ({ href, label }))} className="lg:hidden" />;
+  return <TabNav items={TABS.map(({ href, label }) => ({ href, label }))} className="xl:hidden" />;
 }
 
 export function SettingsSideNav() {
   const pathname = usePathname();
   return (
-    <nav aria-label="Settings" className="hidden lg:sticky lg:top-4 lg:flex lg:flex-col lg:gap-1 lg:self-start">
+    <nav aria-label="Settings" className="hidden xl:sticky xl:top-4 xl:flex xl:flex-col xl:gap-1 xl:self-start">
       {TABS.map(({ href, label, icon: Icon }) => {
         const active = pathname === href || pathname.startsWith(`${href}/`);
         return (

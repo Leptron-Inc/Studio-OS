@@ -31,7 +31,7 @@ export function EventCrewLines({ eventIndex, roleOptions }: { eventIndex: number
               inputMode="numeric"
               min={1}
               aria-label="How many"
-              className="tabular-nums"
+              className="row-start-2 tabular-nums sm:row-start-auto"
               {...register(`items.events.${eventIndex}.crew.${i}.qty`, { valueAsNumber: true })}
               aria-invalid={!!errors?.[i]?.qty}
             />
@@ -43,6 +43,7 @@ export function EventCrewLines({ eventIndex, roleOptions }: { eventIndex: number
                   value={field.value || null}
                   onChange={field.onChange}
                   options={roleOptions}
+                  className="col-span-2 row-start-1 sm:col-span-1 sm:row-start-auto"
                   placeholder="Crew role"
                   invalid={!!errors?.[i]?.crew_role_id}
                 />

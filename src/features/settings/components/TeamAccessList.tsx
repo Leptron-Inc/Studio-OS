@@ -70,11 +70,11 @@ export function TeamAccessList({ members, canManage }: { members: TeamAccessMemb
               <AvatarFallback>{initials(m)}</AvatarFallback>
             </Avatar>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">
+              <p className="text-sm font-medium break-words">
                 {m.name ?? m.email ?? "Unknown"}
                 {m.isMe && <span className="font-normal text-muted-foreground"> (you)</span>}
               </p>
-              {m.name && m.email && <p className="truncate text-xs text-muted-foreground">{m.email}</p>}
+              {m.name && m.email && <p className="text-xs break-all text-muted-foreground">{m.email}</p>}
             </div>
             {canManage && !m.isMe ? (
               <div className="flex items-center gap-1">

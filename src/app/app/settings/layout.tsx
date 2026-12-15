@@ -15,7 +15,7 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
     <>
       <PageHeader title="Settings" description="Your studio, prices and defaults for quotes." />
       <SettingsTabs />
-      <div className="lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
+      <div className="xl:grid xl:grid-cols-[13rem_minmax(0,1fr)] xl:gap-8">
         <SettingsSideNav />
         <div className="min-w-0">
           <Suspense fallback={<SettingsSkeleton />}>

@@ -17,7 +17,7 @@ import { SaveBar } from "./SaveBar";
 import { SortableRow } from "./SortableRow";
 import { useListEditor } from "./useListEditor";
 
-const GRID = "sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_7rem_8rem]";
+const GRID = "sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1.1fr)_6rem_7rem]";
 
 export function DeliverableTypesForm({ defaults }: { defaults: DeliverableTypesInput }) {
   const router = useRouter();

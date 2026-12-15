@@ -27,14 +27,14 @@ export function CompanyExpensesPanel({ rows, today }: { rows: CompanyExpense[]; 
     </Button>
   );
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex justify-end">{rows.length > 0 && add}</div>
+    <div className="flex flex-col">
+      <div className="flex justify-end px-3 pb-3 sm:px-4">{rows.length > 0 && add}</div>
       {rows.length === 0 ? (
-        <EmptyState icon={Building2} title="No company expenses in this period" description="Rent, software, equipment: costs that aren't tied to one wedding.">
+        <div className="[&>div]:rounded-none [&>div]:border-0"><EmptyState icon={Building2} title="No company expenses in this period" description="Rent, software, equipment: costs that aren't tied to one wedding.">
           {add}
-        </EmptyState>
+        </EmptyState></div>
       ) : (
-        <ul className="divide-y rounded-lg border" data-testid="company-expenses">
+        <ul className="divide-y border-t" data-testid="company-expenses">
           {rows.map((e) => (
             <li key={e.id} className="flex items-center gap-3 p-3 sm:px-4">
               <div className="min-w-0 flex-1">

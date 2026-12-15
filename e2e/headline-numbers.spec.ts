@@ -35,6 +35,10 @@ test("Doto: 0, 5, 590 and 1555300 have the same ink height", async ({ page }) =>
 
 test("the four KPI numbers share one 44px row and size (when the dashboard has data)", async ({ page }) => {
   await page.goto("/app");
+  await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  // Settled page: the KPI row is either there or this studio has no dashboard data. Never read the DOM before the page is up.
+  await page.locator("section[aria-label] .font-dot").first().waitFor({ state: "attached", timeout: 3000 }).catch(() => undefined);
   const rows = await page.locator("section[aria-label] .font-dot").evaluateAll((els) =>
     els.map((e) => ({ size: getComputedStyle(e).fontSize, rowH: Math.round((e.closest(".h-11") ?? e).getBoundingClientRect().height) })),
   );

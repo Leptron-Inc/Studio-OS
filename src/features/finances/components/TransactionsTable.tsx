@@ -13,10 +13,14 @@ const HEAD = "text-sm font-medium text-muted-foreground";
 /** Money in, expenses and crew payouts in one list, newest first. A card per row on phones, a table from 640px. Received is green, expenses are ink with a minus. */
 export function TransactionsTable({ rows }: { rows: Tx[] }) {
   if (rows.length === 0) {
-    return <EmptyState icon={ArrowLeftRight} title="No transactions in this period" description="Payments received, expenses and crew payouts show up here." />;
+    return (
+      <div className="[&>div]:rounded-none [&>div]:border-0">
+        <EmptyState icon={ArrowLeftRight} title="No transactions in this period" description="Payments received, expenses and crew payouts show up here." />
+      </div>
+    );
   }
   return (
-    <div className="rounded-lg border">
+    <div className="border-t">
       <div className={cn("hidden border-b px-4 py-2.5", GRID)}>
         <span className={HEAD}>Transaction</span>
         <span className={cn(HEAD, "hidden md:block")}>Details</span>

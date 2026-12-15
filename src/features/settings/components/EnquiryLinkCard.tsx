@@ -15,7 +15,7 @@ export function EnquiryLinkCard({ slug }: { slug: string }) {
           Put this link in your Instagram bio and WhatsApp catalogue. Enquiries land in Enquiries.
         </CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+      <CardContent className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-col gap-3">
           <p className="truncate rounded-md border bg-muted/40 px-3 py-2 font-mono text-sm">{url}</p>
           <div className="flex flex-wrap gap-2">

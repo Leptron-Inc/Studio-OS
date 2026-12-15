@@ -13,10 +13,14 @@ const td = "px-2.5 py-3 text-sm sm:px-4";
 /** One row per project with money activity in the period; open a row to see its payment schedule. Money colours: received green, a loss muted red, the rest ink. */
 export function ByProjectTable({ rows }: { rows: ProjectFinanceRow[] }) {
   if (rows.length === 0) {
-    return <EmptyState icon={FolderOpen} title="No project money in this period" description="Pick a longer period, or record a payment on a project." />;
+    return (
+      <div className="[&>div]:rounded-none [&>div]:border-0">
+        <EmptyState icon={FolderOpen} title="No project money in this period" description="Pick a longer period, or record a payment on a project." />
+      </div>
+    );
   }
   return (
-    <ul className="divide-y rounded-lg border" data-testid="by-project">
+    <ul className="divide-y" data-testid="by-project">
       {rows.map((r) => (
         <li key={r.project_id}>
           <details className="group">
