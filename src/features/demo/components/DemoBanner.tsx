@@ -15,10 +15,12 @@ export function DemoBanner({ projectId, hidden }: { projectId: string; hidden: b
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
   return (
-    <div className="flex flex-col gap-3 rounded-card bg-status-blue p-4 text-status-blue-fg sm:flex-row sm:items-center sm:justify-between" role="status">
+    <div className="flex flex-col gap-3 rounded-card border bg-card p-4 shadow-card sm:flex-row sm:items-center sm:justify-between" role="status">
       <div className="flex items-start gap-3">
-        <FlaskConical className="mt-0.5 size-5 shrink-0" aria-hidden />
-        <p className="text-sm">
+        <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-status-blue text-status-blue-fg">
+          <FlaskConical className="size-4" />
+        </span>
+        <p className="pt-1 text-sm">
           <span className="font-medium">You&apos;re looking at a demo wedding.</span>{" "}
           {hidden
             ? "It is left out of all your numbers now that you have real data. Remove it when you're done."

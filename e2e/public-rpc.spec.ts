@@ -174,7 +174,8 @@ test("over the limit: friendly page, no-store, noindex; other visitors are unaff
   const limited = await get(noisy);
   const html = await limited.text();
   expect(html).toContain("Please try again in a few minutes");
-  expect(html).not.toMatch(/not found/i);
+  // Visible markup only: the root not-found page's text also travels inside Next's script data on every page.
+  expect(html.replace(/<script[\s\S]*?<\/script>/g, "")).not.toMatch(/not found/i);
   expect(limited.headers()["cache-control"]).toMatch(/no-store/);
   expect(html).toMatch(/<meta name="robots" content="noindex, nofollow"/);
   // The App Router can't set a status from a page: it stays 200. (Documented in docs/SESSIONS.md.)

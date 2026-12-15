@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
+import { RateLimitedNotice } from "@/components/app/RateLimitedNotice";
 import { WhatsAppButton } from "@/components/app/WhatsAppButton";
 import { DeliverablesCard } from "@/features/portal/components/DeliverablesCard";
 import { PaymentsCard } from "@/features/portal/components/PaymentsCard";
@@ -18,14 +19,7 @@ export default async function PortalPage({ params }: PageProps<"/p/[token]">) {
   const { token } = await params;
   const lookup = await getPortal(token);
   if (lookup.kind === "missing") notFound();
-  if (lookup.kind === "limited") {
-    return (
-      <main className="mx-auto flex min-h-svh w-full max-w-md flex-col items-center justify-center gap-3 px-6 text-center">
-        <h1 className="font-serif text-2xl font-semibold">Please try again in a few minutes</h1>
-        <p className="text-sm text-muted-foreground">This page has been opened a lot in a short time.</p>
-      </main>
-    );
-  }
+  if (lookup.kind === "limited") return <RateLimitedNotice />;
 
   const { data } = lookup;
   const { studio, project } = data;

@@ -210,7 +210,7 @@ test("signed out: login, legal pages, the enquiry form, quote and portal links, 
   expect(p.headers()["cache-control"]).toBe("private, no-store");
   await expect(page.locator("img[src^='data:image']").first()).toBeAttached(); // the QR for the next instalment
 
-  for (const bad of ["/q/zzzz", `/q/${"f".repeat(32)}`, "/p/zzzz", `/p/${"f".repeat(32)}`, "/e/no-such-studio-zz"]) await go(bad, { status: 404 });
+  for (const bad of ["/q/zzzz", `/q/${"f".repeat(32)}`, "/p/zzzz", `/p/${"f".repeat(32)}`, "/e/no-such-studio-zz", "/no-such-page-zz"]) await go(bad, { status: 404 });
   where = "/app signed out";
   const gate = await page.goto("/app/enquiries", { waitUntil: "domcontentloaded" });
   expect(new URL(page.url()).pathname).toBe("/login");
