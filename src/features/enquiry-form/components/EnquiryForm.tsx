@@ -48,7 +48,7 @@ export function EnquiryForm({ studio }: { studio: PublicStudio }) {
   if (done) return <EnquiryDone studio={studio} {...done} />;
 
   return (
-    <form onSubmit={(e) => void handleSubmit(onSubmit)(e)} noValidate className="flex flex-col gap-5">
+    <form onSubmit={(e) => void handleSubmit(onSubmit)(e)} noValidate className="flex flex-col gap-5 [&_[data-slot=input]]:border-muted-foreground/40 [&_[data-slot=textarea]]:border-muted-foreground/40">
       <div>
         <h2 className="text-lg font-semibold">Tell us about your wedding</h2>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -61,7 +61,7 @@ export function EnquiryForm({ studio }: { studio: PublicStudio }) {
       </FormField>
 
       <FormField label="WhatsApp number" htmlFor="phone" required error={errors.phone?.message}>
-        <PhoneInput id="phone" className="[&_input]:h-11 [&_input]:text-base sm:[&_input]:h-10 sm:[&_input]:text-sm" {...register("phone")} aria-invalid={!!errors.phone} />
+        <PhoneInput id="phone" className="border-muted-foreground/40 [&_input]:h-11 [&_input]:text-base sm:[&_input]:h-10 sm:[&_input]:text-sm" {...register("phone")} aria-invalid={!!errors.phone} />
       </FormField>
 
       <FormField label="Wedding date" htmlFor="wedding_date" error={errors.wedding_date?.message} hint="Main day, if you know it">

@@ -34,9 +34,9 @@ export default async function EnquiryPage({ params }: PageProps<"/e/[slug]">) {
   const studio = lookup.studio;
 
   return (
-    <main className="mx-auto w-full max-w-md px-4 py-8 sm:py-14">
+    <main className="mx-auto w-full max-w-md px-4 py-8 sm:py-12">
       <StudioHeader studio={studio} />
-      <div className="mt-8 rounded-2xl border bg-card p-5 shadow-sm sm:p-7">
+      <div className="mt-6 rounded-card border bg-card p-5 shadow-card sm:p-7">
         <EnquiryForm studio={studio} />
       </div>
     </main>

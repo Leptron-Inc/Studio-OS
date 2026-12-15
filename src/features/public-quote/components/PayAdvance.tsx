@@ -28,7 +28,7 @@ export function PayAdvance({
   whatsappUrl: string | null;
 }) {
   return (
-    <section className="flex flex-col gap-4 rounded-2xl border bg-card p-5" aria-labelledby="pay-heading">
+    <section className="flex flex-col gap-4 rounded-card border bg-card p-5 shadow-card" aria-labelledby="pay-heading">
       <div className="text-center">
         <h2 id="pay-heading" className="text-sm font-medium text-muted-foreground">
           {name}

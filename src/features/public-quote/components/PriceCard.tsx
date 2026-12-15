@@ -30,16 +30,16 @@ export function PriceCard({ data }: { data: PublicQuote }) {
   const showBreakdown = !quote.package_price && b && (b.discount > 0 || b.tax_amount > 0);
 
   return (
-    <section aria-labelledby="price-heading" className="overflow-hidden rounded-2xl border bg-card">
-      <div className="flex flex-col items-center gap-1 bg-primary px-6 py-8 text-center text-primary-foreground">
-        <h2 id="price-heading" className="text-sm font-medium tracking-wide opacity-90">
+    <section aria-labelledby="price-heading" className="overflow-hidden rounded-card border bg-card shadow-card">
+      <div className="flex flex-col items-center gap-1 border-b bg-gold-tint px-6 py-7 text-center">
+        <h2 id="price-heading" className="text-sm font-medium tracking-wide text-muted-foreground">
           {quote.package_price ? "Package price" : "Total"}
         </h2>
         <p className="font-serif text-4xl font-semibold tabular-nums sm:text-5xl">{formatMoney(quote.total)}</p>
         {quote.package_price ? (
-          <p className="text-xs opacity-80">(incl. GST)</p>
+          <p className="text-xs text-muted-foreground">(incl. GST)</p>
         ) : (
-          b && b.tax_amount > 0 && <p className="text-xs opacity-80">incl. {b.tax_percent}% GST</p>
+          b && b.tax_amount > 0 && <p className="text-xs text-muted-foreground">incl. {b.tax_percent}% GST</p>
         )}
       </div>
 

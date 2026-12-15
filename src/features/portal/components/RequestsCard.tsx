@@ -30,12 +30,12 @@ export function RequestsCard({ token, studioName, requests }: { token: string; s
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-card bg-card p-4" aria-labelledby="requests-h">
+    <section className="flex flex-col gap-3 break-inside-avoid rounded-card border bg-card p-5 shadow-card" aria-labelledby="requests-h">
       <h2 id="requests-h" className="font-serif text-xl font-semibold">Ask for a change</h2>
       {requests.length > 0 && (
-        <ul className="subcard divide-y" data-testid="portal-requests">
+        <ul className="divide-y" data-testid="portal-requests">
           {requests.map((r, i) => (
-            <li key={i} className="flex items-start gap-3 p-3">
+            <li key={i} className="flex items-start gap-3 py-3">
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium">{REQUEST_CATEGORY_LABELS[r.category as keyof typeof REQUEST_CATEGORY_LABELS] ?? "Something else"}</p>
                 <p className="text-sm break-words text-muted-foreground">{r.description}</p>
@@ -57,7 +57,7 @@ export function RequestsCard({ token, studioName, requests }: { token: string; s
           {REQUEST_CATEGORIES.map((c) => (
             <label key={c} className="cursor-pointer">
               <input type="radio" value={c} className="peer sr-only" {...register("category")} />
-              <span className={cn("inline-flex min-h-11 items-center rounded-pill border bg-white px-4 text-sm", "peer-checked:border-primary peer-checked:bg-primary/10 peer-checked:font-medium peer-focus-visible:ring-2 peer-focus-visible:ring-ring")}>
+              <span className={cn("inline-flex min-h-11 items-center rounded-pill border border-muted-foreground/40 bg-white px-4 text-sm", "peer-checked:border-primary peer-checked:bg-primary/10 peer-checked:font-medium peer-focus-visible:ring-2 peer-focus-visible:ring-ring")}>
                 {REQUEST_CATEGORY_LABELS[c]}
               </span>
             </label>
@@ -71,7 +71,7 @@ export function RequestsCard({ token, studioName, requests }: { token: string; s
             maxLength={REQUEST_MAX}
             placeholder="e.g. Please add more photos of the haldi"
             aria-invalid={!!formState.errors.description}
-            className="w-full rounded-lg border bg-white px-3 py-2 text-base font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="w-full rounded-lg border border-muted-foreground/40 bg-white px-3 py-2 text-base font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring"
             {...register("description")}
           />
           <span className="flex justify-between text-xs font-normal text-muted-foreground">

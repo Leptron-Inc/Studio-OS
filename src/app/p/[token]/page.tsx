@@ -39,12 +39,21 @@ export default async function PortalPage({ params }: PageProps<"/p/[token]">) {
   const helloWa = wa ? portalHelloToStudio(wa, { project: project.name, client_name: data.client_name }) : null;
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-4 px-4 pt-6 pb-12 sm:px-6">
+    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-4 px-4 pt-6 pb-12 sm:px-6 lg:max-w-5xl">
       <PortalHeader studio={studio} clientName={data.client_name} projectName={project.name} />
-      <PaymentsCard payments={data.payments} studioName={studio.name} upiUrl={upiUrl} upiId={upiUrl ? studio.upi_id : null} qrDataUrl={qrDataUrl} whatsappUrl={paymentWa} />
-      <ScheduleCard events={data.events} />
-      <DeliverablesCard deliverables={data.deliverables} />
-      <RequestsCard token={token} studioName={studio.name} requests={data.requests} />
+      {/* One column on phones (payments, schedule, photos, requests). From lg: two balanced columns, so neither ends in empty canvas. */}
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start">
+        <div className="contents lg:flex lg:flex-col lg:gap-4">
+          <PaymentsCard payments={data.payments} studioName={studio.name} upiUrl={upiUrl} upiId={upiUrl ? studio.upi_id : null} qrDataUrl={qrDataUrl} whatsappUrl={paymentWa} />
+          <div className="order-last lg:order-none">
+            <RequestsCard token={token} studioName={studio.name} requests={data.requests} />
+          </div>
+        </div>
+        <div className="contents lg:flex lg:flex-col lg:gap-4">
+          <ScheduleCard events={data.events} />
+          <DeliverablesCard deliverables={data.deliverables} />
+        </div>
+      </div>
       <footer className="flex flex-col items-center gap-3 pt-2 text-center">
         <p className="text-sm text-muted-foreground">Questions? {studio.name} is a message away.</p>
         <WhatsAppButton href={helloWa} variant="outline" disabledReason="The studio hasn't added a WhatsApp number">

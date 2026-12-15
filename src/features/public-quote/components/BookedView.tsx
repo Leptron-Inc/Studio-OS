@@ -31,10 +31,12 @@ export function BookedView({
   const portalHref = data.portal_token && /^[0-9a-f]{32}$/.test(data.portal_token) ? `/p/${data.portal_token}` : null;
 
   return (
-    <section className="flex flex-col gap-6">
+    <section className="flex flex-col gap-5">
       <div className="flex flex-col items-center gap-3 text-center">
-        <CheckCircle2 className="size-12 text-primary" />
-        <h2 className="font-serif text-3xl font-semibold">You&apos;re booked! 🎉</h2>
+        <span aria-hidden className="flex size-12 items-center justify-center rounded-full bg-status-green text-status-green-fg">
+          <CheckCircle2 className="size-6" />
+        </span>
+        <h2 className="font-serif text-3xl font-semibold">You&apos;re booked!</h2>
         <p className="max-w-sm text-sm text-muted-foreground">
           {name ? `Thank you, ${name}. ` : ""}
           {quote.accepted_name ? `Accepted by ${quote.accepted_name}` : "Accepted"}
@@ -67,7 +69,7 @@ export function BookedView({
         </div>
       )}
       {advance && settled && (
-        <p className="rounded-2xl bg-status-green px-5 py-4 text-center text-sm text-status-green-fg">
+        <p className="rounded-card border bg-card px-5 py-4 text-center text-sm shadow-card">
           {studio.name} has confirmed your advance. See you at the wedding!
         </p>
       )}

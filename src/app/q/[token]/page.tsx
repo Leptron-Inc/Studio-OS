@@ -12,6 +12,7 @@ import { QuoteHero } from "@/features/public-quote/components/QuoteHero";
 import { StateNotice } from "@/features/public-quote/components/StateNotice";
 import { coupleName } from "@/features/public-quote/format";
 import { getPublicQuote } from "@/features/public-quote/queries";
+import { canActOnQuote, isQuoteExpired } from "@/features/public-quote/state";
 import { RateLimitedNotice } from "@/components/app/RateLimitedNotice";
 import { upiLink } from "@/lib/upi";
 import { paymentScreenshotToStudio, quoteQuestionToStudio } from "@/lib/whatsapp";
@@ -48,7 +49,8 @@ export default async function PublicQuotePage({ params, searchParams }: PageProp
 
   const { quote, studio, advance } = data;
   const accepted = quote.status === "accepted";
-  const canAccept = !accepted && !quote.expired && (quote.status === "sent" || quote.status === "changes_requested");
+  const expired = isQuoteExpired(quote);
+  const canAccept = !accepted && canActOnQuote(quote);
   const client = coupleName(data.client);
 
   // After booking: the advance still to pay, as a UPI link (+ QR for desktop)
@@ -58,14 +60,14 @@ export default async function PublicQuotePage({ params, searchParams }: PageProp
 
   const whatsappUrl = accepted
     ? paymentScreenshotToStudio(studio, { title: quote.title, client_name: client, amount: due }, upiUrl !== null)
-    : quoteQuestionToStudio(studio, { title: quote.title, client_name: client }, quote.expired);
+    : quoteQuestionToStudio(studio, { title: quote.title, client_name: client }, expired);
 
   // Advance shown in the accept sheet: the first instalment if it's due on booking
   const first = paymentPlan(quote.total, data.payment_plan, data.events.map((e) => e.date), data.today)[0];
   const advancePreview = first && first.anchor === "on_booking" ? first.amount : null;
 
   return (
-    <main className="mx-auto flex w-full max-w-lg flex-col gap-10 px-5 pt-6 pb-36">
+    <main className="mx-auto flex w-full max-w-lg flex-col gap-8 px-5 pt-6 pb-36 lg:max-w-4xl">
       {preview && (
         <p className="-mb-4 rounded-xl bg-status-blue px-4 py-2 text-center text-xs text-status-blue-fg">
           Studio preview: this is what the couple sees. Opening it here doesn&apos;t mark it viewed.
@@ -79,12 +81,18 @@ export default async function PublicQuotePage({ params, searchParams }: PageProp
         <StateNotice data={data} whatsappUrl={whatsappUrl} />
       )}
 
-      <EventsTimeline events={data.events} />
-      <IncludedList deliverables={data.deliverables} services={data.services} />
-      <PriceCard data={data} />
-      <NotesAndTerms studioName={studio.name} notes={quote.notes} terms={quote.terms} />
+      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start lg:gap-6">
+        <div className="flex flex-col gap-5">
+          <EventsTimeline events={data.events} />
+          <IncludedList deliverables={data.deliverables} services={data.services} />
+        </div>
+        <div className="flex flex-col gap-5 lg:sticky lg:top-6">
+          <PriceCard data={data} />
+          <NotesAndTerms studioName={studio.name} notes={quote.notes} terms={quote.terms} />
+        </div>
+      </div>
 
-      {!accepted && !quote.expired && whatsappUrl && (
+      {!accepted && !expired && whatsappUrl && (
         <p className="text-center text-sm text-muted-foreground">
           Questions?{" "}
           <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline">

@@ -133,6 +133,27 @@ test("seeded sent quote: enquiry form, view, request changes, accept", async ({ 
   await guest.context().close();
 });
 
+test("a quote stored as expired explains itself and offers neither Accept nor Request changes", async ({ page, browser }, info) => {
+  const guest = await guestPage(browser, info);
+  const admin = localAdmin();
+  const leadId = await submitEnquiry(guest, "Expired E2E", phoneFor(info, 2));
+  const { quoteId, url } = await createAndSendQuote(page, leadId);
+
+  // While it is live, both actions are there (control).
+  await guest.goto(url);
+  await expect(guest.getByRole("button", { name: "Accept & book" })).toBeVisible();
+  await expect(guest.getByRole("button", { name: "Request changes" })).toBeVisible();
+
+  const stored = await admin.from("quotes").update({ status: "expired" }).eq("id", quoteId);
+  expect(stored.error).toBeNull();
+
+  await guest.reload();
+  await expect(guest.getByText(/This quote expired/)).toBeVisible();
+  await expect(guest.getByRole("button", { name: "Accept & book" })).toHaveCount(0);
+  await expect(guest.getByRole("button", { name: "Request changes" })).toHaveCount(0);
+  await guest.context().close();
+});
+
 test("over the limit: friendly page, no-store, noindex; other visitors are unaffected", async ({ browser, request }, info) => {
   test.setTimeout(120_000);
   const studio = readTestStudio();

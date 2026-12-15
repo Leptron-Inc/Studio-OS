@@ -29,9 +29,9 @@ export function PaymentsCard({
   const next = nextUnpaid(payments);
   const remaining = remainingBalance(payments);
   return (
-    <section className="flex flex-col gap-3 rounded-card bg-card p-4" aria-labelledby="payments-h">
+    <section className="flex flex-col gap-3 break-inside-avoid rounded-card border bg-card p-5 shadow-card" aria-labelledby="payments-h">
       <h2 id="payments-h" className="font-serif text-xl font-semibold">Payments</h2>
-      <div className="subcard flex flex-col gap-3 p-4">
+      <div className="flex flex-col gap-3 rounded-subcard border bg-gold-tint p-4">
         <div className="flex items-end justify-between gap-3">
           <div>
             <p className="text-sm text-muted-foreground">Still to pay</p>
@@ -43,7 +43,7 @@ export function PaymentsCard({
       </div>
 
       {next && (
-        <div className="subcard flex flex-col gap-3 p-4" data-testid="portal-next-payment">
+        <div className="flex flex-col gap-3 rounded-subcard border bg-card p-4" data-testid="portal-next-payment">
           <div>
             <p className="text-sm text-muted-foreground">
               Next: {next.payment.name}
@@ -93,13 +93,13 @@ export function PaymentsCard({
       )}
       {!next && <p className="rounded-subcard bg-status-green px-4 py-3 text-sm text-status-green-fg">All payments are confirmed. Thank you!</p>}
 
-      <ol className="subcard divide-y" aria-label="All instalments">
+      <ol className="divide-y" aria-label="All instalments">
         {payments.map((p, i) => {
           const left = Math.max(0, p.amount - p.paid_amount);
           return (
-            <li key={`${p.name}-${i}`} className="flex items-center gap-3 p-3" data-testid="portal-instalment">
+            <li key={`${p.name}-${i}`} className="flex items-center gap-3 py-3" data-testid="portal-instalment">
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{p.name}</p>
+                <p className="text-sm font-medium">{p.name}</p>
                 <p className={cn("text-sm", p.overdue ? "text-status-red-fg" : "text-muted-foreground")}>
                   {p.due_date ? `Due ${formatDate(p.due_date)}` : "No due date"}
                   {p.paid_amount > 0 && p.status !== "paid" ? ` · ${formatMoney(p.paid_amount)} received` : ""}

@@ -105,11 +105,11 @@ export function QuoteActions({
   return (
     <>
       <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
-        <div className="mx-auto flex max-w-lg gap-2 px-5">
-          <Button variant="outline" size="lg" className="h-12 flex-1 text-base" onClick={() => setSheet("changes")}>
+        <div className="mx-auto flex max-w-lg gap-2 px-5 lg:max-w-4xl lg:justify-end">
+          <Button variant="outline" size="lg" className="h-12 flex-1 text-base lg:max-w-52" onClick={() => setSheet("changes")}>
             Request changes
           </Button>
-          <Button size="lg" className="h-12 flex-[1.4] text-base" onClick={() => setSheet("accept")}>
+          <Button size="lg" className="h-12 flex-[1.4] text-base lg:max-w-60" onClick={() => setSheet("accept")}>
             Accept &amp; book
           </Button>
         </div>

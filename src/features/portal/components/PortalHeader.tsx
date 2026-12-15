@@ -14,11 +14,12 @@ export function PortalHeader({ studio, clientName, projectName }: { studio: Port
             {studio.name.trim().charAt(0).toUpperCase()}
           </span>
         )}
-        <p className="min-w-0 truncate text-sm font-medium text-muted-foreground">{studio.name}</p>
+        <p className="min-w-0 text-sm font-medium text-muted-foreground">{studio.name}</p>
       </div>
       <div>
-        <h1 className="font-serif text-3xl font-semibold tracking-tight">{first ? `Hi ${first}` : "Hello"} 👋</h1>
+        <h1 className="font-serif text-3xl font-semibold tracking-tight">{first ? `Hi ${first}` : "Hello"}</h1>
         <p className="mt-1 text-muted-foreground">{projectName}</p>
+        <div className="mt-3 h-px w-12 bg-brand-accent" aria-hidden />
       </div>
     </header>
   );
